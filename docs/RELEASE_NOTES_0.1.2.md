@@ -18,7 +18,8 @@ background removal, upscaling and generative image workflows.
 
 ## Install from Git
 
-Install Git for Windows and Python 3.13 x64, then run in PowerShell:
+Install Git for Windows and Python 3.13 x64, then open PowerShell in your chosen
+installation location and run:
 
 ~~~powershell
 git clone https://github.com/orion4d/SpaghUI.git
@@ -27,7 +28,6 @@ cd SpaghUI
 ~~~
 
 After installation succeeds, run **lancer_windows.bat**.
-A private repository requires an authorized GitHub account.
 A versioned **SpaghUI-0.1.2-Windows-x64.zip** in Releases provides an alternative
 archived installation once published. See [INSTALLATION.md](../INSTALLATION.md)
 for the complete setup, CPU/CUDA choices and external programs.

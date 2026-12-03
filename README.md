@@ -10,11 +10,10 @@ The recommended installation uses **Git**, so the source can later be updated
 with git pull. Install **[Python 3.13 x64](https://www.python.org/downloads/windows/)**
 and **[Git for Windows](https://git-scm.com/install/windows)** first.
 
-While the repository is private, cloning requires a GitHub account with access.
-Use your normal Git authentication, or clone through GitHub Desktop while signed
-in to an authorized account. See [GitHub's cloning guide](https://docs.github.com/en/repositories/creating-and-managing-repositories/cloning-a-repository).
-
-Open PowerShell in a writable parent folder and run:
+Open PowerShell in the folder where you want to install SpaghUI and run the
+commands below. Cloning creates a **SpaghUI** subfolder at that location.
+The installer can also be started by opening that subfolder in Explorer and
+double-clicking **installer_windows.bat**.
 
 ~~~powershell
 git clone https://github.com/orion4d/SpaghUI.git

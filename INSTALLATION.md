@@ -4,19 +4,19 @@
 
 1. Installer **[Python 3.13 x64](https://www.python.org/downloads/windows/)**.
 2. Installer **[Git pour Windows](https://git-scm.com/install/windows)**.
-3. Ouvrir PowerShell dans le dossier parent où installer SpaghUI.
+3. Ouvrir PowerShell à l'emplacement de son choix pour installer SpaghUI.
 
-Tant que le dépôt est privé, il faut un compte GitHub autorisé à y accéder.
-Utiliser l'authentification Git habituelle, ou cloner depuis GitHub Desktop avec
-ce compte connecté. Voir la [documentation GitHub](https://docs.github.com/en/repositories/creating-and-managing-repositories/cloning-a-repository).
-
-Cloner le dépôt et lancer l'installation :
+Cloner le dépôt, entrer dans le dossier créé, puis lancer l'installateur :
 
 ~~~powershell
 git clone https://github.com/orion4d/SpaghUI.git
 cd SpaghUI
 .\installer_windows.bat
 ~~~
+
+La commande git clone crée un sous-dossier **SpaghUI** à l'emplacement choisi.
+On peut aussi ouvrir ce dossier dans l'Explorateur et double-cliquer sur
+**installer_windows.bat**.
 
 L'installateur crée un environnement **.venv** isolé, installe les dépendances
 figées dans **requirements.txt**, puis vérifie les imports et le catalogue de nodes.
@@ -94,10 +94,10 @@ images générées ne sont pas inclus. Des listes de démonstration neutres sont
 
 ## English quick start
 
-Install **Python 3.13 x64** and **Git for Windows**. Clone
+Install **Python 3.13 x64** and **Git for Windows**. From your chosen installation
+location, clone
 https://github.com/orion4d/SpaghUI.git, enter the SpaghUI folder, run
 **installer_windows.bat**, then **lancer_windows.bat** after installation succeeds.
-Private repository access requires an authorized GitHub account.
 A versioned ZIP from Releases is an alternative once a Release has been published.
 
 The installer creates an isolated .venv and installs pinned dependencies.
