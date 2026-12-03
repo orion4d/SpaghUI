@@ -1,4 +1,4 @@
-# SpaghUI · 0.1.2
+# SpaghUI · V 0.1.2
 
 <img width="2536" height="1300" alt="image" src="https://github.com/user-attachments/assets/e92cda1c-8145-4840-b02e-17090445ad7e" />
 
