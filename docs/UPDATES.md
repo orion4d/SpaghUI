@@ -24,8 +24,10 @@ la session du navigateur ; les mots de passe doivent être saisis à nouveau.
   même venv, après la fermeture du processus précédent.
 - Si l'installation des dépendances échoue, le lanceur restaure les anciens fichiers
   et réessaie les dépendances précédentes. Les sauvegardes sont dans data/updates/.
-- Avant la première mise en ligne du dépôt et de sa Release, le mode ZIP indique
-  simplement qu'aucune version publiée n'est disponible.
+- **Dépôt privé** : utiliser un clone Git avec un compte autorisé. L'authentification
+  Git doit être configurée au préalable ; les contrôles de l'application n'ouvrent
+  pas d'invite de connexion. Le mode ZIP utilise uniquement les Releases publiques.
+- Sans Release publique, le mode ZIP n'affiche aucune version disponible.
 
 ## Mise à jour manuelle avec Git
 

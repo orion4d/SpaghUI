@@ -1,4 +1,4 @@
-# SpaghUI 0.1.2 — first public Windows release
+# SpaghUI 0.1.2 — first Windows release
 
 Standalone local node editor for image processing, composition, prompt creation,
 background removal, upscaling and generative image workflows.
@@ -16,11 +16,21 @@ background removal, upscaling and generative image workflows.
 - Version tags produce permanent release ZIPs with checksums through GitHub Actions.
 - Source code under MIT, with third-party notices preserved.
 
-## Download and install
+## Install from Git
 
-Download SpaghUI-0.1.2-Windows-x64.zip, extract it, install Python 3.13 x64,
-run installer_windows.bat, then lancer_windows.bat.
-See INSTALLATION.md for CPU, CUDA and optional external programs.
+Install Git for Windows and Python 3.13 x64, then run in PowerShell:
+
+~~~powershell
+git clone https://github.com/orion4d/SpaghUI.git
+cd SpaghUI
+.\installer_windows.bat
+~~~
+
+After installation succeeds, run **lancer_windows.bat**.
+A private repository requires an authorized GitHub account.
+A versioned **SpaghUI-0.1.2-Windows-x64.zip** in Releases provides an alternative
+archived installation once published. See [INSTALLATION.md](../INSTALLATION.md)
+for the complete setup, CPU/CUDA choices and external programs.
 
 The ZIP contains application source, required web/tokenizer assets and cleaned
 example workflows. It excludes environments, model weights, caches, personal

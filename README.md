@@ -2,16 +2,41 @@
 
 SpaghUI is a standalone node editor for image processing. The
 JavaScript interface runs in your browser, and the Python server executes
-workflows locally. Curves can use a native Rust library. TensorRT is optional.
+workflows locally. TensorRT is optional.
 
-## Download and install on Windows
+## Install on Windows
 
-Download the ZIP from [Releases](https://github.com/orion4d/SpaghUI/releases).
-Extract it into a writable folder and install **Python 3.13 x64**.
-Run **installer_windows.bat** to create an isolated **.venv**, install the
-complete Python requirements, and check the installation. Then run
-**lancer_windows.bat**. The browser opens at the address printed in the console,
-normally http://127.0.0.1:8189.
+The recommended installation uses **Git**, so the source can later be updated
+with git pull. Install **[Python 3.13 x64](https://www.python.org/downloads/windows/)**
+and **[Git for Windows](https://git-scm.com/install/windows)** first.
+
+While the repository is private, cloning requires a GitHub account with access.
+Use your normal Git authentication, or clone through GitHub Desktop while signed
+in to an authorized account. See [GitHub's cloning guide](https://docs.github.com/en/repositories/creating-and-managing-repositories/cloning-a-repository).
+
+Open PowerShell in a writable parent folder and run:
+
+~~~powershell
+git clone https://github.com/orion4d/SpaghUI.git
+cd SpaghUI
+.\installer_windows.bat
+~~~
+
+The installer creates an isolated **.venv**, installs the pinned dependencies
+from **requirements.txt**, and checks the installation. After it succeeds, run:
+
+~~~powershell
+.\lancer_windows.bat
+~~~
+
+The browser opens at the address printed in the console, normally
+http://127.0.0.1:8189. Keep the cloned folder for future updates.
+
+**Alternative: versioned ZIP.** Once a version has been published, download its
+**SpaghUI-version-Windows-x64.zip** asset from
+[Releases](https://github.com/orion4d/SpaghUI/releases), extract it completely into
+a writable folder, then run **installer_windows.bat** and **lancer_windows.bat**.
+The ZIP provides an archived version; the Git clone follows the repository.
 
 See [INSTALLATION.md](INSTALLATION.md) for manual commands, CPU/CUDA choices,
 optional TensorRT, and external applications. Model weights are separate;
@@ -26,7 +51,7 @@ a free port automatically and remembers it for this installation. Reopening
 the same installation reuses its own server. Use --port 8190 to request a
 specific port; an occupied explicit port produces a clear error.
 
-The Windows installer is the reference setup for this first public release.
+The Windows installer is the reference setup for this first Windows release.
 Linux/macOS users can create a virtual environment manually and use the
 appropriate PyTorch build; those platforms are not part of this release's
 installation validation.
@@ -196,22 +221,6 @@ under its [MIT license](nodes/SECRET_AGENT_LICENSE.txt).
 - Video muxing requires `ffmpeg` and `ffprobe` on PATH. OCR uses Tesseract
   and its installed language packs.
 
-## Enabling Rust curves
-
-Install Rust and run `nodes/curve/compiler_windows.bat`, then restart the app.
-On Windows, the Rust MSVC toolchain uses the C++ compiler and linker from Visual
-Studio Build Tools. The status bar shows **Curves · Rust** when the library
-loads. The node uses Pillow when the library is unavailable.
-
-On Linux:
-
-```sh
-rustc --edition 2021 --crate-type cdylib -O nodes/curve/curves.rs -o nodes/curve/libcurves.so
-```
-
-On macOS, use `nodes/curve/libcurves.dylib` as the output file. If you already
-built the library in `native/`, place it in `nodes/curve/`.
-
 ## Using PyTorch upscale models (.pth)
 
 Use the [official PyTorch selector](https://pytorch.org/get-started/locally/)
@@ -284,7 +293,7 @@ separately. Models with different preprocessing, diffusion pipelines, and
 TensorRT for RTX require dedicated integration.
 
 TensorRT timings include preprocessing and transfers. The first run also
-includes engine loading. Pillow and Rust use 8-bit RGBA images on the CPU.
+includes engine loading. Pillow uses 8-bit RGBA images on the CPU.
 Preview images are limited to 1,000 pixels on the longest side. Exports use the
 processed resolution.
 

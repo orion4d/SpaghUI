@@ -1,15 +1,46 @@
 # Installer SpaghUI 0.1.2 — Windows x64
 
-## Installation conseillée
+## Installation conseillée : git clone
 
-1. Installer **Python 3.13 x64** depuis [python.org](https://www.python.org/downloads/windows/).
-2. Télécharger le ZIP **SpaghUI-0.1.2-Windows-x64.zip** dans les Releases du dépôt SpaghUI.
-3. Extraire entièrement le ZIP dans un dossier accessible en écriture.
-4. Lancer **installer_windows.bat**. Il crée un environnement **.venv** isolé,
-   installe les dépendances et vérifie les imports ainsi que le catalogue de nodes.
-5. Lancer **lancer_windows.bat**. Le navigateur ouvre l’adresse affichée dans le terminal,
-   habituellement http://127.0.0.1:8189. Si ce port est occupé, un autre port libre
-   est choisi et mémorisé pour cette installation.
+1. Installer **[Python 3.13 x64](https://www.python.org/downloads/windows/)**.
+2. Installer **[Git pour Windows](https://git-scm.com/install/windows)**.
+3. Ouvrir PowerShell dans le dossier parent où installer SpaghUI.
+
+Tant que le dépôt est privé, il faut un compte GitHub autorisé à y accéder.
+Utiliser l'authentification Git habituelle, ou cloner depuis GitHub Desktop avec
+ce compte connecté. Voir la [documentation GitHub](https://docs.github.com/en/repositories/creating-and-managing-repositories/cloning-a-repository).
+
+Cloner le dépôt et lancer l'installation :
+
+~~~powershell
+git clone https://github.com/orion4d/SpaghUI.git
+cd SpaghUI
+.\installer_windows.bat
+~~~
+
+L'installateur crée un environnement **.venv** isolé, installe les dépendances
+figées dans **requirements.txt**, puis vérifie les imports et le catalogue de nodes.
+Une fois l'installation réussie, lancer :
+
+~~~powershell
+.\lancer_windows.bat
+~~~
+
+Le navigateur ouvre l'adresse affichée dans le terminal, habituellement
+http://127.0.0.1:8189. Si ce port est occupé, un autre port libre est choisi
+et mémorisé pour cette installation.
+
+Le clone conserve l'historique Git et permet les mises à jour par git pull ainsi
+que le retour à un tag de version. Garder ce dossier pour les mises à jour suivantes.
+
+## Alternative : archive ZIP d'une version
+
+Lorsqu'une Release est publiée, télécharger son fichier
+**SpaghUI-0.1.2-Windows-x64.zip** depuis les
+[Releases](https://github.com/orion4d/SpaghUI/releases).
+Extraire entièrement l'archive dans un nouveau dossier accessible en écriture,
+puis lancer **installer_windows.bat** et, après réussite, **lancer_windows.bat**.
+Le ZIP sert à installer une version archivée. Il ne contient pas l'historique Git.
 
 La première installation télécharge plusieurs Go pour PyTorch avec CUDA.
 Aucun Python global, venv existant ou modèle n'est supprimé.
@@ -33,6 +64,8 @@ TensorRT est un ajout facultatif : utiliser -Mode cuda -TensorRT.
 
 ## Installation manuelle complète
 
+Depuis la racine du dépôt cloné ou du ZIP extrait :
+
 ~~~powershell
 py -3.13 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install --upgrade pip setuptools wheel
@@ -55,15 +88,18 @@ l'index CUDA et les options TensorRT.
 - **FFmpeg / ffprobe** : nécessaires à certaines fonctions audio/vidéo, disponibles sur PATH.
 - **Tesseract** et ses langues : nécessaires à l'OCR, disponibles sur PATH.
 - **TensorRT / ONNX** : facultatifs, déclarés dans requirements.txt ; utiliser -TensorRT avec l’installateur ou --tensorrt avec scripts/update_dependencies.py.
-- **Rust** : facultatif pour compiler les courbes natives ; Pillow fonctionne sans compilation.
 
 Les listes personnelles MetaPrompt, polices ajoutées, presets, modèles, imports et
 images générées ne sont pas inclus. Des listes de démonstration neutres sont fournies.
 
 ## English quick start
 
-Install **Python 3.13 x64**, extract the complete ZIP into a writable folder,
-run **installer_windows.bat**, then **lancer_windows.bat**.
+Install **Python 3.13 x64** and **Git for Windows**. Clone
+https://github.com/orion4d/SpaghUI.git, enter the SpaghUI folder, run
+**installer_windows.bat**, then **lancer_windows.bat** after installation succeeds.
+Private repository access requires an authorized GitHub account.
+A versioned ZIP from Releases is an alternative once a Release has been published.
+
 The installer creates an isolated .venv and installs pinned dependencies.
 NVIDIA CUDA 13.2 is selected when nvidia-smi succeeds; otherwise CPU wheels are used.
 Use -Mode cpu explicitly if needed. Diffusion requires NVIDIA/CUDA.
