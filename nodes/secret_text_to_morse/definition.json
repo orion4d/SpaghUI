@@ -1,0 +1,33 @@
+{
+  "name": "Texte vers Morse",
+  "group": "Morse et phonétique",
+  "class": "TextToMorse",
+  "method": "encode",
+  "module": "nodes.secret_text_to_morse.implementation",
+  "inputs": {
+    "required": {
+      "text": [
+        "STRING",
+        {
+          "multiline": true,
+          "default": "SOS"
+        }
+      ],
+      "compact_binary_mode": [
+        "BOOLEAN",
+        {
+          "default": false
+        }
+      ]
+    }
+  },
+  "returns": [
+    "STRING"
+  ],
+  "labels": [
+    "morse_code"
+  ],
+  "writes": false,
+  "run_target": false,
+  "volatile": false
+}

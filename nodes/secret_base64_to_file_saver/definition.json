@@ -1,0 +1,38 @@
+{
+  "name": "Enregistrer le Base64 comme fichier",
+  "group": "Fichiers",
+  "class": "Base64ToFileSaver",
+  "method": "save_file",
+  "module": "nodes.secret_base64_to_file_saver.implementation",
+  "inputs": {
+    "required": {
+      "base64_string": [
+        "STRING",
+        {
+          "forceInput": true
+        }
+      ],
+      "filename_prefix": [
+        "STRING",
+        {
+          "default": "Restored_File"
+        }
+      ],
+      "extension": [
+        "STRING",
+        {
+          "default": "zip"
+        }
+      ]
+    }
+  },
+  "returns": [
+    "STRING"
+  ],
+  "labels": [
+    "save_path"
+  ],
+  "writes": true,
+  "run_target": true,
+  "volatile": false
+}

@@ -1,0 +1,90 @@
+{
+  "name": "Prélever une couleur",
+  "category": "Analyse",
+  "group": "Autres",
+  "inputs": [
+    {
+      "id": "0",
+      "label": "Image",
+      "optional": false,
+      "connectable": true,
+      "default": null,
+      "kind": "image",
+      "channels": [
+        1,
+        3,
+        4
+      ],
+      "acceptsColor": false
+    },
+    {
+      "id": "3",
+      "label": "Coordinate Type",
+      "optional": false,
+      "connectable": false,
+      "default": 2,
+      "kind": "select",
+      "options": [
+        [
+          1,
+          "Relative"
+        ],
+        [
+          2,
+          "Absolute"
+        ]
+      ]
+    },
+    {
+      "id": "4",
+      "label": "X",
+      "optional": false,
+      "connectable": true,
+      "default": 0,
+      "kind": "number",
+      "minimum": 0,
+      "maximum": 100,
+      "step": 1
+    },
+    {
+      "id": "5",
+      "label": "Y",
+      "optional": false,
+      "connectable": true,
+      "default": 0,
+      "kind": "number",
+      "minimum": 0,
+      "maximum": 100,
+      "step": 1
+    },
+    {
+      "id": "1",
+      "label": "X",
+      "optional": false,
+      "connectable": true,
+      "default": 0,
+      "kind": "number",
+      "minimum": 0,
+      "maximum": null,
+      "step": 1
+    },
+    {
+      "id": "2",
+      "label": "Y",
+      "optional": false,
+      "connectable": true,
+      "default": 0,
+      "kind": "number",
+      "minimum": 0,
+      "maximum": null,
+      "step": 1
+    }
+  ],
+  "outputs": [
+    {
+      "id": "0",
+      "label": "Color",
+      "kind": "color"
+    }
+  ]
+}

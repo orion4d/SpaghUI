@@ -1,0 +1,45 @@
+{
+  "name": "Données vers image d’archive",
+  "group": "Archives visuelles",
+  "class": "OrionMassStorageWrite",
+  "method": "write_data",
+  "module": "nodes.secret_orion_mass_storage_write.implementation",
+  "inputs": {
+    "required": {
+      "text": [
+        "STRING",
+        {
+          "multiline": true,
+          "forceInput": true
+        }
+      ],
+      "compression": [
+        [
+          "brut_ascii",
+          "huffman",
+          "alphabet"
+        ]
+      ],
+      "min_size": [
+        "INT",
+        {
+          "default": 64,
+          "min": 4,
+          "max": 8192,
+          "step": 4
+        }
+      ]
+    }
+  },
+  "returns": [
+    "IMAGE",
+    "STRING"
+  ],
+  "labels": [
+    "mass_storage_img",
+    "stats"
+  ],
+  "writes": false,
+  "run_target": false,
+  "volatile": false
+}

@@ -1,0 +1,112 @@
+{
+  "version": 1,
+  "nodes": [
+    {
+      "id": "75baef84-98f2-441b-8c3d-62888704cfc6",
+      "type": "source",
+      "x": 101,
+      "y": 262,
+      "width": 308,
+      "previewHeight": 313,
+      "params": {
+        "asset": "demo"
+      },
+      "inputs": {}
+    },
+    {
+      "id": "34cb4bb3-ed60-4f6f-9035-f19526e5312f",
+      "type": "threshold_adaptive",
+      "x": 500,
+      "y": 580,
+      "width": 267,
+      "height": 143,
+      "params": {
+        "in_3": 0,
+        "in_1": 100,
+        "in_2": 1,
+        "in_4": 5,
+        "in_5": 15
+      },
+      "inputs": {
+        "in_0": "4ba6f59c-240d-4061-963b-54c866ca8473"
+      }
+    },
+    {
+      "id": "607f8e5a-ee55-44a0-973d-fea185e1d5e2",
+      "type": "output",
+      "x": 898,
+      "y": 422,
+      "width": 581,
+      "previewHeight": 350,
+      "params": {},
+      "inputs": {
+        "image": "34cb4bb3-ed60-4f6f-9035-f19526e5312f"
+      }
+    },
+    {
+      "id": "4ba6f59c-240d-4061-963b-54c866ca8473",
+      "type": "gray",
+      "x": 504,
+      "y": 440,
+      "params": {},
+      "inputs": {
+        "image": {
+          "node": "fc46d6fd-3aca-4263-964d-f8e5c81ce670",
+          "port": "out_0"
+        }
+      }
+    },
+    {
+      "id": "fc46d6fd-3aca-4263-964d-f8e5c81ce670",
+      "type": "split_rgb_alpha",
+      "x": 493,
+      "y": 231,
+      "params": {},
+      "inputs": {
+        "in_0": "75baef84-98f2-441b-8c3d-62888704cfc6"
+      }
+    },
+    {
+      "id": "991f3a3f-82c1-4120-92e4-8d8e8eda4c82",
+      "type": "image_comparer",
+      "x": 862,
+      "y": -201,
+      "width": 687,
+      "previewHeight": 427,
+      "params": {},
+      "inputs": {
+        "image_a": "75baef84-98f2-441b-8c3d-62888704cfc6",
+        "image_b": "34cb4bb3-ed60-4f6f-9035-f19526e5312f"
+      }
+    },
+    {
+      "id": "5ff20213-ae20-4d06-b043-68166f658e28",
+      "type": "save_image",
+      "x": 1669,
+      "y": -198,
+      "width": 263,
+      "height": 178,
+      "params": {
+        "prefix": "",
+        "filename": "orion4d",
+        "subfolder": "",
+        "naming": "random",
+        "format": "PNG",
+        "quality": 92
+      },
+      "inputs": {
+        "image": "34cb4bb3-ed60-4f6f-9035-f19526e5312f"
+      }
+    }
+  ],
+  "groups": [
+    {
+      "id": "6f6b12e6-0fec-4617-96ff-c4d16d9ee8cb",
+      "x": 77,
+      "y": -250,
+      "width": 1496,
+      "height": 1190,
+      "title": "Example"
+    }
+  ]
+}

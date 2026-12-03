@@ -1,0 +1,53 @@
+{
+  "name": "Remplir la transparence",
+  "category": "Canaux",
+  "group": "Autres",
+  "inputs": [
+    {
+      "id": "0",
+      "label": "Image",
+      "optional": false,
+      "connectable": true,
+      "default": null,
+      "kind": "image",
+      "channels": [
+        4
+      ],
+      "acceptsColor": false
+    },
+    {
+      "id": "1",
+      "label": "Fill Method",
+      "optional": false,
+      "connectable": false,
+      "default": 1,
+      "kind": "select",
+      "options": [
+        [
+          1,
+          "Extend Texture"
+        ],
+        [
+          2,
+          "Extend Color"
+        ],
+        [
+          3,
+          "Nearest Color"
+        ]
+      ]
+    }
+  ],
+  "outputs": [
+    {
+      "id": "0",
+      "label": "RGB",
+      "kind": "image"
+    },
+    {
+      "id": "1",
+      "label": "Alpha",
+      "kind": "image"
+    }
+  ]
+}

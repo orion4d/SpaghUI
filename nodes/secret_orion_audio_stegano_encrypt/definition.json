@@ -1,0 +1,36 @@
+{
+  "name": "Insérer un tatouage audio PCM",
+  "group": "Tatouage",
+  "class": "OrionAudioSteganoEncrypt",
+  "method": "inject_text",
+  "module": "nodes.secret_orion_audio_stegano_encrypt.implementation",
+  "inputs": {
+    "required": {
+      "carrier_audio": [
+        "AUDIO"
+      ],
+      "text": [
+        "STRING",
+        {
+          "multiline": true,
+          "forceInput": true
+        }
+      ],
+      "mode_security": [
+        [
+          "Standard (1 bit)",
+          "High Density (2 bits)"
+        ]
+      ]
+    }
+  },
+  "returns": [
+    "AUDIO"
+  ],
+  "labels": [
+    "watermarked_audio"
+  ],
+  "writes": false,
+  "run_target": false,
+  "volatile": false
+}

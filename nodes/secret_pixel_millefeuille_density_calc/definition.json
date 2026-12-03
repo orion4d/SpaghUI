@@ -1,0 +1,69 @@
+{
+  "name": "Densité des flux de pixels",
+  "group": "Archives visuelles",
+  "class": "PixelMillefeuilleDensityCalc",
+  "method": "calc",
+  "module": "nodes.secret_pixel_millefeuille_density_calc.implementation",
+  "inputs": {
+    "required": {
+      "flux_1_red": [
+        "STRING",
+        {
+          "multiline": true,
+          "default": ""
+        }
+      ],
+      "flux_2_green": [
+        "STRING",
+        {
+          "multiline": true,
+          "default": ""
+        }
+      ],
+      "flux_3_blue_main": [
+        "STRING",
+        {
+          "multiline": true,
+          "default": ""
+        }
+      ],
+      "flux_4_blue_meta": [
+        "STRING",
+        {
+          "multiline": true,
+          "default": ""
+        }
+      ],
+      "mode": [
+        [
+          "alphabet",
+          "huffman",
+          "brut_ascii"
+        ]
+      ],
+      "target_width": [
+        "INT",
+        {
+          "default": 1024
+        }
+      ]
+    }
+  },
+  "returns": [
+    "STRING",
+    "STRING",
+    "STRING",
+    "STRING",
+    "STRING"
+  ],
+  "labels": [
+    "flux_1_red",
+    "flux_2_green",
+    "flux_3_blue_main",
+    "flux_4_blue_meta",
+    "log"
+  ],
+  "writes": false,
+  "run_target": false,
+  "volatile": false
+}

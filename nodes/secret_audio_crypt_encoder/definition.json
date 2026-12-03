@@ -1,0 +1,41 @@
+{
+  "name": "Texte vers PCM",
+  "group": "Audio",
+  "class": "AudioCryptEncoder",
+  "method": "encode",
+  "module": "nodes.secret_audio_crypt_encoder.implementation",
+  "inputs": {
+    "required": {
+      "text": [
+        "STRING",
+        {
+          "multiline": true,
+          "default": "AudioCrypt Data"
+        }
+      ],
+      "filename_prefix": [
+        "STRING",
+        {
+          "default": "AudioCrypt_Store"
+        }
+      ],
+      "sub_folder": [
+        "STRING",
+        {
+          "default": "audio_outputs"
+        }
+      ]
+    }
+  },
+  "returns": [
+    "AUDIO",
+    "STRING"
+  ],
+  "labels": [
+    "audio",
+    "file_path"
+  ],
+  "writes": true,
+  "run_target": true,
+  "volatile": false
+}

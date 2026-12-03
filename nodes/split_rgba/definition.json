@@ -1,0 +1,40 @@
+{
+  "name": "Séparer R/V/B/A",
+  "description": "Sépare les composantes dans leur ordre de stockage. Pour une image CMJN, les quatre sorties contiennent C, M, J et N.",
+  "category": "Canaux",
+  "group": "Canaux multiples",
+  "inputs": [
+    {
+      "id": "0",
+      "label": "Image",
+      "optional": false,
+      "connectable": true,
+      "default": null,
+      "kind": "image",
+      "channels": null,
+      "acceptsColor": false
+    }
+  ],
+  "outputs": [
+    {
+      "id": "2",
+      "label": "R Channel",
+      "kind": "image"
+    },
+    {
+      "id": "1",
+      "label": "G Channel",
+      "kind": "image"
+    },
+    {
+      "id": "0",
+      "label": "B Channel",
+      "kind": "image"
+    },
+    {
+      "id": "3",
+      "label": "A Channel",
+      "kind": "image"
+    }
+  ]
+}

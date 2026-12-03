@@ -1,0 +1,35 @@
+{
+  "name": "Modem AFSK vers texte",
+  "group": "Audio",
+  "class": "AFSKToText",
+  "method": "decode_afsk",
+  "module": "nodes.secret_afsk_to_text.implementation",
+  "inputs": {
+    "required": {
+      "audio": [
+        "AUDIO"
+      ],
+      "baud_rate": [
+        [
+          "300",
+          "600",
+          "1200",
+          "2400",
+          "4800"
+        ],
+        {
+          "default": "300"
+        }
+      ]
+    }
+  },
+  "returns": [
+    "STRING"
+  ],
+  "labels": [
+    "decoded_text"
+  ],
+  "writes": false,
+  "run_target": false,
+  "volatile": false
+}

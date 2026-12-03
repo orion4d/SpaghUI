@@ -1,0 +1,27 @@
+{
+  "name": "Équilibrer les normales",
+  "category": "Textures PBR",
+  "group": "Cartes de normales",
+  "inputs": [
+    {
+      "id": "0",
+      "label": "Normal Map",
+      "optional": false,
+      "connectable": true,
+      "default": null,
+      "kind": "image",
+      "channels": [
+        3,
+        4
+      ],
+      "acceptsColor": false
+    }
+  ],
+  "outputs": [
+    {
+      "id": "0",
+      "label": "Normal Map",
+      "kind": "image"
+    }
+  ]
+}

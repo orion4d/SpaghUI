@@ -1,0 +1,23 @@
+{
+  "name": "Calculer la capacité image",
+  "group": "Tatouage",
+  "class": "OrionStegoCapacity",
+  "method": "calc",
+  "module": "nodes.secret_orion_stego_capacity.implementation",
+  "inputs": {
+    "required": {
+      "image": [
+        "IMAGE"
+      ]
+    }
+  },
+  "returns": [
+    "STRING"
+  ],
+  "labels": [
+    "capacity_report"
+  ],
+  "writes": false,
+  "run_target": false,
+  "volatile": false
+}

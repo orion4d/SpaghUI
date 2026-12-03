@@ -1,0 +1,44 @@
+{
+  "name": "Comparer les images",
+  "category": "Analyse",
+  "group": "Autres",
+  "inputs": [
+    {
+      "id": "0",
+      "label": "Original Image",
+      "optional": false,
+      "connectable": true,
+      "default": null,
+      "kind": "image",
+      "channels": null,
+      "acceptsColor": false
+    },
+    {
+      "id": "1",
+      "label": "Comparison Image",
+      "optional": false,
+      "connectable": true,
+      "default": null,
+      "kind": "image",
+      "channels": null,
+      "acceptsColor": false
+    }
+  ],
+  "outputs": [
+    {
+      "id": "0",
+      "label": "MSE",
+      "kind": "number"
+    },
+    {
+      "id": "1",
+      "label": "PSNR",
+      "kind": "number"
+    },
+    {
+      "id": "2",
+      "label": "SSIM",
+      "kind": "number"
+    }
+  ]
+}

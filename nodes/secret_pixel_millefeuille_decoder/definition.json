@@ -1,0 +1,38 @@
+{
+  "name": "Décoder les flux de pixels",
+  "group": "Archives visuelles",
+  "class": "PixelMillefeuilleDecoder",
+  "method": "decode",
+  "module": "nodes.secret_pixel_millefeuille_decoder.implementation",
+  "inputs": {
+    "required": {
+      "image": [
+        "IMAGE"
+      ],
+      "decoding_mode": [
+        [
+          "alphabet",
+          "huffman",
+          "brut_ascii"
+        ]
+      ]
+    }
+  },
+  "returns": [
+    "STRING",
+    "STRING",
+    "STRING",
+    "STRING",
+    "STRING"
+  ],
+  "labels": [
+    "out_red",
+    "out_green",
+    "out_blue_main",
+    "out_blue_meta",
+    "stats"
+  ],
+  "writes": false,
+  "run_target": false,
+  "volatile": false
+}

@@ -1,0 +1,39 @@
+{
+  "name": "Vidéo pixel vers données",
+  "group": "Vidéo",
+  "class": "OrionPixelVideoDecoder",
+  "method": "decode_stream",
+  "module": "nodes.secret_orion_pixel_video_decoder.implementation",
+  "inputs": {
+    "required": {
+      "compression": [
+        [
+          "brut_ascii",
+          "huffman",
+          "alphabet"
+        ]
+      ]
+    },
+    "optional": {
+      "video_frames": [
+        "IMAGE"
+      ],
+      "folder_path": [
+        "STRING",
+        {
+          "default": "",
+          "multiline": false
+        }
+      ]
+    }
+  },
+  "returns": [
+    "STRING"
+  ],
+  "labels": [
+    "reconstructed_text"
+  ],
+  "writes": false,
+  "run_target": false,
+  "volatile": false
+}

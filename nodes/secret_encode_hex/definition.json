@@ -1,0 +1,27 @@
+{
+  "name": "Texte vers hexadécimal",
+  "group": "Encodage",
+  "class": "EncodeHex",
+  "method": "encode",
+  "module": "nodes.secret_encode_hex.implementation",
+  "inputs": {
+    "required": {
+      "text": [
+        "STRING",
+        {
+          "multiline": true,
+          "default": "Orion4D"
+        }
+      ]
+    }
+  },
+  "returns": [
+    "STRING"
+  ],
+  "labels": [
+    "hex_str"
+  ],
+  "writes": false,
+  "run_target": false,
+  "volatile": false
+}

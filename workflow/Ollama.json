@@ -1,0 +1,73 @@
+{
+  "version": 1,
+  "nodes": [
+    {
+      "id": "55d39099-fb57-452e-9194-305905db91d2",
+      "type": "ollama_copy_model",
+      "x": 281,
+      "y": 598,
+      "width": 309,
+      "height": 230,
+      "params": {
+        "host": "http://127.0.0.1:11434",
+        "model": "",
+        "destination": ""
+      },
+      "inputs": {}
+    },
+    {
+      "id": "49e8e503-46ab-4e58-9fe4-4296aca4b515",
+      "type": "ollama_generate",
+      "x": 1165,
+      "y": 282,
+      "params": {
+        "host": "http://127.0.0.1:11434",
+        "model": "",
+        "prompt": "Landscape photograph of mountains and a lake at sunrise, soft natural light, fine details.",
+        "system": "",
+        "seed": 0,
+        "temperature": 0.7,
+        "keep_alive": "5m"
+      },
+      "inputs": {}
+    },
+    {
+      "id": "d2ddfc39-1b41-4ec9-a91c-f5a08a6104ef",
+      "type": "ollama_unload_model",
+      "x": 317,
+      "y": 856,
+      "params": {
+        "host": "http://127.0.0.1:11434",
+        "model": ""
+      },
+      "inputs": {}
+    },
+    {
+      "id": "71d68783-5038-4598-9ce4-2d14dedf43e3",
+      "type": "ollama_models",
+      "x": 281,
+      "y": 291,
+      "width": 336,
+      "height": 244,
+      "params": {
+        "host": "http://127.0.0.1:11434",
+        "model": ""
+      },
+      "inputs": {}
+    },
+    {
+      "id": "7dbd8106-2872-4b97-b179-b39cffa1b5f0",
+      "type": "ollama_pull_model",
+      "x": 285,
+      "y": 27,
+      "width": 281,
+      "height": 155,
+      "params": {
+        "host": "http://127.0.0.1:11434",
+        "model": ""
+      },
+      "inputs": {}
+    }
+  ],
+  "groups": []
+}

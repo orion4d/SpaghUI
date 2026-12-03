@@ -1,0 +1,43 @@
+{
+  "name": "Enregistrer l’image sans métadonnées",
+  "group": "Fichiers",
+  "class": "OrionSaveImageClean",
+  "method": "save_images_clean",
+  "module": "nodes.secret_orion_save_image_clean.implementation",
+  "inputs": {
+    "required": {
+      "images": [
+        "IMAGE"
+      ],
+      "filename_prefix": [
+        "STRING",
+        {
+          "default": "Orion_Clean"
+        }
+      ],
+      "sub_folder": [
+        "STRING",
+        {
+          "default": "Secret_Output"
+        }
+      ],
+      "file_format": [
+        [
+          "PNG (Lossless)",
+          "JPG (95%)",
+          "WEBP (90%)"
+        ],
+        {
+          "default": "PNG (Lossless)"
+        }
+      ]
+    }
+  },
+  "returns": [],
+  "labels": [
+    "Résultat"
+  ],
+  "writes": true,
+  "run_target": true,
+  "volatile": false
+}

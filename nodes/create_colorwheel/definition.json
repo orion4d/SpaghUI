@@ -1,0 +1,25 @@
+{
+  "name": "Créer une roue chromatique",
+  "category": "Génération",
+  "group": "Création",
+  "inputs": [
+    {
+      "id": "0",
+      "label": "Size",
+      "optional": false,
+      "connectable": true,
+      "default": 512,
+      "kind": "number",
+      "minimum": 1,
+      "maximum": null,
+      "step": 1
+    }
+  ],
+  "outputs": [
+    {
+      "id": "0",
+      "label": "Image",
+      "kind": "image"
+    }
+  ]
+}

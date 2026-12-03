@@ -1,0 +1,52 @@
+{
+  "name": "Lire le texte d’une image (OCR)",
+  "group": "Documents",
+  "class": "OrionSimpleOCR",
+  "method": "read_text",
+  "module": "nodes.secret_orion_simple_ocr.implementation",
+  "inputs": {
+    "required": {
+      "image": [
+        "IMAGE"
+      ],
+      "language": [
+        [
+          "eng",
+          "fra",
+          "eng+fra"
+        ],
+        {
+          "default": "eng"
+        }
+      ],
+      "whitelist_mode": [
+        [
+          "All Characters",
+          "Numeric Only (0-9)"
+        ],
+        {
+          "default": "All Characters"
+        }
+      ],
+      "format_output": [
+        [
+          "Raw (Keep Linebreaks)",
+          "Merge Lines (Add Space)",
+          "Merge Hash (No Space)"
+        ],
+        {
+          "default": "Merge Lines (Add Space)"
+        }
+      ]
+    }
+  },
+  "returns": [
+    "STRING"
+  ],
+  "labels": [
+    "detected_text"
+  ],
+  "writes": false,
+  "run_target": false,
+  "volatile": false
+}

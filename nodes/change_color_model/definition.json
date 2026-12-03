@@ -1,0 +1,121 @@
+{
+  "name": "Convertir le modèle colorimétrique",
+  "description": "Détecte le modèle d’entrée en mode automatique. L’aperçu et le PNG utilisent le RVB. TIFF et JPEG conservent les quatre canaux d’une image CMJN.",
+  "category": "Composition",
+  "group": "Autres",
+  "inputs": [
+    {
+      "id": "0",
+      "label": "Image",
+      "optional": false,
+      "connectable": true,
+      "default": null,
+      "kind": "image",
+      "channels": null,
+      "acceptsColor": false
+    },
+    {
+      "id": "1",
+      "label": "Source",
+      "optional": false,
+      "connectable": false,
+      "default": 1006,
+      "kind": "select",
+      "options": [
+        [
+          1006,
+          "Automatique"
+        ],
+        [
+          1000,
+          "RGB"
+        ],
+        [
+          0,
+          "Gris"
+        ],
+        [
+          1001,
+          "YUV"
+        ],
+        [
+          1002,
+          "HSV"
+        ],
+        [
+          1003,
+          "HSL"
+        ],
+        [
+          6,
+          "CMYK"
+        ],
+        [
+          1004,
+          "L*a*b*"
+        ],
+        [
+          1005,
+          "L*C*h°"
+        ]
+      ]
+    },
+    {
+      "id": "2",
+      "label": "Cible",
+      "optional": false,
+      "connectable": false,
+      "default": 1,
+      "kind": "select",
+      "options": [
+        [
+          1,
+          "RGB"
+        ],
+        [
+          0,
+          "Gris"
+        ],
+        [
+          3,
+          "YUV"
+        ],
+        [
+          4,
+          "HSV"
+        ],
+        [
+          5,
+          "HSL"
+        ],
+        [
+          6,
+          "CMYK"
+        ],
+        [
+          10,
+          "L*a*b*"
+        ],
+        [
+          12,
+          "L*C*h°"
+        ]
+      ]
+    },
+    {
+      "id": "3",
+      "label": "Conserver l’alpha",
+      "optional": false,
+      "connectable": false,
+      "default": false,
+      "kind": "boolean"
+    }
+  ],
+  "outputs": [
+    {
+      "id": "0",
+      "label": "Image",
+      "kind": "image"
+    }
+  ]
+}

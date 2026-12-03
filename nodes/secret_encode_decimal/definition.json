@@ -1,0 +1,27 @@
+{
+  "name": "Texte vers décimal",
+  "group": "Encodage",
+  "class": "EncodeDecimal",
+  "method": "encode",
+  "module": "nodes.secret_encode_decimal.implementation",
+  "inputs": {
+    "required": {
+      "text": [
+        "STRING",
+        {
+          "multiline": true,
+          "default": "Orion4D"
+        }
+      ]
+    }
+  },
+  "returns": [
+    "STRING"
+  ],
+  "labels": [
+    "decimal_str"
+  ],
+  "writes": false,
+  "run_target": false,
+  "volatile": false
+}

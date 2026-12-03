@@ -1,0 +1,189 @@
+{
+  "version": 1,
+  "nodes": [
+    {
+      "id": "b3a3a753-0ef9-4a08-9b22-90641974344e",
+      "type": "secret_orion_qr_generator",
+      "x": 612,
+      "y": 414,
+      "width": 345,
+      "height": 337,
+      "params": {
+        "text": "SpaghUI example",
+        "qr_type": "Standard QR (Auto)",
+        "error_correction": "H (30%)",
+        "border": 4,
+        "force_size": 1024,
+        "dark_color": "#000000",
+        "light_color": "#FFFFFF"
+      },
+      "inputs": {
+        "text": "9b90fe60-ada0-4cae-805a-c2fecbaea409"
+      }
+    },
+    {
+      "id": "cdc7eeb5-d90d-4640-91eb-abcdbbea9ff8",
+      "type": "output",
+      "x": 1098,
+      "y": 342,
+      "width": 375,
+      "previewHeight": 349,
+      "params": {},
+      "inputs": {
+        "image": "b3a3a753-0ef9-4a08-9b22-90641974344e"
+      }
+    },
+    {
+      "id": "364b8906-f03c-40ba-bba2-4d603d6bed9c",
+      "type": "secret_orion_creative_qr",
+      "x": 612,
+      "y": 918,
+      "width": 366,
+      "height": 463,
+      "params": {
+        "text": "SpaghUI example",
+        "size_px": 1024,
+        "dot_style": "Circle (Dots)",
+        "eye_style": "Rounded",
+        "dot_color": "#000000",
+        "bg_color": "#FFFFFF",
+        "eye_color": "#000000",
+        "border_size": 2,
+        "logo_scale": 0.23,
+        "logo_margin": 2
+      },
+      "inputs": {
+        "text": "9b90fe60-ada0-4cae-805a-c2fecbaea409",
+        "logo_image": "ef06d124-04b6-4e4d-825d-dbca7ac03f55"
+      }
+    },
+    {
+      "id": "019edd8a-6018-40a2-a2b9-cbb7fb6125ba",
+      "type": "output",
+      "x": 1098,
+      "y": 882,
+      "width": 375,
+      "previewHeight": 349,
+      "params": {},
+      "inputs": {
+        "image": "364b8906-f03c-40ba-bba2-4d603d6bed9c"
+      }
+    },
+    {
+      "id": "3d9b3562-42e3-4005-ba5a-0304bb9df93a",
+      "type": "secret_orion_universal_reader",
+      "x": 1494,
+      "y": 342,
+      "params": {},
+      "inputs": {
+        "image": "b3a3a753-0ef9-4a08-9b22-90641974344e"
+      }
+    },
+    {
+      "id": "2ddc50ae-8d00-49a7-9ae2-1a8c5a4a0e3a",
+      "type": "show_text",
+      "x": 1494,
+      "y": 504,
+      "params": {},
+      "inputs": {
+        "text": {
+          "node": "3d9b3562-42e3-4005-ba5a-0304bb9df93a",
+          "port": "out_0"
+        }
+      }
+    },
+    {
+      "id": "733fb67b-2217-46d6-8109-cd75b39e237d",
+      "type": "show_text",
+      "x": 1494,
+      "y": 1044,
+      "params": {},
+      "inputs": {
+        "text": {
+          "node": "8138f0de-d352-4943-8abd-8d79aad9c5cb",
+          "port": "out_0"
+        }
+      }
+    },
+    {
+      "id": "8138f0de-d352-4943-8abd-8d79aad9c5cb",
+      "type": "secret_orion_universal_reader",
+      "x": 1494,
+      "y": 882,
+      "params": {},
+      "inputs": {
+        "image": "364b8906-f03c-40ba-bba2-4d603d6bed9c"
+      }
+    },
+    {
+      "id": "871e30cc-2461-4f6d-a238-caf005fe0d37",
+      "type": "secret_orion_aztec_generator",
+      "x": 720,
+      "y": 36,
+      "params": {
+        "text": "SpaghUI example",
+        "size": 512,
+        "border": 2
+      },
+      "inputs": {
+        "text": "9b90fe60-ada0-4cae-805a-c2fecbaea409"
+      }
+    },
+    {
+      "id": "eb18ebed-3e7c-4326-8594-35c2e6b5689d",
+      "type": "secret_orion_universal_reader",
+      "x": 1494,
+      "y": -90,
+      "params": {},
+      "inputs": {
+        "image": "871e30cc-2461-4f6d-a238-caf005fe0d37"
+      }
+    },
+    {
+      "id": "db1a2d6a-034a-47f4-b201-f6221b09ea33",
+      "type": "show_text",
+      "x": 1494,
+      "y": 72,
+      "params": {},
+      "inputs": {
+        "text": {
+          "node": "eb18ebed-3e7c-4326-8594-35c2e6b5689d",
+          "port": "out_0"
+        }
+      }
+    },
+    {
+      "id": "2ad0d1ef-b476-4cb4-b5c0-324c1a64aa1a",
+      "type": "output",
+      "x": 1098,
+      "y": -216,
+      "width": 375,
+      "previewHeight": 349,
+      "params": {},
+      "inputs": {
+        "image": "871e30cc-2461-4f6d-a238-caf005fe0d37"
+      }
+    },
+    {
+      "id": "9b90fe60-ada0-4cae-805a-c2fecbaea409",
+      "type": "text",
+      "x": 144,
+      "y": 432,
+      "params": {
+        "value": "SpaghUI example"
+      },
+      "inputs": {}
+    },
+    {
+      "id": "ef06d124-04b6-4e4d-825d-dbca7ac03f55",
+      "type": "source",
+      "x": 198,
+      "y": 900,
+      "params": {
+        "asset": "demo"
+      },
+      "inputs": {}
+    }
+  ],
+  "groups": []
+}

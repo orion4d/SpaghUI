@@ -1,0 +1,156 @@
+{
+  "version": 1,
+  "nodes": [
+    {
+      "id": "model",
+      "type": "load_diffusion_model",
+      "x": 0,
+      "y": 0,
+      "width": 324,
+      "params": {
+        "path": "flux-2-klein-9b-fp8.safetensors",
+        "vram_budget": 0,
+        "ram_budget": 0,
+        "memory_mode": "dynamic"
+      },
+      "inputs": {}
+    },
+    {
+      "id": "text",
+      "type": "load_text_encoder",
+      "x": 0,
+      "y": 270,
+      "width": 324,
+      "params": {
+        "path": "../clip/qwen_3_8b_fp8mixed.safetensors",
+        "vram_budget": 0,
+        "ram_budget": 0,
+        "memory_mode": "dynamic"
+      },
+      "inputs": {}
+    },
+    {
+      "id": "vae",
+      "type": "load_vae",
+      "x": 0,
+      "y": 540,
+      "width": 324,
+      "params": {
+        "path": "flux2-vae.safetensors",
+        "vram_budget": 0,
+        "ram_budget": 0,
+        "memory_mode": "dynamic"
+      },
+      "inputs": {}
+    },
+    {
+      "id": "encode",
+      "type": "klein_text_encode",
+      "x": 414,
+      "y": 0,
+      "width": 378,
+      "params": {
+        "prompt": "Landscape photograph of mountains and a lake at sunrise, soft natural light, fine details.",
+        "negative": ""
+      },
+      "inputs": {
+        "models": "text"
+      }
+    },
+    {
+      "id": "seed",
+      "type": "seed",
+      "x": 414,
+      "y": 504,
+      "width": 288,
+      "params": {
+        "seed": 415620,
+        "seed_mode": "fixed"
+      },
+      "inputs": {}
+    },
+    {
+      "id": "sampler",
+      "type": "ksampler",
+      "x": 882,
+      "y": 0,
+      "width": 288,
+      "params": {
+        "seed": 415620,
+        "steps": 4,
+        "cfg": 1,
+        "sampler_name": "euler",
+        "scheduler": "simple",
+        "denoise": 1
+      },
+      "inputs": {
+        "model": "model",
+        "positive": {
+          "node": "encode",
+          "port": "positive"
+        },
+        "negative": {
+          "node": "encode",
+          "port": "negative"
+        },
+        "latent": "latent",
+        "seed": "seed"
+      }
+    },
+    {
+      "id": "decode",
+      "type": "qwen_vae_decode",
+      "x": 1242,
+      "y": 0,
+      "width": 306,
+      "params": {},
+      "inputs": {
+        "models": "vae",
+        "latent": "sampler"
+      }
+    },
+    {
+      "id": "save",
+      "type": "save_image",
+      "x": 1242,
+      "y": 216,
+      "width": 306,
+      "params": {
+        "prefix": "",
+        "filename": "orion4d",
+        "subfolder": "",
+        "naming": "increment",
+        "format": "PNG",
+        "quality": 92
+      },
+      "inputs": {
+        "image": "decode"
+      }
+    },
+    {
+      "id": "preview",
+      "type": "output",
+      "x": 1638,
+      "y": 0,
+      "width": 432,
+      "previewHeight": 432,
+      "params": {},
+      "inputs": {
+        "image": "decode"
+      }
+    },
+    {
+      "id": "latent",
+      "type": "flux2_empty_latent",
+      "x": 882,
+      "y": 540,
+      "width": 288,
+      "params": {
+        "width": 1024,
+        "height": 1024
+      },
+      "inputs": {}
+    }
+  ],
+  "groups": []
+}

@@ -1,0 +1,33 @@
+{
+  "name": "Séparer RVB et alpha",
+  "category": "Canaux",
+  "group": "Transparence",
+  "inputs": [
+    {
+      "id": "0",
+      "label": "Image",
+      "optional": false,
+      "connectable": true,
+      "default": null,
+      "kind": "image",
+      "channels": [
+        1,
+        3,
+        4
+      ],
+      "acceptsColor": false
+    }
+  ],
+  "outputs": [
+    {
+      "id": "0",
+      "label": "RGB",
+      "kind": "image"
+    },
+    {
+      "id": "1",
+      "label": "Alpha",
+      "kind": "image"
+    }
+  ]
+}

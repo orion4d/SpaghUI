@@ -1,0 +1,71 @@
+{
+  "name": "Convertir les normales",
+  "category": "Textures PBR",
+  "group": "Cartes de normales",
+  "inputs": [
+    {
+      "id": "0",
+      "label": "Normal Map",
+      "optional": false,
+      "connectable": true,
+      "default": null,
+      "kind": "image",
+      "channels": [
+        3,
+        4
+      ],
+      "acceptsColor": false
+    },
+    {
+      "id": "1",
+      "label": "From",
+      "optional": false,
+      "connectable": false,
+      "default": "DirectX",
+      "kind": "select",
+      "options": [
+        [
+          "DirectX",
+          "DirectX"
+        ],
+        [
+          "OpenGL",
+          "OpenGL"
+        ],
+        [
+          "Octahedral",
+          "Octahedral"
+        ]
+      ]
+    },
+    {
+      "id": "2",
+      "label": "To",
+      "optional": false,
+      "connectable": false,
+      "default": "OpenGL",
+      "kind": "select",
+      "options": [
+        [
+          "DirectX",
+          "DirectX"
+        ],
+        [
+          "OpenGL",
+          "OpenGL"
+        ],
+        [
+          "Octahedral",
+          "Octahedral (RTX Remix)"
+        ]
+      ]
+    }
+  ],
+  "outputs": [
+    {
+      "id": "0",
+      "label": "Normal Map",
+      "kind": "image"
+    }
+  ]
+}

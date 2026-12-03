@@ -1,0 +1,279 @@
+{
+  "name": "Générer une carte de normales",
+  "category": "Textures PBR",
+  "group": "Cartes de normales",
+  "inputs": [
+    {
+      "id": "0",
+      "label": "Image",
+      "optional": false,
+      "connectable": true,
+      "default": null,
+      "kind": "image",
+      "channels": [
+        1,
+        3,
+        4
+      ],
+      "acceptsColor": false
+    },
+    {
+      "id": "16",
+      "label": "Tileable",
+      "optional": false,
+      "connectable": false,
+      "default": false,
+      "kind": "boolean"
+    },
+    {
+      "id": "1",
+      "label": "Height",
+      "optional": false,
+      "connectable": false,
+      "default": 0,
+      "kind": "select",
+      "options": [
+        [
+          0,
+          "Average RGB"
+        ],
+        [
+          1,
+          "Max RGB"
+        ],
+        [
+          2,
+          "Screen RGB"
+        ],
+        [
+          3,
+          "Red"
+        ],
+        [
+          4,
+          "Green"
+        ],
+        [
+          5,
+          "Blue"
+        ],
+        [
+          6,
+          "Alpha"
+        ]
+      ]
+    },
+    {
+      "id": "2",
+      "label": "Blur/Sharp",
+      "optional": false,
+      "connectable": true,
+      "default": 0,
+      "kind": "number",
+      "minimum": -20,
+      "maximum": 20,
+      "step": 0.1
+    },
+    {
+      "id": "3",
+      "label": "Min Z",
+      "optional": false,
+      "connectable": true,
+      "default": 0,
+      "kind": "number",
+      "minimum": 0,
+      "maximum": 1,
+      "step": 0.001
+    },
+    {
+      "id": "4",
+      "label": "Scale",
+      "optional": false,
+      "connectable": true,
+      "default": 1,
+      "kind": "number",
+      "minimum": 0,
+      "maximum": 100,
+      "step": 0.001
+    },
+    {
+      "id": "5",
+      "label": "Filter",
+      "optional": false,
+      "connectable": false,
+      "default": "sobel",
+      "kind": "select",
+      "options": [
+        [
+          "sobel",
+          "Sobel (dUdV) (3x3)"
+        ],
+        [
+          "sobel-like-5",
+          "Sobel-like (5x5)"
+        ],
+        [
+          "sobel-like-7",
+          "Sobel-like (7x7)"
+        ],
+        [
+          "sobel-like-9",
+          "Sobel-like (9x9)"
+        ],
+        [
+          "prewitt",
+          "Prewitt (3x3)"
+        ],
+        [
+          "scharr",
+          "Scharr (3x3)"
+        ],
+        [
+          "4-sample",
+          "4 Sample (1x3)"
+        ],
+        [
+          "multi-gauss",
+          "Multi Gaussian"
+        ]
+      ]
+    },
+    {
+      "id": "8",
+      "label": "Scale 1",
+      "optional": false,
+      "connectable": false,
+      "default": 0.25,
+      "kind": "number",
+      "minimum": 0,
+      "maximum": 10,
+      "step": 0.001
+    },
+    {
+      "id": "9",
+      "label": "Scale 2",
+      "optional": false,
+      "connectable": false,
+      "default": 0.5,
+      "kind": "number",
+      "minimum": 0,
+      "maximum": 10,
+      "step": 0.001
+    },
+    {
+      "id": "10",
+      "label": "Scale 3",
+      "optional": false,
+      "connectable": false,
+      "default": 0.3,
+      "kind": "number",
+      "minimum": 0,
+      "maximum": 10,
+      "step": 0.001
+    },
+    {
+      "id": "11",
+      "label": "Scale 4",
+      "optional": false,
+      "connectable": false,
+      "default": 0.25,
+      "kind": "number",
+      "minimum": 0,
+      "maximum": 10,
+      "step": 0.001
+    },
+    {
+      "id": "12",
+      "label": "Scale 5",
+      "optional": false,
+      "connectable": false,
+      "default": 0.2,
+      "kind": "number",
+      "minimum": 0,
+      "maximum": 10,
+      "step": 0.001
+    },
+    {
+      "id": "13",
+      "label": "Scale 6",
+      "optional": false,
+      "connectable": false,
+      "default": 0.15,
+      "kind": "number",
+      "minimum": 0,
+      "maximum": 10,
+      "step": 0.001
+    },
+    {
+      "id": "14",
+      "label": "Scale 7",
+      "optional": false,
+      "connectable": false,
+      "default": 0.1,
+      "kind": "number",
+      "minimum": 0,
+      "maximum": 10,
+      "step": 0.001
+    },
+    {
+      "id": "15",
+      "label": "Scale 8",
+      "optional": false,
+      "connectable": false,
+      "default": 0.1,
+      "kind": "number",
+      "minimum": 0,
+      "maximum": 10,
+      "step": 0.001
+    },
+    {
+      "id": "17",
+      "label": "Invert R",
+      "optional": false,
+      "connectable": false,
+      "default": false,
+      "kind": "boolean"
+    },
+    {
+      "id": "18",
+      "label": "Invert G",
+      "optional": false,
+      "connectable": false,
+      "default": false,
+      "kind": "boolean"
+    },
+    {
+      "id": "7",
+      "label": "Alpha",
+      "optional": false,
+      "connectable": false,
+      "default": "none",
+      "kind": "select",
+      "options": [
+        [
+          "none",
+          "None"
+        ],
+        [
+          "unchanged",
+          "Unchanged"
+        ],
+        [
+          "height",
+          "Height"
+        ],
+        [
+          "one",
+          "Set to 1"
+        ]
+      ]
+    }
+  ],
+  "outputs": [
+    {
+      "id": "0",
+      "label": "Normal Map",
+      "kind": "image"
+    }
+  ]
+}

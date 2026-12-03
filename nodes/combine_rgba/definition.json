@@ -1,0 +1,62 @@
+{
+  "name": "Combiner R/V/B/A",
+  "category": "Canaux",
+  "group": "Canaux multiples",
+  "inputs": [
+    {
+      "id": "0",
+      "label": "R Channel",
+      "optional": false,
+      "connectable": true,
+      "default": null,
+      "kind": "image",
+      "channels": [
+        1
+      ],
+      "acceptsColor": true
+    },
+    {
+      "id": "1",
+      "label": "G Channel",
+      "optional": false,
+      "connectable": true,
+      "default": null,
+      "kind": "image",
+      "channels": [
+        1
+      ],
+      "acceptsColor": true
+    },
+    {
+      "id": "2",
+      "label": "B Channel",
+      "optional": false,
+      "connectable": true,
+      "default": null,
+      "kind": "image",
+      "channels": [
+        1
+      ],
+      "acceptsColor": true
+    },
+    {
+      "id": "3",
+      "label": "A Channel",
+      "optional": true,
+      "connectable": true,
+      "default": null,
+      "kind": "image",
+      "channels": [
+        1
+      ],
+      "acceptsColor": true
+    }
+  ],
+  "outputs": [
+    {
+      "id": "0",
+      "label": "Image",
+      "kind": "image"
+    }
+  ]
+}

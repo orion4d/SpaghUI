@@ -1,0 +1,72 @@
+{
+  "name": "Image et audio vers vidéo",
+  "group": "Vidéo",
+  "class": "StaticImageVideoMuxer",
+  "method": "create_video",
+  "module": "nodes.secret_static_image_video_muxer.implementation",
+  "inputs": {
+    "required": {
+      "image": [
+        "IMAGE"
+      ],
+      "audio": [
+        "AUDIO"
+      ],
+      "filename_prefix": [
+        "STRING",
+        {
+          "default": "Orion_Static"
+        }
+      ],
+      "sub_folder": [
+        "STRING",
+        {
+          "default": "Orion_Videos"
+        }
+      ],
+      "add_timestamp": [
+        [
+          "Enabled",
+          "Disabled"
+        ],
+        {
+          "default": "Enabled"
+        }
+      ],
+      "force_execution_seed": [
+        "INT",
+        {
+          "default": 0,
+          "min": 0,
+          "max": 18446744073709551615
+        }
+      ],
+      "fps": [
+        "INT",
+        {
+          "default": 24,
+          "min": 1,
+          "max": 60
+        }
+      ],
+      "video_codec": [
+        [
+          "libx264 (MP4)",
+          "mpeg4 (AVI)"
+        ],
+        {
+          "default": "libx264 (MP4)"
+        }
+      ]
+    }
+  },
+  "returns": [
+    "STRING"
+  ],
+  "labels": [
+    "video_path"
+  ],
+  "writes": true,
+  "run_target": true,
+  "volatile": false
+}

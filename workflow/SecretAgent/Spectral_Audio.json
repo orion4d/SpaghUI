@@ -1,0 +1,152 @@
+{
+  "version": 1,
+  "nodes": [
+    {
+      "id": "1b215e88-dd47-4955-95bb-b1ec38b5bc59",
+      "type": "secret_image_to_spectral_audio",
+      "x": 428,
+      "y": 307,
+      "params": {
+        "duration_seconds": 5,
+        "sample_rate": 44100,
+        "min_freq": 200,
+        "max_freq": 20000
+      },
+      "inputs": {
+        "image": "da8ca343-64b0-4965-b580-db1a9d230950"
+      }
+    },
+    {
+      "id": "da8ca343-64b0-4965-b580-db1a9d230950",
+      "type": "source",
+      "x": -98,
+      "y": 14,
+      "width": 414,
+      "previewHeight": 337,
+      "params": {
+        "asset": "demo"
+      },
+      "inputs": {}
+    },
+    {
+      "id": "0a96e052-57bf-407d-b491-88451a69a049",
+      "type": "secret_spectral_audio_to_image",
+      "x": 759,
+      "y": 595,
+      "params": {
+        "contrast": 1,
+        "brightness": 0,
+        "target_width": 1024,
+        "target_height": 1024
+      },
+      "inputs": {
+        "audio": "1b215e88-dd47-4955-95bb-b1ec38b5bc59",
+        "target_width": {
+          "node": "849cc28a-7c5f-4fd3-9c2d-01673cf34dc6",
+          "port": "out_0"
+        },
+        "target_height": {
+          "node": "849cc28a-7c5f-4fd3-9c2d-01673cf34dc6",
+          "port": "out_1"
+        }
+      }
+    },
+    {
+      "id": "b2fc15fd-4e63-4207-962b-bc1abe5335f1",
+      "type": "output",
+      "x": 1095,
+      "y": 30,
+      "width": 352,
+      "previewHeight": 610,
+      "params": {},
+      "inputs": {
+        "image": "0a96e052-57bf-407d-b491-88451a69a049"
+      }
+    },
+    {
+      "id": "023917c0-5f8b-4a8b-902b-3080641f3298",
+      "type": "listen_audio",
+      "x": 758,
+      "y": 373,
+      "params": {},
+      "inputs": {
+        "audio": "1b215e88-dd47-4955-95bb-b1ec38b5bc59"
+      }
+    },
+    {
+      "id": "c0b4d1a1-57ee-41ed-a5cf-1187cb34dc97",
+      "type": "secret_save_audio_advanced",
+      "x": 748,
+      "y": 12,
+      "params": {
+        "filename_prefix": "mission_secrete",
+        "sub_folder": "audio_outputs",
+        "format": "WAV (Lossless)",
+        "add_timestamp": "Disabled",
+        "mp3_bitrate": "320k"
+      },
+      "inputs": {
+        "audio": "1b215e88-dd47-4955-95bb-b1ec38b5bc59"
+      }
+    },
+    {
+      "id": "f8bb8702-4595-40cd-a427-277d354ef3dd",
+      "type": "display_any",
+      "x": 154,
+      "y": 657,
+      "params": {},
+      "inputs": {
+        "value": {
+          "node": "da8ca343-64b0-4965-b580-db1a9d230950",
+          "port": "out_folder"
+        }
+      }
+    },
+    {
+      "id": "8383a2ae-1c80-4810-8eee-434587e82f7e",
+      "type": "display_any",
+      "x": 427,
+      "y": 661,
+      "params": {},
+      "inputs": {
+        "value": {
+          "node": "da8ca343-64b0-4965-b580-db1a9d230950",
+          "port": "out_metadata"
+        }
+      }
+    },
+    {
+      "id": "849cc28a-7c5f-4fd3-9c2d-01673cf34dc6",
+      "type": "get_dimensions",
+      "x": 408,
+      "y": 31,
+      "params": {},
+      "inputs": {
+        "in_0": "da8ca343-64b0-4965-b580-db1a9d230950"
+      }
+    },
+    {
+      "id": "b1abb9f0-a962-4be1-8871-cbe8e1dda7fe",
+      "type": "display_any",
+      "x": -106,
+      "y": 658,
+      "params": {},
+      "inputs": {
+        "value": {
+          "node": "da8ca343-64b0-4965-b580-db1a9d230950",
+          "port": "out_name"
+        }
+      }
+    }
+  ],
+  "groups": [
+    {
+      "id": "fff0824e-5541-4e60-b5a5-fb62e49dcdc5",
+      "x": -130,
+      "y": -37,
+      "width": 1601,
+      "height": 926,
+      "title": "Example"
+    }
+  ]
+}

@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "nodes": [
+    {
+      "id": "f7954367-e88c-4453-8afb-091482116a78",
+      "type": "show_text",
+      "x": 756,
+      "y": 141,
+      "width": 326,
+      "height": 490,
+      "params": {},
+      "inputs": {
+        "text": {
+          "node": "516c34bc-3e98-4518-bda2-12869d5cf8f9",
+          "port": "out_0"
+        }
+      }
+    },
+    {
+      "id": "0a5c1abb-fc6b-4620-a46e-36735328c308",
+      "type": "secret_save_text_file",
+      "x": 1254,
+      "y": 173,
+      "params": {
+        "text": "SpaghUI example",
+        "filename": "Orion_Data",
+        "sub_folder": "Orion_Outputs",
+        "extension": "txt",
+        "write_mode": "Increment (Auto)"
+      },
+      "inputs": {
+        "text": "f7954367-e88c-4453-8afb-091482116a78"
+      }
+    },
+    {
+      "id": "516c34bc-3e98-4518-bda2-12869d5cf8f9",
+      "type": "PyCodeMax_MetaPrompt",
+      "x": 346,
+      "y": 244,
+      "width": 309,
+      "height": 324,
+      "params": {
+        "metaprompt_state_json": "{}"
+      },
+      "inputs": {}
+    }
+  ],
+  "groups": []
+}

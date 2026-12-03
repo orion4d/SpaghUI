@@ -1,0 +1,207 @@
+{
+  "version": 1,
+  "nodes": [
+    {
+      "id": "20d62564-89e0-4178-bae3-017707acb329",
+      "type": "save_image",
+      "x": 2110,
+      "y": 690,
+      "params": {
+        "prefix": "",
+        "filename": "orion4d",
+        "subfolder": "",
+        "naming": "random",
+        "format": "PNG",
+        "quality": 92
+      },
+      "inputs": {
+        "image": "d4df4037-1ee5-4b78-9041-17c5898e518a"
+      }
+    },
+    {
+      "id": "d4df4037-1ee5-4b78-9041-17c5898e518a",
+      "type": "qwen_vae_decode",
+      "x": 1621,
+      "y": 105,
+      "width": 300,
+      "params": {},
+      "inputs": {
+        "models": "6b6771bd-de2a-42f9-9125-4ad0945bfa26",
+        "latent": "0f6ff943-0176-4e6c-923a-1cd33b27aa28"
+      }
+    },
+    {
+      "id": "6a069ee4-ba1c-4e9d-b68f-1ae6970a669e",
+      "type": "source",
+      "x": -223,
+      "y": -69,
+      "width": 296,
+      "previewHeight": 208,
+      "params": {
+        "asset": "demo"
+      },
+      "inputs": {}
+    },
+    {
+      "id": "e4e581d3-6cf5-4def-9154-d7cc4cc6f454",
+      "type": "seed",
+      "x": 106,
+      "y": 598,
+      "params": {
+        "seed": 1667495010305484,
+        "seed_mode": "random"
+      },
+      "inputs": {}
+    },
+    {
+      "id": "90e439ad-2f7e-4634-bd77-26ceb0ccbbba",
+      "type": "output",
+      "x": 2038,
+      "y": 167,
+      "width": 383,
+      "previewHeight": 265,
+      "params": {},
+      "inputs": {
+        "image": "d4df4037-1ee5-4b78-9041-17c5898e518a"
+      }
+    },
+    {
+      "id": "52544fd8-e1d2-4042-b630-9ef92b1435da",
+      "type": "get_dimensions",
+      "x": -194,
+      "y": 724,
+      "params": {},
+      "inputs": {
+        "in_0": "f0ea2e4c-aa80-4cae-80c4-fa9e4e86cf35"
+      }
+    },
+    {
+      "id": "f0ea2e4c-aa80-4cae-80c4-fa9e4e86cf35",
+      "type": "scale_image_to_total_pixels",
+      "x": -194,
+      "y": 479,
+      "params": {
+        "upscale_method": "nearest-exact",
+        "megapixels": 1.0,
+        "divisible_by": 64
+      },
+      "inputs": {
+        "image": "6a069ee4-ba1c-4e9d-b68f-1ae6970a669e"
+      }
+    },
+    {
+      "id": "4288d7b2-e117-47f5-aaf7-7b1f866791ad",
+      "type": "image_comparer",
+      "x": 2499,
+      "y": 165,
+      "width": 803,
+      "previewHeight": 900,
+      "params": {},
+      "inputs": {
+        "image_a": "6a069ee4-ba1c-4e9d-b68f-1ae6970a669e",
+        "image_b": "d4df4037-1ee5-4b78-9041-17c5898e518a"
+      }
+    },
+    {
+      "id": "df3cea8e-feb8-474d-b275-77c13828fb7c",
+      "type": "load_diffusion_model",
+      "x": 391,
+      "y": -95,
+      "width": 300,
+      "params": {
+        "path": "qwen_image_2.1_turbo_int8_convrot.safetensors",
+        "vram_budget": 0,
+        "ram_budget": 0,
+        "memory_mode": "dynamic"
+      },
+      "inputs": {}
+    },
+    {
+      "id": "435fdd65-40af-401e-89cb-b3871f08b8a9",
+      "type": "load_text_encoder",
+      "x": 391,
+      "y": 165,
+      "width": 300,
+      "params": {
+        "path": "qwen3vl_8b_int8_convrot.safetensors",
+        "vram_budget": 0,
+        "ram_budget": 0,
+        "memory_mode": "dynamic"
+      },
+      "inputs": {}
+    },
+    {
+      "id": "6b6771bd-de2a-42f9-9125-4ad0945bfa26",
+      "type": "load_vae",
+      "x": 391,
+      "y": 425,
+      "width": 300,
+      "params": {
+        "path": "qwen_image_2.1_vae_bf16.safetensors",
+        "vram_budget": 0,
+        "ram_budget": 0,
+        "memory_mode": "dynamic"
+      },
+      "inputs": {}
+    },
+    {
+      "id": "602fc582-4264-4f94-9430-c112304f4477",
+      "type": "qwen21_text_encode",
+      "x": 771,
+      "y": 105,
+      "width": 420,
+      "params": {
+        "prompt": "Turn the scene into a watercolor illustration while preserving the subject and composition.",
+        "negative": ""
+      },
+      "inputs": {
+        "models": "435fdd65-40af-401e-89cb-b3871f08b8a9",
+        "image_1": "f0ea2e4c-aa80-4cae-80c4-fa9e4e86cf35",
+        "vae": "6b6771bd-de2a-42f9-9125-4ad0945bfa26",
+        "prompt": "66ee618d-970f-44fc-8e9c-d2920ef53029"
+      }
+    },
+    {
+      "id": "0f6ff943-0176-4e6c-923a-1cd33b27aa28",
+      "type": "ksampler",
+      "x": 1251,
+      "y": 105,
+      "width": 310,
+      "params": {
+        "seed": 415620,
+        "steps": 8,
+        "cfg": 1,
+        "sampler_name": "euler",
+        "scheduler": "turbo",
+        "denoise": 1
+      },
+      "inputs": {
+        "model": "df3cea8e-feb8-474d-b275-77c13828fb7c",
+        "positive": {
+          "node": "602fc582-4264-4f94-9430-c112304f4477",
+          "port": "positive"
+        },
+        "negative": {
+          "node": "602fc582-4264-4f94-9430-c112304f4477",
+          "port": "negative"
+        },
+        "latent": {
+          "node": "602fc582-4264-4f94-9430-c112304f4477",
+          "port": "latent"
+        },
+        "seed": "e4e581d3-6cf5-4def-9154-d7cc4cc6f454"
+      }
+    },
+    {
+      "id": "66ee618d-970f-44fc-8e9c-d2920ef53029",
+      "type": "text",
+      "x": 768,
+      "y": -178,
+      "params": {
+        "value": "Turn the scene into a watercolor illustration while preserving the subject and composition."
+      },
+      "inputs": {}
+    }
+  ],
+  "groups": []
+}

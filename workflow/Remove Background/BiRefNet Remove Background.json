@@ -1,0 +1,73 @@
+{
+  "version": 1,
+  "nodes": [
+    {
+      "id": "4df53996-1599-49a8-828c-edf77f809e3f",
+      "type": "birefnet",
+      "x": 773,
+      "y": 446,
+      "width": 413,
+      "height": 407,
+      "params": {
+        "path": "BiRefNet-HR.safetensors",
+        "resolution": "auto",
+        "device": "auto",
+        "precision": "auto",
+        "keep_on_gpu": true,
+        "invert_mask": false
+      },
+      "inputs": {
+        "image": "ec9a3050-a276-4714-a05d-8e1fbf56915f"
+      }
+    },
+    {
+      "id": "be31f262-e5f3-4907-a1f4-740d599b8403",
+      "type": "note",
+      "x": 781,
+      "y": 143,
+      "width": 413,
+      "height": 179,
+      "params": {
+        "note": "",
+        "markdown": false
+      },
+      "inputs": {}
+    },
+    {
+      "id": "ec9a3050-a276-4714-a05d-8e1fbf56915f",
+      "type": "source",
+      "x": 456,
+      "y": 471,
+      "params": {
+        "asset": "demo"
+      },
+      "inputs": {}
+    },
+    {
+      "id": "d62fb359-55d8-4b72-bfe6-ca4a6270ad59",
+      "type": "output",
+      "x": 1293,
+      "y": 502,
+      "width": 304,
+      "previewHeight": 306,
+      "params": {},
+      "inputs": {
+        "image": "4df53996-1599-49a8-828c-edf77f809e3f"
+      }
+    },
+    {
+      "id": "1b5e818e-dd36-478d-9ffa-b298966ec9a1",
+      "type": "output",
+      "x": 1292,
+      "y": 156,
+      "params": {},
+      "inputs": {
+        "image": {
+          "node": "4df53996-1599-49a8-828c-edf77f809e3f",
+          "port": "mask"
+        }
+      }
+    }
+  ],
+  "groups": []
+}

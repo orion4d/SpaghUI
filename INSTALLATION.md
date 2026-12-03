@@ -1,0 +1,75 @@
+# Installer SpaghUI 0.1.2 — Windows x64
+
+## Installation conseillée
+
+1. Installer **Python 3.13 x64** depuis [python.org](https://www.python.org/downloads/windows/).
+2. Télécharger le ZIP **SpaghUI-0.1.2-Windows-x64.zip** dans les Releases du dépôt SpaghUI.
+3. Extraire entièrement le ZIP dans un dossier accessible en écriture.
+4. Lancer **installer_windows.bat**. Il crée un environnement **.venv** isolé,
+   installe les dépendances et vérifie les imports ainsi que le catalogue de nodes.
+5. Lancer **lancer_windows.bat**. Le navigateur ouvre l’adresse affichée dans le terminal,
+   habituellement http://127.0.0.1:8189. Si ce port est occupé, un autre port libre
+   est choisi et mémorisé pour cette installation.
+
+La première installation télécharge plusieurs Go pour PyTorch avec CUDA.
+Aucun Python global, venv existant ou modèle n'est supprimé.
+Ne pas extraire par-dessus une ancienne installation : utiliser un nouveau dossier,
+puis copier ses modèles et créations si nécessaire.
+
+L'installation automatique choisit CUDA 13.2 si nvidia-smi détecte une carte NVIDIA,
+sinon les wheels CPU. Mettre à jour le pilote NVIDIA pour CUDA 13.2.
+Si CUDA n'est pas utilisable, l'installation s'arrête avec un diagnostic.
+
+Depuis PowerShell, pour forcer un mode :
+
+~~~powershell
+.\installer_windows.bat -Mode cuda
+.\installer_windows.bat -Mode cpu
+~~~
+
+Le mode CPU installe toutes les dépendances Python ; les modèles de diffusion
+de cette version nécessitent toutefois NVIDIA/CUDA.
+TensorRT est un ajout facultatif : utiliser -Mode cuda -TensorRT.
+
+## Installation manuelle complète
+
+~~~powershell
+py -3.13 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install --upgrade pip setuptools wheel
+.\.venv\Scripts\python.exe scripts/update_dependencies.py --mode cuda
+.\.venv\Scripts\python.exe -m pip check
+.\.venv\Scripts\python.exe scripts/check_install.py --mode cuda --require-cuda
+.\.venv\Scripts\python.exe app.py
+~~~
+
+Pour une installation CPU, utiliser --mode cpu.
+requirements.txt est l'unique fichier de dépendances, avec les versions directes
+et transitives figées. Le script lit dans ce même fichier les versions PyTorch,
+l'index CUDA et les options TensorRT.
+
+## Éléments à installer séparément
+
+- **Poids de modèles** : voir [docs/MODELS.md](docs/MODELS.md).
+- **Ollama** : installer et lancer [Ollama](https://ollama.com/download), puis télécharger
+  ses modèles. Le paquet Python ollama n'installe pas le serveur.
+- **FFmpeg / ffprobe** : nécessaires à certaines fonctions audio/vidéo, disponibles sur PATH.
+- **Tesseract** et ses langues : nécessaires à l'OCR, disponibles sur PATH.
+- **TensorRT / ONNX** : facultatifs, déclarés dans requirements.txt ; utiliser -TensorRT avec l’installateur ou --tensorrt avec scripts/update_dependencies.py.
+- **Rust** : facultatif pour compiler les courbes natives ; Pillow fonctionne sans compilation.
+
+Les listes personnelles MetaPrompt, polices ajoutées, presets, modèles, imports et
+images générées ne sont pas inclus. Des listes de démonstration neutres sont fournies.
+
+## English quick start
+
+Install **Python 3.13 x64**, extract the complete ZIP into a writable folder,
+run **installer_windows.bat**, then **lancer_windows.bat**.
+The installer creates an isolated .venv and installs pinned dependencies.
+NVIDIA CUDA 13.2 is selected when nvidia-smi succeeds; otherwise CPU wheels are used.
+Use -Mode cpu explicitly if needed. Diffusion requires NVIDIA/CUDA.
+Weights and external applications are separate downloads; see the sections above.
+
+## Mise à jour et rétrogradation
+
+Utiliser **Settings > Updates**, ou consulter [docs/UPDATES.md](docs/UPDATES.md)
+pour git pull, les tags de version et le retour à la branche principale.

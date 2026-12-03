@@ -1,0 +1,146 @@
+{
+  "name": "Texte en image",
+  "category": "Génération",
+  "group": "Création",
+  "inputs": [
+    {
+      "id": "0",
+      "label": "Text",
+      "optional": false,
+      "connectable": true,
+      "default": "",
+      "kind": "text",
+      "multiline": true,
+      "minimumLength": 0,
+      "maximumLength": null
+    },
+    {
+      "id": "1",
+      "label": "Bold",
+      "optional": false,
+      "connectable": false,
+      "default": false,
+      "kind": "boolean"
+    },
+    {
+      "id": "2",
+      "label": "Italic",
+      "optional": false,
+      "connectable": false,
+      "default": false,
+      "kind": "boolean"
+    },
+    {
+      "id": "4",
+      "label": "Alignment",
+      "optional": false,
+      "connectable": false,
+      "default": "center",
+      "kind": "select",
+      "options": [
+        [
+          "left",
+          "Left"
+        ],
+        [
+          "center",
+          "Center"
+        ],
+        [
+          "right",
+          "Right"
+        ]
+      ]
+    },
+    {
+      "id": "3",
+      "label": "Color",
+      "optional": false,
+      "connectable": true,
+      "default": {
+        "kind": "rgb",
+        "values": [
+          0,
+          0,
+          0
+        ]
+      },
+      "kind": "color"
+    },
+    {
+      "id": "5",
+      "label": "Width",
+      "optional": false,
+      "connectable": true,
+      "default": 500,
+      "kind": "number",
+      "minimum": 1,
+      "maximum": null,
+      "step": 1
+    },
+    {
+      "id": "6",
+      "label": "Height",
+      "optional": false,
+      "connectable": true,
+      "default": 100,
+      "kind": "number",
+      "minimum": 1,
+      "maximum": null,
+      "step": 1
+    },
+    {
+      "id": "7",
+      "label": "Position",
+      "optional": false,
+      "connectable": false,
+      "default": "centered",
+      "kind": "select",
+      "options": [
+        [
+          "top_left",
+          "Top Left"
+        ],
+        [
+          "top_centered",
+          "Top"
+        ],
+        [
+          "top_right",
+          "Top Right"
+        ],
+        [
+          "centered_left",
+          "Left"
+        ],
+        [
+          "centered",
+          "Center"
+        ],
+        [
+          "centered_right",
+          "Right"
+        ],
+        [
+          "bottom_left",
+          "Bottom Left"
+        ],
+        [
+          "bottom_centered",
+          "Bottom"
+        ],
+        [
+          "bottom_right",
+          "Bottom Right"
+        ]
+      ]
+    }
+  ],
+  "outputs": [
+    {
+      "id": "0",
+      "label": "Image",
+      "kind": "image"
+    }
+  ]
+}

@@ -1,0 +1,95 @@
+{
+  "name": "Seuillage adaptatif",
+  "category": "Réglages",
+  "group": "Seuillage",
+  "inputs": [
+    {
+      "id": "0",
+      "label": "Image",
+      "optional": false,
+      "connectable": true,
+      "default": null,
+      "kind": "image",
+      "channels": [
+        1
+      ],
+      "acceptsColor": false
+    },
+    {
+      "id": "3",
+      "label": "Threshold Type",
+      "optional": false,
+      "connectable": false,
+      "default": 0,
+      "kind": "select",
+      "options": [
+        [
+          0,
+          "Binary"
+        ],
+        [
+          1,
+          "Binary (Inverted)"
+        ]
+      ]
+    },
+    {
+      "id": "1",
+      "label": "Maximum Value",
+      "optional": false,
+      "connectable": true,
+      "default": 100,
+      "kind": "number",
+      "minimum": 0,
+      "maximum": 100,
+      "step": 0.1
+    },
+    {
+      "id": "2",
+      "label": "Adaptive Method",
+      "optional": false,
+      "connectable": false,
+      "default": 0,
+      "kind": "select",
+      "options": [
+        [
+          0,
+          "Mean"
+        ],
+        [
+          1,
+          "Gaussian"
+        ]
+      ]
+    },
+    {
+      "id": "4",
+      "label": "Block Radius",
+      "optional": false,
+      "connectable": true,
+      "default": 1,
+      "kind": "number",
+      "minimum": 1,
+      "maximum": null,
+      "step": 1
+    },
+    {
+      "id": "5",
+      "label": "Constant Subtraction",
+      "optional": false,
+      "connectable": true,
+      "default": 0,
+      "kind": "number",
+      "minimum": -100,
+      "maximum": 100,
+      "step": 0.1
+    }
+  ],
+  "outputs": [
+    {
+      "id": "0",
+      "label": "Image",
+      "kind": "image"
+    }
+  ]
+}

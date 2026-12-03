@@ -1,0 +1,100 @@
+{
+  "version": 1,
+  "nodes": [
+    {
+      "id": "e8a117cc-dc1c-461c-b81c-ee05ee6fe9c0",
+      "type": "PyCodeMax_ImageToPromptOllama",
+      "x": 328,
+      "y": 141,
+      "width": 302,
+      "height": 385,
+      "params": {
+        "vision_state_json": "{}",
+        "vision_settings_json": "{}",
+        "use_batch_folder": false,
+        "batch_folder_path": "{PACKAGE}/vision_inputs"
+      },
+      "inputs": {
+        "image_1": "939a2b5c-9765-47eb-8583-efc30a0585df"
+      }
+    },
+    {
+      "id": "746817cf-43a2-4fc2-ba29-57e59b4fec6a",
+      "type": "source",
+      "x": -82,
+      "y": 26,
+      "width": 337,
+      "previewHeight": 366,
+      "params": {
+        "asset": "demo"
+      },
+      "inputs": {}
+    },
+    {
+      "id": "697cd960-4350-4b76-a0be-822233c2cf29",
+      "type": "show_text",
+      "x": 718,
+      "y": 277,
+      "width": 326,
+      "height": 490,
+      "params": {},
+      "inputs": {
+        "text": {
+          "node": "e8a117cc-dc1c-461c-b81c-ee05ee6fe9c0",
+          "port": "out_0"
+        }
+      }
+    },
+    {
+      "id": "f948c1fe-2b62-41bd-85f4-3ffdf4d7016d",
+      "type": "show_text",
+      "x": 1076,
+      "y": 274,
+      "width": 326,
+      "height": 490,
+      "params": {},
+      "inputs": {
+        "text": {
+          "node": "e8a117cc-dc1c-461c-b81c-ee05ee6fe9c0",
+          "port": "out_1"
+        }
+      }
+    },
+    {
+      "id": "004c59c2-3099-4357-a651-55229a44774e",
+      "type": "secret_save_text_file",
+      "x": 356,
+      "y": 682,
+      "params": {
+        "text": "SpaghUI example",
+        "filename": "Orion_Data",
+        "sub_folder": "Orion_Outputs",
+        "extension": "txt",
+        "write_mode": "Increment (Auto)"
+      },
+      "inputs": {
+        "text": {
+          "node": "e8a117cc-dc1c-461c-b81c-ee05ee6fe9c0",
+          "port": "out_0"
+        }
+      }
+    },
+    {
+      "id": "939a2b5c-9765-47eb-8583-efc30a0585df",
+      "type": "scale_image_to_total_pixels",
+      "x": -73,
+      "y": 664,
+      "width": 327,
+      "height": 173,
+      "params": {
+        "upscale_method": "nearest-exact",
+        "megapixels": 1.0,
+        "divisible_by": 1
+      },
+      "inputs": {
+        "image": "746817cf-43a2-4fc2-ba29-57e59b4fec6a"
+      }
+    }
+  ],
+  "groups": []
+}

@@ -1,0 +1,106 @@
+{
+  "name": "Transférer les couleurs",
+  "category": "Filtres",
+  "group": "Correction",
+  "inputs": [
+    {
+      "id": "0",
+      "label": "Image",
+      "optional": false,
+      "connectable": true,
+      "default": null,
+      "kind": "image",
+      "channels": [
+        3,
+        4
+      ],
+      "acceptsColor": false
+    },
+    {
+      "id": "1",
+      "label": "Reference Image",
+      "optional": false,
+      "connectable": true,
+      "default": null,
+      "kind": "image",
+      "channels": [
+        3,
+        4
+      ],
+      "acceptsColor": false
+    },
+    {
+      "id": "5",
+      "label": "Algorithm",
+      "optional": false,
+      "connectable": false,
+      "default": "mean_std",
+      "kind": "select",
+      "options": [
+        [
+          "mean_std",
+          "Mean+Std"
+        ],
+        [
+          "linear_histogram",
+          "Linear Histogram"
+        ],
+        [
+          "principal_color",
+          "Principal Color"
+        ]
+      ]
+    },
+    {
+      "id": "2",
+      "label": "Colorspace",
+      "optional": false,
+      "connectable": false,
+      "default": "L*a*b*",
+      "kind": "select",
+      "options": [
+        [
+          "L*a*b*",
+          "L*a*b*"
+        ],
+        [
+          "RGB",
+          "RGB"
+        ]
+      ]
+    },
+    {
+      "id": "3",
+      "label": "Overflow Method",
+      "optional": false,
+      "connectable": false,
+      "default": 1,
+      "kind": "select",
+      "options": [
+        [
+          1,
+          "Clip"
+        ],
+        [
+          0,
+          "Scale"
+        ]
+      ]
+    },
+    {
+      "id": "4",
+      "label": "Reciprocal Scaling Factor",
+      "optional": false,
+      "connectable": false,
+      "default": true,
+      "kind": "boolean"
+    }
+  ],
+  "outputs": [
+    {
+      "id": "0",
+      "label": "Image",
+      "kind": "image"
+    }
+  ]
+}

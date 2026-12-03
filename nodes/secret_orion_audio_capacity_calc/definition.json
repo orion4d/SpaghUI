@@ -1,0 +1,25 @@
+{
+  "name": "Calculer la capacité audio",
+  "group": "Tatouage",
+  "class": "OrionAudioCapacityCalc",
+  "method": "calc_capacity",
+  "module": "nodes.secret_orion_audio_capacity_calc.implementation",
+  "inputs": {
+    "required": {
+      "audio": [
+        "AUDIO"
+      ]
+    }
+  },
+  "returns": [
+    "INT",
+    "STRING"
+  ],
+  "labels": [
+    "max_chars",
+    "info_string"
+  ],
+  "writes": false,
+  "run_target": false,
+  "volatile": false
+}

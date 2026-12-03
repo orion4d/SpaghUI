@@ -1,0 +1,45 @@
+{
+  "name": "Transformer le texte",
+  "group": "Texte",
+  "class": "OrionUnicodeFlip",
+  "method": "process_text",
+  "module": "nodes.secret_orion_unicode_flip.implementation",
+  "inputs": {
+    "required": {
+      "text": [
+        "STRING",
+        {
+          "multiline": true,
+          "forceInput": true
+        }
+      ],
+      "operation": [
+        [
+          "--- REVERSIBLE MODES (Steganography) ---",
+          "Alien Cipher (Encode)",
+          "Alien Cipher (Decode)",
+          "Leet Speak Strict (Encode)",
+          "Leet Speak Strict (Decode)",
+          "Upside Down (Flip)",
+          "Upside Down (Restore)",
+          "--- ARTISTIC MODES (Irreversible) ---",
+          "Leet Speak Artistique (Classic 1337)",
+          "Random Case (Chaotic)",
+          "Reverse Text (Miroir)"
+        ],
+        {
+          "default": "Alien Cipher (Encode)"
+        }
+      ]
+    }
+  },
+  "returns": [
+    "STRING"
+  ],
+  "labels": [
+    "processed_text"
+  ],
+  "writes": false,
+  "run_target": false,
+  "volatile": true
+}

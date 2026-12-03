@@ -1,0 +1,43 @@
+{
+  "name": "Décalage ROT",
+  "group": "Chiffrement",
+  "class": "AdvancedRot",
+  "method": "process",
+  "module": "nodes.secret_advanced_rot.implementation",
+  "inputs": {
+    "required": {
+      "text": [
+        "STRING",
+        {
+          "multiline": true,
+          "default": "Orion4D"
+        }
+      ],
+      "shift": [
+        "INT",
+        {
+          "default": 13,
+          "min": -100,
+          "max": 100,
+          "step": 1
+        }
+      ],
+      "mode": [
+        [
+          "Lettres (A-Z) uniquement",
+          "Lettres & Chiffres (Indépendants)",
+          "Tout (Mode ASCII/ROT47)"
+        ]
+      ]
+    }
+  },
+  "returns": [
+    "STRING"
+  ],
+  "labels": [
+    "shifted_text"
+  ],
+  "writes": false,
+  "run_target": false,
+  "volatile": false
+}

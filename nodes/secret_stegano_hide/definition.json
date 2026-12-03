@@ -1,0 +1,30 @@
+{
+  "name": "Insérer du texte dans une image",
+  "group": "Tatouage",
+  "class": "SteganoHide",
+  "method": "hide_text",
+  "module": "nodes.secret_stegano_hide.implementation",
+  "inputs": {
+    "required": {
+      "image": [
+        "IMAGE"
+      ],
+      "text": [
+        "STRING",
+        {
+          "multiline": true,
+          "default": "Secret"
+        }
+      ]
+    }
+  },
+  "returns": [
+    "IMAGE"
+  ],
+  "labels": [
+    "stegano_image"
+  ],
+  "writes": false,
+  "run_target": false,
+  "volatile": false
+}

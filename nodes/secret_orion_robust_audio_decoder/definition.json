@@ -1,0 +1,31 @@
+{
+  "name": "Lire un tatouage audio FSK",
+  "group": "Tatouage",
+  "class": "OrionRobustAudioDecoder",
+  "method": "decode",
+  "module": "nodes.secret_orion_robust_audio_decoder.implementation",
+  "inputs": {
+    "required": {
+      "audio": [
+        "AUDIO"
+      ],
+      "freq_mode": [
+        [
+          "Audible (Robust - 3000Hz)",
+          "Stealth (High - 14000Hz)"
+        ]
+      ]
+    }
+  },
+  "returns": [
+    "STRING",
+    "STRING"
+  ],
+  "labels": [
+    "decoded_text",
+    "status"
+  ],
+  "writes": false,
+  "run_target": false,
+  "volatile": false
+}

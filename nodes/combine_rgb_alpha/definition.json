@@ -1,0 +1,36 @@
+{
+  "name": "Combiner RVB et alpha",
+  "category": "Canaux",
+  "group": "Transparence",
+  "inputs": [
+    {
+      "id": "0",
+      "label": "RGB",
+      "optional": false,
+      "connectable": true,
+      "default": null,
+      "kind": "image",
+      "channels": null,
+      "acceptsColor": true
+    },
+    {
+      "id": "1",
+      "label": "Alpha",
+      "optional": false,
+      "connectable": true,
+      "default": null,
+      "kind": "image",
+      "channels": [
+        1
+      ],
+      "acceptsColor": true
+    }
+  ],
+  "outputs": [
+    {
+      "id": "0",
+      "label": "Image",
+      "kind": "image"
+    }
+  ]
+}

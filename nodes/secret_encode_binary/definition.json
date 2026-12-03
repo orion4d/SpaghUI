@@ -1,0 +1,27 @@
+{
+  "name": "Texte vers binaire",
+  "group": "Encodage",
+  "class": "EncodeBinary",
+  "method": "encode",
+  "module": "nodes.secret_encode_binary.implementation",
+  "inputs": {
+    "required": {
+      "text": [
+        "STRING",
+        {
+          "multiline": true,
+          "default": "Orion4D"
+        }
+      ]
+    }
+  },
+  "returns": [
+    "STRING"
+  ],
+  "labels": [
+    "binary_str"
+  ],
+  "writes": false,
+  "run_target": false,
+  "volatile": false
+}

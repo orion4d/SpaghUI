@@ -1,0 +1,159 @@
+{
+  "name": "Estimer la capacité du coffre visuel",
+  "group": "Tatouage",
+  "class": "OrionSuperStegoEstimator",
+  "method": "estimate",
+  "module": "nodes.secret_orion_super_stego_estimator.implementation",
+  "inputs": {
+    "required": {
+      "cover_image": [
+        "IMAGE"
+      ],
+      "mode": [
+        [
+          "High Capacity (2 bits)",
+          "Safe (1 bit)"
+        ]
+      ],
+      "hidden_img_format": [
+        [
+          "JPEG (Small)",
+          "PNG (Lossless)"
+        ]
+      ],
+      "jpeg_quality": [
+        "INT",
+        {
+          "default": 80,
+          "min": 10,
+          "max": 95
+        }
+      ]
+    },
+    "optional": {
+      "text_1": [
+        "STRING",
+        {
+          "multiline": true,
+          "forceInput": true
+        }
+      ],
+      "text_2": [
+        "STRING",
+        {
+          "multiline": true,
+          "forceInput": true
+        }
+      ],
+      "text_3": [
+        "STRING",
+        {
+          "multiline": true,
+          "forceInput": true
+        }
+      ],
+      "text_4": [
+        "STRING",
+        {
+          "multiline": true,
+          "forceInput": true
+        }
+      ],
+      "text_5": [
+        "STRING",
+        {
+          "multiline": true,
+          "forceInput": true
+        }
+      ],
+      "text_6": [
+        "STRING",
+        {
+          "multiline": true,
+          "forceInput": true
+        }
+      ],
+      "text_7": [
+        "STRING",
+        {
+          "multiline": true,
+          "forceInput": true
+        }
+      ],
+      "text_8": [
+        "STRING",
+        {
+          "multiline": true,
+          "forceInput": true
+        }
+      ],
+      "text_9": [
+        "STRING",
+        {
+          "multiline": true,
+          "forceInput": true
+        }
+      ],
+      "text_10": [
+        "STRING",
+        {
+          "multiline": true,
+          "forceInput": true
+        }
+      ],
+      "image_1": [
+        "IMAGE"
+      ],
+      "image_2": [
+        "IMAGE"
+      ],
+      "image_3": [
+        "IMAGE"
+      ],
+      "image_4": [
+        "IMAGE"
+      ]
+    }
+  },
+  "returns": [
+    "STRING",
+    "BOOLEAN",
+    "IMAGE",
+    "STRING",
+    "STRING",
+    "STRING",
+    "STRING",
+    "STRING",
+    "STRING",
+    "STRING",
+    "STRING",
+    "STRING",
+    "STRING",
+    "IMAGE",
+    "IMAGE",
+    "IMAGE",
+    "IMAGE"
+  ],
+  "labels": [
+    "estimation_report",
+    "fits_ok",
+    "cover_passthrough",
+    "txt_1",
+    "txt_2",
+    "txt_3",
+    "txt_4",
+    "txt_5",
+    "txt_6",
+    "txt_7",
+    "txt_8",
+    "txt_9",
+    "txt_10",
+    "img_1",
+    "img_2",
+    "img_3",
+    "img_4"
+  ],
+  "writes": false,
+  "run_target": false,
+  "volatile": false
+}

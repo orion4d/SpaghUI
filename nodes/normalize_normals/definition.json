@@ -1,0 +1,57 @@
+{
+  "name": "Normaliser les normales",
+  "category": "Textures PBR",
+  "group": "Cartes de normales",
+  "inputs": [
+    {
+      "id": "0",
+      "label": "Normal Map",
+      "optional": false,
+      "connectable": true,
+      "default": null,
+      "kind": "image",
+      "channels": [
+        3,
+        4
+      ],
+      "acceptsColor": false
+    },
+    {
+      "id": "1",
+      "label": "Output B",
+      "optional": false,
+      "connectable": false,
+      "default": 0,
+      "kind": "select",
+      "options": [
+        [
+          0,
+          "Z"
+        ],
+        [
+          1,
+          "Z Mapped"
+        ],
+        [
+          2,
+          "Zero"
+        ],
+        [
+          3,
+          "Half"
+        ],
+        [
+          4,
+          "One"
+        ]
+      ]
+    }
+  ],
+  "outputs": [
+    {
+      "id": "0",
+      "label": "Normal Map",
+      "kind": "image"
+    }
+  ]
+}

@@ -1,0 +1,23 @@
+{
+  "name": "Lire le texte d’une image tatouée",
+  "group": "Tatouage",
+  "class": "SteganoReveal",
+  "method": "reveal_text",
+  "module": "nodes.secret_stegano_reveal.implementation",
+  "inputs": {
+    "required": {
+      "image": [
+        "IMAGE"
+      ]
+    }
+  },
+  "returns": [
+    "STRING"
+  ],
+  "labels": [
+    "decoded_text"
+  ],
+  "writes": false,
+  "run_target": false,
+  "volatile": false
+}

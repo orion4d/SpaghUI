@@ -1,0 +1,21 @@
+{
+  "sources": {
+    "full.py": {
+      "url": "https://huggingface.co/1038lab/BiRefNet/resolve/4d00078/birefnet.py",
+      "upstream_sha256": "a9566611aa07a6fbb68ddb6ac8e19e62c879a428fbfc2f44efa53d233f2e302f"
+    },
+    "lite.py": {
+      "url": "https://huggingface.co/1038lab/BiRefNet/resolve/4d00078/birefnet_lite.py",
+      "upstream_sha256": "1ec7679913fe0e042a108fc31a29a5ff12e84e7d91c9fff2747d45f3166ab5eb"
+    }
+  },
+  "license_source": "https://github.com/ZhengPeng7/BiRefNet/blob/main/LICENSE",
+  "changes": [
+    "Use torch.nn.Module directly; no transformers remote-code loading.",
+    "Disable pretrained backbone downloads.",
+    "Update timm imports and remove registry decorators.",
+    "Drop obsolete TorchScript decorator (PyTorch 2.16 compatibility).",
+    "Import training-only Kornia filter lazily; inference does not need Kornia.",
+    "Use a plain configuration class and CPU scalars during meta-device construction."
+  ]
+}

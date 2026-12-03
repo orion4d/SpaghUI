@@ -1,0 +1,59 @@
+{
+  "name": "Remplacer l’audio d’une vidéo",
+  "group": "Vidéo",
+  "class": "OrionHybridMuxer",
+  "method": "mux_hybrid",
+  "module": "nodes.secret_orion_hybrid_muxer.implementation",
+  "inputs": {
+    "required": {
+      "video_path": [
+        "STRING",
+        {
+          "default": "",
+          "forceInput": true
+        }
+      ],
+      "audio": [
+        "AUDIO"
+      ],
+      "filename_prefix": [
+        "STRING",
+        {
+          "default": "Hybrid_Transmission"
+        }
+      ],
+      "sub_folder": [
+        "STRING",
+        {
+          "default": "Orion_Videos"
+        }
+      ],
+      "add_timestamp": [
+        [
+          "Enabled",
+          "Disabled"
+        ],
+        {
+          "default": "Enabled"
+        }
+      ],
+      "force_execution_seed": [
+        "INT",
+        {
+          "default": 0,
+          "min": 0,
+          "max": 18446744073709551615
+        }
+      ]
+    }
+  },
+  "returns": [
+    "STRING"
+  ],
+  "labels": [
+    "hybrid_video_path"
+  ],
+  "writes": true,
+  "run_target": true,
+  "volatile": false
+}

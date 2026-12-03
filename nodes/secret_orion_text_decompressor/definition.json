@@ -1,0 +1,37 @@
+{
+  "name": "Décompresser du texte",
+  "group": "Encodage",
+  "class": "OrionTextDecompressor",
+  "method": "decompress_text",
+  "module": "nodes.secret_orion_text_decompressor.implementation",
+  "inputs": {
+    "required": {
+      "compressed_b64": [
+        "STRING",
+        {
+          "multiline": true,
+          "forceInput": true
+        }
+      ],
+      "method": [
+        [
+          "Auto-Detect",
+          "ZLIB",
+          "LZMA"
+        ],
+        {
+          "default": "Auto-Detect"
+        }
+      ]
+    }
+  },
+  "returns": [
+    "STRING"
+  ],
+  "labels": [
+    "original_text"
+  ],
+  "writes": false,
+  "run_target": false,
+  "volatile": false
+}

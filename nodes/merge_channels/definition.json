@@ -1,0 +1,54 @@
+{
+  "name": "Fusionner les canaux",
+  "category": "Canaux",
+  "group": "Canaux multiples",
+  "inputs": [
+    {
+      "id": "0",
+      "label": "Channel(s) A",
+      "optional": false,
+      "connectable": true,
+      "default": null,
+      "kind": "image",
+      "channels": null,
+      "acceptsColor": false
+    },
+    {
+      "id": "1",
+      "label": "Channel(s) B",
+      "optional": true,
+      "connectable": true,
+      "default": null,
+      "kind": "image",
+      "channels": null,
+      "acceptsColor": false
+    },
+    {
+      "id": "2",
+      "label": "Channel(s) C",
+      "optional": true,
+      "connectable": true,
+      "default": null,
+      "kind": "image",
+      "channels": null,
+      "acceptsColor": false
+    },
+    {
+      "id": "3",
+      "label": "Channel(s) D",
+      "optional": true,
+      "connectable": true,
+      "default": null,
+      "kind": "image",
+      "channels": null,
+      "acceptsColor": false
+    }
+  ],
+  "outputs": [
+    {
+      "id": "0",
+      "label": "Image",
+      "kind": "image"
+    }
+  ]
+}

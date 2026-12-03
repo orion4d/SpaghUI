@@ -1,0 +1,33 @@
+{
+  "name": "Extraire l’image chiffrée",
+  "group": "Tatouage",
+  "class": "OrionStegoExtract",
+  "method": "extract",
+  "module": "nodes.secret_orion_stego_extract.implementation",
+  "inputs": {
+    "required": {
+      "stego_image": [
+        "IMAGE"
+      ],
+      "passphrase": [
+        "STRING",
+        {
+          "multiline": false,
+          "default": "",
+          "password": true
+        }
+      ]
+    }
+  },
+  "returns": [
+    "IMAGE",
+    "STRING"
+  ],
+  "labels": [
+    "secret_image",
+    "status"
+  ],
+  "writes": false,
+  "run_target": false,
+  "volatile": false
+}

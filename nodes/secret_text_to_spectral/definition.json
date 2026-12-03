@@ -1,0 +1,67 @@
+{
+  "name": "Texte vers signal spectral",
+  "group": "Audio",
+  "class": "TextToSpectral",
+  "method": "encode_and_save",
+  "module": "nodes.secret_text_to_spectral.implementation",
+  "inputs": {
+    "required": {
+      "text": [
+        "STRING",
+        {
+          "multiline": true,
+          "default": "Orion4D Data Stream"
+        }
+      ],
+      "fec_strength": [
+        "INT",
+        {
+          "default": 32,
+          "min": 8,
+          "max": 64
+        }
+      ],
+      "export_format": [
+        [
+          "WAV (Lossless)",
+          "FLAC (Compressed)"
+        ],
+        {
+          "default": "WAV (Lossless)"
+        }
+      ],
+      "filename_prefix": [
+        "STRING",
+        {
+          "default": "Spectral_Data"
+        }
+      ],
+      "sub_folder": [
+        "STRING",
+        {
+          "default": "audio_outputs"
+        }
+      ],
+      "add_timestamp": [
+        [
+          "Enabled",
+          "Disabled"
+        ],
+        {
+          "default": "Enabled"
+        }
+      ]
+    }
+  },
+  "returns": [
+    "AUDIO",
+    "STRING"
+  ],
+  "labels": [
+    "spectral_audio",
+    "file_path"
+  ],
+  "writes": true,
+  "run_target": true,
+  "volatile": false
+}

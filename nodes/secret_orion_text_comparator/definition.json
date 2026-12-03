@@ -1,0 +1,45 @@
+{
+  "name": "Comparer deux textes",
+  "group": "Documents",
+  "class": "OrionTextComparator",
+  "method": "compare",
+  "module": "nodes.secret_orion_text_comparator.implementation",
+  "inputs": {
+    "required": {
+      "text_a": [
+        "STRING",
+        {
+          "multiline": true,
+          "forceInput": true
+        }
+      ],
+      "text_b": [
+        "STRING",
+        {
+          "multiline": true,
+          "forceInput": true
+        }
+      ],
+      "mode": [
+        [
+          "Strict",
+          "Ignore Whitespaces"
+        ],
+        {
+          "default": "Strict"
+        }
+      ]
+    }
+  },
+  "returns": [
+    "STRING",
+    "BOOLEAN"
+  ],
+  "labels": [
+    "diff_report",
+    "match"
+  ],
+  "writes": false,
+  "run_target": false,
+  "volatile": false
+}

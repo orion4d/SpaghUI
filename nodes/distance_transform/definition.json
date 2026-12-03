@@ -1,0 +1,45 @@
+{
+  "name": "Transformée de distance",
+  "category": "Filtres",
+  "group": "Autres",
+  "inputs": [
+    {
+      "id": "0",
+      "label": "Image",
+      "optional": false,
+      "connectable": true,
+      "default": null,
+      "kind": "image",
+      "channels": [
+        1
+      ],
+      "acceptsColor": false
+    },
+    {
+      "id": "1",
+      "label": "Spread",
+      "optional": false,
+      "connectable": true,
+      "default": 4,
+      "kind": "number",
+      "minimum": 1,
+      "maximum": null,
+      "step": 1
+    },
+    {
+      "id": "2",
+      "label": "Sub-pixel precision",
+      "optional": false,
+      "connectable": false,
+      "default": false,
+      "kind": "boolean"
+    }
+  ],
+  "outputs": [
+    {
+      "id": "0",
+      "label": "Image",
+      "kind": "image"
+    }
+  ]
+}

@@ -1,0 +1,51 @@
+{
+  "name": "Insérer un graphe JSON dans un PNG",
+  "group": "Documents",
+  "class": "OrionWorkflowInjector",
+  "method": "inject_and_save",
+  "module": "nodes.secret_orion_workflow_injector.implementation",
+  "inputs": {
+    "required": {
+      "image": [
+        "IMAGE"
+      ],
+      "json_workflow": [
+        "STRING",
+        {
+          "forceInput": true,
+          "multiline": true
+        }
+      ],
+      "filename_prefix": [
+        "STRING",
+        {
+          "default": "Injected_Mission"
+        }
+      ],
+      "sub_folder": [
+        "STRING",
+        {
+          "default": "Workflow_Carriers"
+        }
+      ],
+      "add_timestamp": [
+        [
+          "Disabled",
+          "Enabled"
+        ],
+        {
+          "default": "Disabled"
+        }
+      ]
+    }
+  },
+  "returns": [
+    "STRING"
+  ],
+  "labels": [
+    "saved_path"
+  ],
+  "writes": true,
+  "run_target": true,
+  "volatile": false
+}

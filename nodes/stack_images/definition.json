@@ -1,0 +1,172 @@
+{
+  "name": "Juxtaposer des images",
+  "category": "Composition",
+  "group": "Assemblage",
+  "inputs": [
+    {
+      "id": "4",
+      "label": "Orientation",
+      "optional": false,
+      "connectable": false,
+      "default": "horizontal",
+      "kind": "select",
+      "options": [
+        [
+          "horizontal",
+          "Horizontal"
+        ],
+        [
+          "vertical",
+          "Vertical"
+        ]
+      ]
+    },
+    {
+      "id": "0",
+      "label": "Image A",
+      "optional": false,
+      "connectable": true,
+      "default": null,
+      "kind": "image",
+      "channels": null,
+      "acceptsColor": false
+    },
+    {
+      "id": "1",
+      "label": "Image B",
+      "optional": true,
+      "connectable": true,
+      "default": null,
+      "kind": "image",
+      "channels": null,
+      "acceptsColor": false
+    },
+    {
+      "id": "2",
+      "label": "Image C",
+      "optional": true,
+      "connectable": true,
+      "default": null,
+      "kind": "image",
+      "channels": null,
+      "acceptsColor": false
+    },
+    {
+      "id": "3",
+      "label": "Image D",
+      "optional": true,
+      "connectable": true,
+      "default": null,
+      "kind": "image",
+      "channels": null,
+      "acceptsColor": false
+    },
+    {
+      "id": "5",
+      "label": "Image E",
+      "optional": true,
+      "connectable": true,
+      "default": null,
+      "kind": "image",
+      "channels": null,
+      "acceptsColor": false
+    },
+    {
+      "id": "6",
+      "label": "Image F",
+      "optional": true,
+      "connectable": true,
+      "default": null,
+      "kind": "image",
+      "channels": null,
+      "acceptsColor": false
+    },
+    {
+      "id": "7",
+      "label": "Image G",
+      "optional": true,
+      "connectable": true,
+      "default": null,
+      "kind": "image",
+      "channels": null,
+      "acceptsColor": false
+    },
+    {
+      "id": "8",
+      "label": "Image H",
+      "optional": true,
+      "connectable": true,
+      "default": null,
+      "kind": "image",
+      "channels": null,
+      "acceptsColor": false
+    },
+    {
+      "id": "9",
+      "label": "Image I",
+      "optional": true,
+      "connectable": true,
+      "default": null,
+      "kind": "image",
+      "channels": null,
+      "acceptsColor": false
+    },
+    {
+      "id": "10",
+      "label": "Image J",
+      "optional": true,
+      "connectable": true,
+      "default": null,
+      "kind": "image",
+      "channels": null,
+      "acceptsColor": false
+    },
+    {
+      "id": "11",
+      "label": "Image K",
+      "optional": true,
+      "connectable": true,
+      "default": null,
+      "kind": "image",
+      "channels": null,
+      "acceptsColor": false
+    },
+    {
+      "id": "12",
+      "label": "Image L",
+      "optional": true,
+      "connectable": true,
+      "default": null,
+      "kind": "image",
+      "channels": null,
+      "acceptsColor": false
+    },
+    {
+      "id": "13",
+      "label": "Image M",
+      "optional": true,
+      "connectable": true,
+      "default": null,
+      "kind": "image",
+      "channels": null,
+      "acceptsColor": false
+    },
+    {
+      "id": "14",
+      "label": "Image N",
+      "optional": true,
+      "connectable": true,
+      "default": null,
+      "kind": "image",
+      "channels": null,
+      "acceptsColor": false
+    }
+  ],
+  "outputs": [
+    {
+      "id": "0",
+      "label": "Image",
+      "kind": "image"
+    }
+  ]
+}

@@ -1,0 +1,52 @@
+{
+  "name": "Audio vers Morse",
+  "group": "Morse et phonétique",
+  "class": "AudioToMorse",
+  "method": "analyze_audio",
+  "module": "nodes.secret_audio_to_morse.implementation",
+  "inputs": {
+    "required": {
+      "audio": [
+        "AUDIO"
+      ],
+      "threshold": [
+        "FLOAT",
+        {
+          "default": 0.2,
+          "min": 0.01,
+          "max": 0.9,
+          "step": 0.05
+        }
+      ],
+      "smooth_window": [
+        "INT",
+        {
+          "default": 100,
+          "min": 1,
+          "max": 1000
+        }
+      ]
+    },
+    "optional": {
+      "manual_wpm": [
+        "INT",
+        {
+          "default": 0,
+          "min": 0,
+          "max": 100
+        }
+      ]
+    }
+  },
+  "returns": [
+    "STRING",
+    "STRING"
+  ],
+  "labels": [
+    "decoded_text",
+    "raw_morse"
+  ],
+  "writes": false,
+  "run_target": false,
+  "volatile": false
+}

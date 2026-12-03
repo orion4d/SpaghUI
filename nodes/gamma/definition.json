@@ -1,0 +1,43 @@
+{
+  "name": "Gamma",
+  "category": "Réglages",
+  "group": "Gamma",
+  "inputs": [
+    {
+      "id": "0",
+      "label": "Image",
+      "optional": false,
+      "connectable": true,
+      "default": null,
+      "kind": "image",
+      "channels": null,
+      "acceptsColor": false
+    },
+    {
+      "id": "1",
+      "label": "Gamma",
+      "optional": false,
+      "connectable": true,
+      "default": 1,
+      "kind": "number",
+      "minimum": 0.01,
+      "maximum": 100,
+      "step": 0.0001
+    },
+    {
+      "id": "2",
+      "label": "Invert Gamma",
+      "optional": false,
+      "connectable": false,
+      "default": false,
+      "kind": "boolean"
+    }
+  ],
+  "outputs": [
+    {
+      "id": "0",
+      "label": "Image",
+      "kind": "image"
+    }
+  ]
+}

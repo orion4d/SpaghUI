@@ -1,0 +1,98 @@
+{
+  "name": "Ajouter du bruit",
+  "category": "Filtres",
+  "group": "Bruit",
+  "inputs": [
+    {
+      "id": "0",
+      "label": "Image",
+      "optional": false,
+      "connectable": true,
+      "default": null,
+      "kind": "image",
+      "channels": [
+        1,
+        3,
+        4
+      ],
+      "acceptsColor": false
+    },
+    {
+      "id": "1",
+      "label": "Noise Type",
+      "optional": false,
+      "connectable": false,
+      "default": "gaussian",
+      "kind": "select",
+      "options": [
+        [
+          "gaussian",
+          "Gaussian"
+        ],
+        [
+          "uniform",
+          "Uniform"
+        ],
+        [
+          "salt_and_pepper",
+          "Salt & Pepper"
+        ],
+        [
+          "speckle",
+          "Speckle"
+        ],
+        [
+          "poisson",
+          "Poisson"
+        ]
+      ]
+    },
+    {
+      "id": "2",
+      "label": "Noise Color",
+      "optional": false,
+      "connectable": false,
+      "default": "rgb",
+      "kind": "select",
+      "options": [
+        [
+          "rgb",
+          "Color"
+        ],
+        [
+          "gray",
+          "Monochrome"
+        ]
+      ]
+    },
+    {
+      "id": "3",
+      "label": "Amount",
+      "optional": false,
+      "connectable": true,
+      "default": 50.0,
+      "kind": "number",
+      "minimum": 0.0,
+      "maximum": 100.0,
+      "step": 0.1
+    },
+    {
+      "id": "4",
+      "label": "Seed",
+      "optional": false,
+      "connectable": true,
+      "default": 0,
+      "kind": "number",
+      "minimum": null,
+      "maximum": null,
+      "step": 1
+    }
+  ],
+  "outputs": [
+    {
+      "id": "0",
+      "label": "Image",
+      "kind": "image"
+    }
+  ]
+}

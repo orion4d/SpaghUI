@@ -1,0 +1,46 @@
+{
+  "name": "Convolution",
+  "category": "Filtres",
+  "group": "Autres",
+  "inputs": [
+    {
+      "id": "0",
+      "label": "Image",
+      "optional": false,
+      "connectable": true,
+      "default": null,
+      "kind": "image",
+      "channels": null,
+      "acceptsColor": false
+    },
+    {
+      "id": "1",
+      "label": "Kernel String",
+      "optional": false,
+      "connectable": false,
+      "default": "0 0 0\n0 1 0\n0 0 0",
+      "kind": "text",
+      "multiline": true,
+      "minimumLength": 1,
+      "maximumLength": null
+    },
+    {
+      "id": "2",
+      "label": "Padding",
+      "optional": false,
+      "connectable": true,
+      "default": 0,
+      "kind": "number",
+      "minimum": 0,
+      "maximum": null,
+      "step": 1
+    }
+  ],
+  "outputs": [
+    {
+      "id": "0",
+      "label": "Image",
+      "kind": "image"
+    }
+  ]
+}

@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "nodes": [
+    {
+      "id": "f2acebf7-cc01-4a32-8e10-b56b6efc83db",
+      "type": "curves_pro",
+      "x": 649,
+      "y": 116,
+      "width": 508,
+      "height": 641,
+      "params": {
+        "enabled": true,
+        "label": "Curves Pro",
+        "all_curves_json": "{\"rgb\": [[0.0, 0.0], [1.0, 1.0]], \"r\": [[0.0, 0.0], [1.0, 1.0]], \"g\": [[0.0, 0.0], [1.0, 1.0]], \"b\": [[0.0, 0.0], [1.0, 1.0]]}"
+      },
+      "inputs": {
+        "image": "cc072ee3-56df-428f-904f-b6a0bc257ee8"
+      }
+    },
+    {
+      "id": "dbcc24e2-a979-44cb-8ef9-9f57e1ca6435",
+      "type": "curves_pro_image",
+      "x": 1247,
+      "y": 26,
+      "width": 460,
+      "height": 816,
+      "params": {
+        "curves_json": "{\"rgb\": [[0.0, 0.0], [1.0, 1.0]], \"r\": [[0.0, 0.0], [1.0, 1.0]], \"g\": [[0.0, 0.0], [1.0, 1.0]], \"b\": [[0.0, 0.0], [1.0, 1.0]]}"
+      },
+      "inputs": {
+        "image": "cc072ee3-56df-428f-904f-b6a0bc257ee8",
+        "curves_json": {
+          "node": "f2acebf7-cc01-4a32-8e10-b56b6efc83db",
+          "port": "all_curves_json"
+        }
+      }
+    },
+    {
+      "id": "cc072ee3-56df-428f-904f-b6a0bc257ee8",
+      "type": "source",
+      "x": 308,
+      "y": 185,
+      "params": {
+        "asset": "demo"
+      },
+      "inputs": {}
+    }
+  ],
+  "groups": []
+}

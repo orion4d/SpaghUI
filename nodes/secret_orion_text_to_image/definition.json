@@ -1,0 +1,70 @@
+{
+  "name": "Composer une image de texte",
+  "group": "Documents",
+  "class": "OrionTextToImage",
+  "method": "generate_text_image",
+  "module": "nodes.secret_orion_text_to_image.implementation",
+  "inputs": {
+    "required": {
+      "text": [
+        "STRING",
+        {
+          "multiline": true,
+          "forceInput": true
+        }
+      ],
+      "width": [
+        "INT",
+        {
+          "default": 1024,
+          "min": 256,
+          "max": 8192
+        }
+      ],
+      "height": [
+        "INT",
+        {
+          "default": 1024,
+          "min": 256,
+          "max": 8192
+        }
+      ],
+      "font_size": [
+        "INT",
+        {
+          "default": 28,
+          "min": 10,
+          "max": 200
+        }
+      ],
+      "font_type": [
+        [
+          "Sans-Serif (Arial)",
+          "Monospace (Courier)"
+        ],
+        {
+          "default": "Monospace (Courier)"
+        }
+      ],
+      "margin": [
+        "INT",
+        {
+          "default": 40,
+          "min": 10,
+          "max": 200
+        }
+      ]
+    }
+  },
+  "returns": [
+    "IMAGE",
+    "STRING"
+  ],
+  "labels": [
+    "image",
+    "status_log"
+  ],
+  "writes": false,
+  "run_target": false,
+  "volatile": false
+}

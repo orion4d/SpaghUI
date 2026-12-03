@@ -1,0 +1,58 @@
+{
+  "name": "Ouvrir un coffre visuel",
+  "group": "Tatouage",
+  "class": "OrionSuperStegoExtract",
+  "method": "execute",
+  "module": "nodes.secret_orion_super_stego_extract.implementation",
+  "inputs": {
+    "required": {
+      "stego_image": [
+        "IMAGE"
+      ],
+      "passphrase": [
+        "STRING",
+        {
+          "default": "",
+          "password": true
+        }
+      ]
+    }
+  },
+  "returns": [
+    "STRING",
+    "STRING",
+    "STRING",
+    "STRING",
+    "STRING",
+    "STRING",
+    "STRING",
+    "STRING",
+    "STRING",
+    "STRING",
+    "IMAGE",
+    "IMAGE",
+    "IMAGE",
+    "IMAGE",
+    "STRING"
+  ],
+  "labels": [
+    "txt_1",
+    "txt_2",
+    "txt_3",
+    "txt_4",
+    "txt_5",
+    "txt_6",
+    "txt_7",
+    "txt_8",
+    "txt_9",
+    "txt_10",
+    "img_1",
+    "img_2",
+    "img_3",
+    "img_4",
+    "status_log"
+  ],
+  "writes": false,
+  "run_target": false,
+  "volatile": false
+}

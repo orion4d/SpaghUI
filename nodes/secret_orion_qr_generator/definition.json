@@ -1,0 +1,78 @@
+{
+  "name": "Créer un QR standard",
+  "group": "Codes visuels",
+  "class": "OrionQRGenerator",
+  "method": "generate_qr",
+  "module": "nodes.secret_orion_qr_generator.implementation",
+  "inputs": {
+    "required": {
+      "text": [
+        "STRING",
+        {
+          "multiline": true,
+          "default": "Orion4D Data"
+        }
+      ],
+      "qr_type": [
+        [
+          "Standard QR (Auto)",
+          "Micro QR (Auto)",
+          "Version 1 (Old)",
+          "Version 40 (Huge)"
+        ],
+        {
+          "default": "Standard QR (Auto)"
+        }
+      ],
+      "error_correction": [
+        [
+          "L (7%)",
+          "M (15%)",
+          "Q (25%)",
+          "H (30%)"
+        ],
+        {
+          "default": "H (30%)"
+        }
+      ],
+      "border": [
+        "INT",
+        {
+          "default": 4,
+          "min": 0,
+          "max": 20
+        }
+      ],
+      "force_size": [
+        "INT",
+        {
+          "default": 512,
+          "min": 0,
+          "max": 8192,
+          "step": 64
+        }
+      ],
+      "dark_color": [
+        "STRING",
+        {
+          "default": "#000000"
+        }
+      ],
+      "light_color": [
+        "STRING",
+        {
+          "default": "#FFFFFF"
+        }
+      ]
+    }
+  },
+  "returns": [
+    "IMAGE"
+  ],
+  "labels": [
+    "qr_image"
+  ],
+  "writes": false,
+  "run_target": false,
+  "volatile": false
+}

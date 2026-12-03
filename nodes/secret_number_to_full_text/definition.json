@@ -1,0 +1,46 @@
+{
+  "name": "Nombre en toutes lettres",
+  "group": "Morse et phonétique",
+  "class": "NumberToFullText",
+  "method": "convert_text_numbers",
+  "module": "nodes.secret_number_to_full_text.implementation",
+  "inputs": {
+    "required": {
+      "text_input": [
+        "STRING",
+        {
+          "multiline": true,
+          "forceInput": true,
+          "default": "123.45"
+        }
+      ],
+      "language": [
+        [
+          "Français",
+          "English"
+        ],
+        {
+          "default": "Français"
+        }
+      ],
+      "mode": [
+        [
+          "Standard",
+          "Year (No 'Thousand')"
+        ],
+        {
+          "default": "Standard"
+        }
+      ]
+    }
+  },
+  "returns": [
+    "STRING"
+  ],
+  "labels": [
+    "full_text"
+  ],
+  "writes": false,
+  "run_target": false,
+  "volatile": false
+}

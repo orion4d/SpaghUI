@@ -1,0 +1,189 @@
+{
+  "name": "Créer du bruit",
+  "category": "Génération",
+  "group": "Création",
+  "inputs": [
+    {
+      "id": "0",
+      "label": "Width",
+      "optional": false,
+      "connectable": true,
+      "default": 256,
+      "kind": "number",
+      "minimum": 1,
+      "maximum": null,
+      "step": 1
+    },
+    {
+      "id": "1",
+      "label": "Height",
+      "optional": false,
+      "connectable": true,
+      "default": 256,
+      "kind": "number",
+      "minimum": 1,
+      "maximum": null,
+      "step": 1
+    },
+    {
+      "id": "2",
+      "label": "Seed",
+      "optional": false,
+      "connectable": true,
+      "default": 0,
+      "kind": "number",
+      "minimum": null,
+      "maximum": null,
+      "step": 1
+    },
+    {
+      "id": "3",
+      "label": "Noise Method",
+      "optional": false,
+      "connectable": false,
+      "default": "Simplex",
+      "kind": "select",
+      "options": [
+        [
+          "Value Noise",
+          "Value Noise"
+        ],
+        [
+          "Smooth Value Noise",
+          "Value Noise (smooth)"
+        ],
+        [
+          "Simplex",
+          "Simplex"
+        ],
+        [
+          "Blue Noise",
+          "Blue Noise"
+        ]
+      ]
+    },
+    {
+      "id": "4",
+      "label": "Scale",
+      "optional": false,
+      "connectable": true,
+      "default": 50,
+      "kind": "number",
+      "minimum": 1,
+      "maximum": null,
+      "step": 0.1
+    },
+    {
+      "id": "5",
+      "label": "Brightness",
+      "optional": false,
+      "connectable": true,
+      "default": 100,
+      "kind": "number",
+      "minimum": 0,
+      "maximum": 100,
+      "step": 0.01
+    },
+    {
+      "id": "10",
+      "label": "Tile Horizontal",
+      "optional": false,
+      "connectable": false,
+      "default": false,
+      "kind": "boolean"
+    },
+    {
+      "id": "11",
+      "label": "Tile Vertical",
+      "optional": false,
+      "connectable": false,
+      "default": false,
+      "kind": "boolean"
+    },
+    {
+      "id": "12",
+      "label": "Tile Spherical",
+      "optional": false,
+      "connectable": false,
+      "default": false,
+      "kind": "boolean"
+    },
+    {
+      "id": "6",
+      "label": "Fractal Method",
+      "optional": false,
+      "connectable": false,
+      "default": "None",
+      "kind": "select",
+      "options": [
+        [
+          "None",
+          "None"
+        ],
+        [
+          "Pink noise",
+          "Pink Noise"
+        ]
+      ]
+    },
+    {
+      "id": "7",
+      "label": "Layers",
+      "optional": false,
+      "connectable": true,
+      "default": 3,
+      "kind": "number",
+      "minimum": 2,
+      "maximum": 20,
+      "step": 1
+    },
+    {
+      "id": "8",
+      "label": "Scale Ratio",
+      "optional": false,
+      "connectable": true,
+      "default": 2,
+      "kind": "number",
+      "minimum": 1,
+      "maximum": null,
+      "step": 0.01
+    },
+    {
+      "id": "9",
+      "label": "Brightness Ratio",
+      "optional": false,
+      "connectable": true,
+      "default": 2,
+      "kind": "number",
+      "minimum": 1,
+      "maximum": null,
+      "step": 0.01
+    },
+    {
+      "id": "13",
+      "label": "Increment Seed",
+      "optional": false,
+      "connectable": false,
+      "default": true,
+      "kind": "boolean"
+    },
+    {
+      "id": "14",
+      "label": "Standard Deviation",
+      "optional": false,
+      "connectable": true,
+      "default": 1.5,
+      "kind": "number",
+      "minimum": 1,
+      "maximum": 100,
+      "step": 0.001
+    }
+  ],
+  "outputs": [
+    {
+      "id": "0",
+      "label": "Image",
+      "kind": "image"
+    }
+  ]
+}

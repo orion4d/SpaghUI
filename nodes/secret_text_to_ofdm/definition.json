@@ -1,0 +1,35 @@
+{
+  "name": "Texte vers OFDM",
+  "group": "Audio",
+  "class": "TextToOFDM",
+  "method": "encode",
+  "module": "nodes.secret_text_to_ofdm.implementation",
+  "inputs": {
+    "required": {
+      "text": [
+        "STRING",
+        {
+          "multiline": true,
+          "default": "Orion4D Data"
+        }
+      ],
+      "fec_strength": [
+        "INT",
+        {
+          "default": 16,
+          "min": 8,
+          "max": 64
+        }
+      ]
+    }
+  },
+  "returns": [
+    "AUDIO"
+  ],
+  "labels": [
+    "ofdm_audio"
+  ],
+  "writes": false,
+  "run_target": false,
+  "volatile": false
+}

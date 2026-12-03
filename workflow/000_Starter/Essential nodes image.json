@@ -1,0 +1,113 @@
+{
+  "version": 1,
+  "nodes": [
+    {
+      "id": "cac0c887-bc62-4199-a8d3-439664ea1a5b",
+      "type": "image_comparer",
+      "x": 124,
+      "y": 380,
+      "params": {},
+      "inputs": {}
+    },
+    {
+      "id": "fb108db9-bb5e-48b5-b676-3afc02b97eab",
+      "type": "source",
+      "x": 396,
+      "y": 379,
+      "params": {
+        "asset": "demo"
+      },
+      "inputs": {}
+    },
+    {
+      "id": "c4e96c73-2ef2-46d2-97c1-e0ce8a42c741",
+      "type": "output",
+      "x": 669,
+      "y": 383,
+      "params": {},
+      "inputs": {}
+    },
+    {
+      "id": "a9b82410-9443-4097-a946-7683223a86ea",
+      "type": "save_image",
+      "x": 941,
+      "y": 381,
+      "params": {
+        "prefix": "",
+        "filename": "orion4d",
+        "subfolder": "",
+        "naming": "random",
+        "format": "PNG",
+        "quality": 92
+      },
+      "inputs": {}
+    },
+    {
+      "id": "fcd64892-63c2-4860-a8b9-1d039268146a",
+      "type": "image_batch",
+      "x": 38,
+      "y": 709,
+      "params": {
+        "path": "",
+        "order": "ascending",
+        "include_subfolders": false,
+        "selection": "batch",
+        "image_number": 1
+      },
+      "inputs": {}
+    },
+    {
+      "id": "48cb2b10-78a1-44e1-b940-c4918dd424e0",
+      "type": "auto_cached_preview",
+      "x": 410,
+      "y": 788,
+      "params": {
+        "mode": "live"
+      },
+      "inputs": {}
+    },
+    {
+      "id": "cb11f2ce-d7fe-4657-83e3-4ba19ced22e1",
+      "type": "get_dimensions",
+      "x": 719,
+      "y": 778,
+      "params": {},
+      "inputs": {}
+    },
+    {
+      "id": "3bd7d5f6-5c6d-4d4f-8c7b-d7d8f8a6d15c",
+      "type": "split_rgb_alpha",
+      "x": 734,
+      "y": 1020,
+      "params": {},
+      "inputs": {}
+    },
+    {
+      "id": "8d61f25e-a45b-410e-b919-9388e40aee05",
+      "type": "change_color_model",
+      "x": 1033,
+      "y": 727,
+      "params": {
+        "in_1": 1006,
+        "in_2": 1,
+        "in_3": false
+      },
+      "inputs": {}
+    },
+    {
+      "id": "0d724b0d-d486-4e0e-938e-6c7ef56cc5bb",
+      "type": "resolutions",
+      "x": 1061,
+      "y": 1005,
+      "width": 240,
+      "height": 135,
+      "params": {
+        "preset": "hd",
+        "width": 1920,
+        "height": 1080
+      },
+      "inputs": {}
+    }
+  ],
+  "groups": []
+}

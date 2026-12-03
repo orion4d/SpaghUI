@@ -1,0 +1,27 @@
+{
+  "name": "Binaire vers texte",
+  "group": "Encodage",
+  "class": "DecodeBinary",
+  "method": "decode",
+  "module": "nodes.secret_decode_binary.implementation",
+  "inputs": {
+    "required": {
+      "binary_str": [
+        "STRING",
+        {
+          "multiline": true,
+          "default": "01010010 01100001 01110011 01110000"
+        }
+      ]
+    }
+  },
+  "returns": [
+    "STRING"
+  ],
+  "labels": [
+    "decoded_text"
+  ],
+  "writes": false,
+  "run_target": false,
+  "volatile": false
+}

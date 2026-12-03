@@ -1,0 +1,61 @@
+{
+  "name": "Métal/Rugosité vers Spéculaire/Brillance",
+  "category": "Textures PBR",
+  "group": "Conversion",
+  "inputs": [
+    {
+      "id": "0",
+      "label": "Albedo",
+      "optional": false,
+      "connectable": true,
+      "default": null,
+      "kind": "image",
+      "channels": [
+        3,
+        4
+      ],
+      "acceptsColor": false
+    },
+    {
+      "id": "1",
+      "label": "Metal",
+      "optional": false,
+      "connectable": true,
+      "default": null,
+      "kind": "image",
+      "channels": [
+        1
+      ],
+      "acceptsColor": false
+    },
+    {
+      "id": "2",
+      "label": "Roughness",
+      "optional": true,
+      "connectable": true,
+      "default": null,
+      "kind": "image",
+      "channels": [
+        1
+      ],
+      "acceptsColor": false
+    }
+  ],
+  "outputs": [
+    {
+      "id": "0",
+      "label": "Diffuse",
+      "kind": "image"
+    },
+    {
+      "id": "1",
+      "label": "Specular",
+      "kind": "image"
+    },
+    {
+      "id": "2",
+      "label": "Gloss",
+      "kind": "image"
+    }
+  ]
+}

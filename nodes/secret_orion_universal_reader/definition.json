@@ -1,0 +1,25 @@
+{
+  "name": "Lire un code visuel",
+  "group": "Codes visuels",
+  "class": "OrionUniversalReader",
+  "method": "decode_barcode",
+  "module": "nodes.secret_orion_universal_reader.implementation",
+  "inputs": {
+    "required": {
+      "image": [
+        "IMAGE"
+      ]
+    }
+  },
+  "returns": [
+    "STRING",
+    "STRING"
+  ],
+  "labels": [
+    "Result",
+    "Info"
+  ],
+  "writes": false,
+  "run_target": false,
+  "volatile": false
+}

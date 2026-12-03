@@ -1,0 +1,186 @@
+{
+  "version": 1,
+  "nodes": [
+    {
+      "id": "model",
+      "type": "load_diffusion_model",
+      "x": 0,
+      "y": 0,
+      "width": 324,
+      "params": {
+        "path": "flux-2-klein-9b-fp8.safetensors",
+        "vram_budget": 0,
+        "ram_budget": 0,
+        "memory_mode": "dynamic"
+      },
+      "inputs": {}
+    },
+    {
+      "id": "text",
+      "type": "load_text_encoder",
+      "x": 0,
+      "y": 270,
+      "width": 324,
+      "params": {
+        "path": "../clip/qwen_3_8b_fp8mixed.safetensors",
+        "vram_budget": 0,
+        "ram_budget": 0,
+        "memory_mode": "dynamic"
+      },
+      "inputs": {}
+    },
+    {
+      "id": "vae",
+      "type": "load_vae",
+      "x": 0,
+      "y": 540,
+      "width": 324,
+      "params": {
+        "path": "flux2-vae.safetensors",
+        "vram_budget": 0,
+        "ram_budget": 0,
+        "memory_mode": "dynamic"
+      },
+      "inputs": {}
+    },
+    {
+      "id": "encode",
+      "type": "klein_text_encode",
+      "x": 414,
+      "y": 0,
+      "width": 378,
+      "params": {
+        "prompt": "Turn the scene into a watercolor illustration while preserving the subject and composition.",
+        "negative": ""
+      },
+      "inputs": {
+        "models": "text",
+        "image_1": "scale",
+        "vae": "vae",
+        "prompt": "715f7ee2-aef4-4924-83ee-c29ce5894455"
+      }
+    },
+    {
+      "id": "seed",
+      "type": "seed",
+      "x": 423,
+      "y": 607,
+      "width": 288,
+      "params": {
+        "seed": 415620,
+        "seed_mode": "fixed"
+      },
+      "inputs": {}
+    },
+    {
+      "id": "sampler",
+      "type": "ksampler",
+      "x": 882,
+      "y": 0,
+      "width": 288,
+      "params": {
+        "seed": 415620,
+        "steps": 4,
+        "cfg": 1,
+        "sampler_name": "euler",
+        "scheduler": "simple",
+        "denoise": 1
+      },
+      "inputs": {
+        "model": "model",
+        "positive": {
+          "node": "encode",
+          "port": "positive"
+        },
+        "negative": {
+          "node": "encode",
+          "port": "negative"
+        },
+        "latent": {
+          "node": "encode",
+          "port": "latent"
+        },
+        "seed": "seed"
+      }
+    },
+    {
+      "id": "decode",
+      "type": "qwen_vae_decode",
+      "x": 1242,
+      "y": 0,
+      "width": 306,
+      "params": {},
+      "inputs": {
+        "models": "vae",
+        "latent": "sampler"
+      }
+    },
+    {
+      "id": "save",
+      "type": "save_image",
+      "x": 1242,
+      "y": 216,
+      "width": 306,
+      "params": {
+        "prefix": "",
+        "filename": "orion4d",
+        "subfolder": "",
+        "naming": "increment",
+        "format": "PNG",
+        "quality": 92
+      },
+      "inputs": {
+        "image": "decode"
+      }
+    },
+    {
+      "id": "preview",
+      "type": "output",
+      "x": 1638,
+      "y": 0,
+      "width": 570,
+      "previewHeight": 663,
+      "params": {},
+      "inputs": {
+        "image": "decode"
+      }
+    },
+    {
+      "id": "source",
+      "type": "source",
+      "x": -846,
+      "y": 0,
+      "width": 324,
+      "params": {
+        "asset": "demo"
+      },
+      "inputs": {}
+    },
+    {
+      "id": "scale",
+      "type": "scale_image_to_total_pixels",
+      "x": -432,
+      "y": 0,
+      "width": 324,
+      "params": {
+        "upscale_method": "lanczos",
+        "megapixels": 1.0,
+        "divisible_by": 16
+      },
+      "inputs": {
+        "image": "source"
+      }
+    },
+    {
+      "id": "715f7ee2-aef4-4924-83ee-c29ce5894455",
+      "type": "text",
+      "x": 413,
+      "y": -283,
+      "params": {
+        "value": "Turn the scene into a watercolor illustration while preserving the subject and composition."
+      },
+      "inputs": {}
+    }
+  ],
+  "groups": []
+}

@@ -1,0 +1,41 @@
+{
+  "name": "Exporter un graphe depuis du texte",
+  "group": "Documents",
+  "class": "OrionWorkflowSaver",
+  "method": "save_workflow",
+  "module": "nodes.secret_orion_workflow_saver.implementation",
+  "inputs": {
+    "required": {
+      "json_text": [
+        "STRING",
+        {
+          "forceInput": true,
+          "multiline": true
+        }
+      ],
+      "filename_prefix": [
+        "STRING",
+        {
+          "default": "Mission_Workflow"
+        }
+      ]
+    },
+    "optional": {
+      "active": [
+        "BOOLEAN",
+        {
+          "default": true
+        }
+      ]
+    }
+  },
+  "returns": [
+    "STRING"
+  ],
+  "labels": [
+    "saved_filepath"
+  ],
+  "writes": true,
+  "run_target": true,
+  "volatile": false
+}

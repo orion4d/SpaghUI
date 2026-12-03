@@ -1,0 +1,27 @@
+{
+  "name": "Binaire vers Morse compact",
+  "group": "Morse et phonétique",
+  "class": "BinaryToCompactMorse",
+  "method": "convert",
+  "module": "nodes.secret_binary_to_compact_morse.implementation",
+  "inputs": {
+    "required": {
+      "binary_text": [
+        "STRING",
+        {
+          "multiline": true,
+          "default": "01000010"
+        }
+      ]
+    }
+  },
+  "returns": [
+    "STRING"
+  ],
+  "labels": [
+    "morse_code"
+  ],
+  "writes": false,
+  "run_target": false,
+  "volatile": false
+}

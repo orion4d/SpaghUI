@@ -1,0 +1,176 @@
+{
+  "name": "Exporter un rapport PDF",
+  "group": "Documents",
+  "class": "OrionSimplePDF",
+  "method": "generate_simple_pdf",
+  "module": "nodes.secret_orion_simple_pdf.implementation",
+  "inputs": {
+    "required": {
+      "filename": [
+        "STRING",
+        {
+          "default": "Rapport_Technique_001"
+        }
+      ],
+      "report_title": [
+        "STRING",
+        {
+          "default": "RAPPORT D'ANALYSE"
+        }
+      ]
+    },
+    "optional": {
+      "image_1": [
+        "IMAGE"
+      ],
+      "image_2": [
+        "IMAGE"
+      ],
+      "image_3": [
+        "IMAGE"
+      ],
+      "image_4": [
+        "IMAGE"
+      ],
+      "label_1": [
+        "STRING",
+        {
+          "default": "Donnée 1"
+        }
+      ],
+      "text_1": [
+        "STRING",
+        {
+          "default": "",
+          "multiline": true
+        }
+      ],
+      "label_2": [
+        "STRING",
+        {
+          "default": "Donnée 2"
+        }
+      ],
+      "text_2": [
+        "STRING",
+        {
+          "default": "",
+          "multiline": true
+        }
+      ],
+      "label_3": [
+        "STRING",
+        {
+          "default": "Donnée 3"
+        }
+      ],
+      "text_3": [
+        "STRING",
+        {
+          "default": "",
+          "multiline": true
+        }
+      ],
+      "label_4": [
+        "STRING",
+        {
+          "default": "Donnée 4"
+        }
+      ],
+      "text_4": [
+        "STRING",
+        {
+          "default": "",
+          "multiline": true
+        }
+      ],
+      "label_5": [
+        "STRING",
+        {
+          "default": "Donnée 5"
+        }
+      ],
+      "text_5": [
+        "STRING",
+        {
+          "default": "",
+          "multiline": true
+        }
+      ],
+      "label_6": [
+        "STRING",
+        {
+          "default": "Donnée 6"
+        }
+      ],
+      "text_6": [
+        "STRING",
+        {
+          "default": "",
+          "multiline": true
+        }
+      ],
+      "label_7": [
+        "STRING",
+        {
+          "default": "Donnée 7"
+        }
+      ],
+      "text_7": [
+        "STRING",
+        {
+          "default": "",
+          "multiline": true
+        }
+      ],
+      "label_8": [
+        "STRING",
+        {
+          "default": "Donnée 8"
+        }
+      ],
+      "text_8": [
+        "STRING",
+        {
+          "default": "",
+          "multiline": true
+        }
+      ],
+      "label_9": [
+        "STRING",
+        {
+          "default": "Donnée 9"
+        }
+      ],
+      "text_9": [
+        "STRING",
+        {
+          "default": "",
+          "multiline": true
+        }
+      ],
+      "label_10": [
+        "STRING",
+        {
+          "default": "Donnée 10"
+        }
+      ],
+      "text_10": [
+        "STRING",
+        {
+          "default": "",
+          "multiline": true
+        }
+      ]
+    }
+  },
+  "returns": [
+    "STRING"
+  ],
+  "labels": [
+    "pdf_path"
+  ],
+  "writes": true,
+  "run_target": true,
+  "volatile": false
+}

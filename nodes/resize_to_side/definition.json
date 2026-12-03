@@ -1,0 +1,145 @@
+{
+  "name": "Redimensionner selon un côté",
+  "category": "Dimensions",
+  "group": "Redimensionnement",
+  "inputs": [
+    {
+      "id": "0",
+      "label": "Image",
+      "optional": false,
+      "connectable": true,
+      "default": null,
+      "kind": "image",
+      "channels": null,
+      "acceptsColor": false
+    },
+    {
+      "id": "1",
+      "label": "Size Target",
+      "optional": false,
+      "connectable": true,
+      "default": 2160,
+      "kind": "number",
+      "minimum": 1,
+      "maximum": null,
+      "step": 1
+    },
+    {
+      "id": "2",
+      "label": "Resize To",
+      "optional": false,
+      "connectable": false,
+      "default": "width",
+      "kind": "select",
+      "options": [
+        [
+          "width",
+          "Width"
+        ],
+        [
+          "height",
+          "Height"
+        ],
+        [
+          "shorter side",
+          "Shorter Side"
+        ],
+        [
+          "longer side",
+          "Longer Side"
+        ]
+      ]
+    },
+    {
+      "id": "4",
+      "label": "Resize Condition",
+      "optional": false,
+      "connectable": false,
+      "default": "both",
+      "kind": "select",
+      "options": [
+        [
+          "both",
+          "Upscale And Downscale"
+        ],
+        [
+          "upscale",
+          "Upscale Only"
+        ],
+        [
+          "downscale",
+          "Downscale Only"
+        ]
+      ]
+    },
+    {
+      "id": "3",
+      "label": "Interpolation Method",
+      "optional": false,
+      "connectable": false,
+      "default": -1,
+      "kind": "select",
+      "options": [
+        [
+          -1,
+          "Auto"
+        ],
+        [
+          0,
+          "Nearest Neighbor"
+        ],
+        [
+          4,
+          "Area (Box)"
+        ],
+        [
+          2,
+          "Linear"
+        ],
+        [
+          3,
+          "Cubic"
+        ],
+        [
+          1,
+          "Lanczos"
+        ],
+        [
+          5,
+          "Hermite"
+        ],
+        [
+          6,
+          "Mitchell"
+        ],
+        [
+          7,
+          "B-Spline"
+        ],
+        [
+          8,
+          "Hamming"
+        ],
+        [
+          9,
+          "Hann"
+        ],
+        [
+          10,
+          "Lagrange"
+        ],
+        [
+          11,
+          "Gauss"
+        ]
+      ]
+    }
+  ],
+  "outputs": [
+    {
+      "id": "0",
+      "label": "Image",
+      "kind": "image"
+    }
+  ]
+}

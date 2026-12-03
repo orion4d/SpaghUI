@@ -1,0 +1,77 @@
+{
+  "name": "Créer un damier",
+  "category": "Génération",
+  "group": "Création",
+  "inputs": [
+    {
+      "id": "0",
+      "label": "Width",
+      "optional": false,
+      "connectable": true,
+      "default": 1024,
+      "kind": "number",
+      "minimum": 1,
+      "maximum": null,
+      "step": 1
+    },
+    {
+      "id": "1",
+      "label": "Height",
+      "optional": false,
+      "connectable": true,
+      "default": 1024,
+      "kind": "number",
+      "minimum": 1,
+      "maximum": null,
+      "step": 1
+    },
+    {
+      "id": "2",
+      "label": "Color 1",
+      "optional": false,
+      "connectable": true,
+      "default": {
+        "kind": "rgb",
+        "values": [
+          0.75,
+          0.75,
+          0.75
+        ]
+      },
+      "kind": "color"
+    },
+    {
+      "id": "3",
+      "label": "Color 2",
+      "optional": false,
+      "connectable": true,
+      "default": {
+        "kind": "rgb",
+        "values": [
+          0.35,
+          0.35,
+          0.35
+        ]
+      },
+      "kind": "color"
+    },
+    {
+      "id": "4",
+      "label": "Square Size",
+      "optional": false,
+      "connectable": true,
+      "default": 32,
+      "kind": "number",
+      "minimum": 1,
+      "maximum": null,
+      "step": 1
+    }
+  ],
+  "outputs": [
+    {
+      "id": "0",
+      "label": "Image",
+      "kind": "image"
+    }
+  ]
+}

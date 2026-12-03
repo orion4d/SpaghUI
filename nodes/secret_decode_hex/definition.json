@@ -1,0 +1,27 @@
+{
+  "name": "Hexadécimal vers texte",
+  "group": "Encodage",
+  "class": "DecodeHex",
+  "method": "decode",
+  "module": "nodes.secret_decode_hex.implementation",
+  "inputs": {
+    "required": {
+      "hex_str": [
+        "STRING",
+        {
+          "multiline": true,
+          "default": "43 6f 6d 66 79 55 49"
+        }
+      ]
+    }
+  },
+  "returns": [
+    "STRING"
+  ],
+  "labels": [
+    "decoded_text"
+  ],
+  "writes": false,
+  "run_target": false,
+  "volatile": false
+}

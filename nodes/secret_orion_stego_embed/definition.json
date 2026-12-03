@@ -1,0 +1,80 @@
+{
+  "name": "Insérer une image chiffrée",
+  "group": "Tatouage",
+  "class": "OrionStegoEmbed",
+  "method": "embed",
+  "module": "nodes.secret_orion_stego_embed.implementation",
+  "inputs": {
+    "required": {
+      "cover_image": [
+        "IMAGE"
+      ],
+      "secret_image": [
+        "IMAGE"
+      ],
+      "passphrase": [
+        "STRING",
+        {
+          "multiline": false,
+          "default": "",
+          "password": true
+        }
+      ],
+      "mode": [
+        [
+          "Fast (1 bit/channel)",
+          "High Capacity (2 bits/channel)"
+        ]
+      ],
+      "secret_compression_internal": [
+        [
+          "PNG (Lossless - Inner)",
+          "JPEG (Small - Inner)"
+        ]
+      ]
+    },
+    "optional": {
+      "jpeg_quality": [
+        "INT",
+        {
+          "default": 85,
+          "min": 50,
+          "max": 95
+        }
+      ],
+      "resize_secret": [
+        "BOOLEAN",
+        {
+          "default": false,
+          "label_on": "Fit to Cover (Ratio)",
+          "label_off": "Keep Original Size"
+        }
+      ],
+      "save_stego_image": [
+        "BOOLEAN",
+        {
+          "default": true,
+          "label_on": "Auto-Save to Disk (PNG)",
+          "label_off": "Pass-through Only"
+        }
+      ],
+      "filename_prefix": [
+        "STRING",
+        {
+          "default": "Stego_Result"
+        }
+      ]
+    }
+  },
+  "returns": [
+    "IMAGE",
+    "STRING"
+  ],
+  "labels": [
+    "stego_image",
+    "log"
+  ],
+  "writes": true,
+  "run_target": false,
+  "volatile": false
+}

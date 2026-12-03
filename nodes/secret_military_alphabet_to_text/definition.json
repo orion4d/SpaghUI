@@ -1,0 +1,50 @@
+{
+  "name": "Alphabet phonétique vers texte",
+  "group": "Morse et phonétique",
+  "class": "MilitaryAlphabetToText",
+  "method": "decode_military",
+  "module": "nodes.secret_military_alphabet_to_text.implementation",
+  "inputs": {
+    "required": {
+      "phonetic_string": [
+        "STRING",
+        {
+          "multiline": true,
+          "forceInput": true
+        }
+      ],
+      "alphabet": [
+        [
+          "NATO / International",
+          "Français (Anatole/Berthe)"
+        ],
+        {
+          "default": "NATO / International"
+        }
+      ],
+      "word_separator": [
+        "STRING",
+        {
+          "default": "-",
+          "multiline": false
+        }
+      ],
+      "space_replacement": [
+        "STRING",
+        {
+          "default": " | ",
+          "multiline": false
+        }
+      ]
+    }
+  },
+  "returns": [
+    "STRING"
+  ],
+  "labels": [
+    "decoded_text"
+  ],
+  "writes": false,
+  "run_target": false,
+  "volatile": false
+}

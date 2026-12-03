@@ -1,0 +1,237 @@
+{
+  "version": 1,
+  "nodes": [
+    {
+      "id": "5440cdfc-6f2f-4725-80f5-4cc6599979dd",
+      "type": "seed",
+      "x": 298,
+      "y": -162,
+      "width": 306,
+      "height": 73,
+      "params": {
+        "seed": 4682775996711192,
+        "seed_mode": "fixed"
+      },
+      "inputs": {}
+    },
+    {
+      "id": "9a912d4a-1ea3-4200-b7c3-c4c5b6e34c57",
+      "type": "cluster",
+      "x": 298,
+      "y": -299,
+      "params": {
+        "title": "Cluster"
+      },
+      "inputs": {},
+      "graph": {
+        "version": 1,
+        "nodes": [],
+        "groups": []
+      },
+      "values": {}
+    },
+    {
+      "id": "9ca0bba0-5285-42e2-877e-161ae9afc7b8",
+      "type": "primitive",
+      "x": 299,
+      "y": -484,
+      "width": 240,
+      "height": 91,
+      "params": {
+        "mode": "text",
+        "number": 0,
+        "integer": 0,
+        "text": "Landscape photograph of mountains and a lake at sunrise, soft natural light, fine details.",
+        "boolean": false,
+        "color": {
+          "kind": "rgb",
+          "values": [
+            0,
+            0,
+            0
+          ]
+        }
+      },
+      "inputs": {}
+    },
+    {
+      "id": "219c013c-53ef-47ab-9ccc-caa09b877edf",
+      "type": "show_text",
+      "x": 705,
+      "y": 33,
+      "params": {},
+      "inputs": {}
+    },
+    {
+      "id": "56cc919f-9f9b-4cf7-ad6c-d2afa7354653",
+      "type": "note",
+      "x": 666,
+      "y": -520,
+      "params": {
+        "note": "",
+        "markdown": false
+      },
+      "inputs": {}
+    },
+    {
+      "id": "ca7d0fa6-aee3-4f63-b160-4da0528ddf7d",
+      "type": "display_any",
+      "x": 360,
+      "y": 72,
+      "params": {},
+      "inputs": {
+        "value": "5440cdfc-6f2f-4725-80f5-4cc6599979dd"
+      }
+    },
+    {
+      "id": "04c0e2fd-da44-4d0a-83c4-69c5ac4f3707",
+      "type": "text",
+      "x": 676,
+      "y": -258,
+      "params": {
+        "value": "Landscape photograph of mountains and a lake at sunrise, soft natural light, fine details."
+      },
+      "inputs": {}
+    },
+    {
+      "id": "ef67ca45-dfb5-4a81-baf8-dc6c7f7e6033",
+      "type": "number",
+      "x": 373,
+      "y": 308,
+      "params": {
+        "value": 0
+      },
+      "inputs": {}
+    },
+    {
+      "id": "e3daafc3-ae25-42d5-9388-11ef2de54a5e",
+      "type": "color_picker",
+      "x": -15,
+      "y": -244,
+      "params": {
+        "hex": "#FF0000"
+      },
+      "inputs": {}
+    },
+    {
+      "id": "1ab32b4d-e45d-4fdb-bd64-8456b0a4bb15",
+      "type": "ksampler",
+      "x": 1936,
+      "y": -507,
+      "width": 274,
+      "height": 369,
+      "params": {
+        "seed": 415620,
+        "steps": 8,
+        "cfg": 1,
+        "sampler_name": "euler",
+        "scheduler": "simple",
+        "denoise": 1
+      },
+      "inputs": {}
+    },
+    {
+      "id": "227d063c-1de9-44d3-b41d-617175de077a",
+      "type": "load_text_encoder",
+      "x": 1108,
+      "y": -195,
+      "width": 349,
+      "height": 263,
+      "params": {
+        "path": "",
+        "vram_budget": 0,
+        "ram_budget": 0,
+        "memory_mode": "dynamic"
+      },
+      "inputs": {}
+    },
+    {
+      "id": "c446706b-7b9e-4419-a4d0-cde5f6e20ef4",
+      "type": "model_only_lora_stack",
+      "x": 1104,
+      "y": 81,
+      "params": {
+        "stack": "{\"stack_enabled\":true,\"rows\":[]}"
+      },
+      "inputs": {}
+    },
+    {
+      "id": "288a8d1e-de1f-4b0f-b9c9-0abf2e1b68b6",
+      "type": "load_vae",
+      "x": 1105,
+      "y": -469,
+      "width": 355,
+      "height": 199,
+      "params": {
+        "path": "",
+        "vram_budget": 0,
+        "ram_budget": 0,
+        "memory_mode": "dynamic"
+      },
+      "inputs": {}
+    },
+    {
+      "id": "985cc6aa-0005-4cea-ac1e-923e8fded4b3",
+      "type": "directory",
+      "x": 368,
+      "y": 457,
+      "width": 240,
+      "height": 148,
+      "params": {
+        "path": ""
+      },
+      "inputs": {}
+    },
+    {
+      "id": "0f03527b-619d-4551-b93b-4995f48caa1d",
+      "type": "qwen_text_encode",
+      "x": 1573,
+      "y": -45,
+      "params": {
+        "prompt": "Landscape photograph of mountains and a lake at sunrise, soft natural light, fine details."
+      },
+      "inputs": {}
+    },
+    {
+      "id": "5e48c0d1-5ecb-47b3-9e8a-6d978e882bfb",
+      "type": "qwen_empty_latent",
+      "x": 1602,
+      "y": -451,
+      "params": {
+        "width": 1024,
+        "height": 1024
+      },
+      "inputs": {}
+    },
+    {
+      "id": "166cf2d2-d219-482e-bdf0-ba81774f0af9",
+      "type": "qwen_vae_decode",
+      "x": 1603,
+      "y": -267,
+      "params": {},
+      "inputs": {}
+    },
+    {
+      "id": "e9a56f84-d9c2-4300-b22e-5f34ca30704e",
+      "type": "parse_number",
+      "x": 870,
+      "y": 324,
+      "params": {
+        "text": "Landscape photograph of mountains and a lake at sunrise, soft natural light, fine details.",
+        "base": 36
+      },
+      "inputs": {}
+    },
+    {
+      "id": "d3b93e4c-8f85-456a-91e7-f147434a4757",
+      "type": "display_any",
+      "x": 1175,
+      "y": 311,
+      "params": {},
+      "inputs": {
+        "value": "e9a56f84-d9c2-4300-b22e-5f34ca30704e"
+      }
+    }
+  ],
+  "groups": []
+}

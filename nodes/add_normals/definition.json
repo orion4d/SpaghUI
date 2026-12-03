@@ -1,0 +1,80 @@
+{
+  "name": "Combiner des normales",
+  "category": "Textures PBR",
+  "group": "Cartes de normales",
+  "inputs": [
+    {
+      "id": "0",
+      "label": "Normal Map 1",
+      "optional": false,
+      "connectable": true,
+      "default": null,
+      "kind": "image",
+      "channels": [
+        3,
+        4
+      ],
+      "acceptsColor": false
+    },
+    {
+      "id": "1",
+      "label": "Strength 1",
+      "optional": false,
+      "connectable": true,
+      "default": 100,
+      "kind": "number",
+      "minimum": 0,
+      "maximum": 200,
+      "step": 1
+    },
+    {
+      "id": "2",
+      "label": "Normal Map 2",
+      "optional": false,
+      "connectable": true,
+      "default": null,
+      "kind": "image",
+      "channels": [
+        3,
+        4
+      ],
+      "acceptsColor": false
+    },
+    {
+      "id": "3",
+      "label": "Strength 2",
+      "optional": false,
+      "connectable": true,
+      "default": 100,
+      "kind": "number",
+      "minimum": 0,
+      "maximum": 200,
+      "step": 1
+    },
+    {
+      "id": "4",
+      "label": "Method",
+      "optional": false,
+      "connectable": false,
+      "default": 0,
+      "kind": "select",
+      "options": [
+        [
+          0,
+          "Partial Derivatives"
+        ],
+        [
+          1,
+          "Angles"
+        ]
+      ]
+    }
+  ],
+  "outputs": [
+    {
+      "id": "0",
+      "label": "Normal Map",
+      "kind": "image"
+    }
+  ]
+}

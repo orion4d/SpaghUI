@@ -1,0 +1,128 @@
+{
+  "version": 1,
+  "nodes": [
+    {
+      "id": "f979debd-bf92-4c60-b4b1-34013404f68c",
+      "type": "TextMakerPro",
+      "x": 1267,
+      "y": 324,
+      "width": 351,
+      "height": 650,
+      "params": {
+        "canvas_width": 1024,
+        "canvas_height": 1024,
+        "transparent_background": false,
+        "background_hex": "#FFFFFF",
+        "textmaker_file": "",
+        "textmaker_config": "{}",
+        "textmaker_image": ""
+      },
+      "inputs": {
+        "background_hex": {
+          "node": "1c3844e4-11bd-4755-961f-5772bd851bce",
+          "port": "out_hex"
+        }
+      }
+    },
+    {
+      "id": "0711ca1b-7207-4f35-9193-b373164c68bb",
+      "type": "output",
+      "x": 1681,
+      "y": 230,
+      "params": {},
+      "inputs": {
+        "image": {
+          "node": "f979debd-bf92-4c60-b4b1-34013404f68c",
+          "port": "out_0"
+        }
+      }
+    },
+    {
+      "id": "3ff8c78a-45c2-45b1-8851-04ce3181ada9",
+      "type": "output",
+      "x": 1678,
+      "y": 541,
+      "params": {},
+      "inputs": {
+        "image": {
+          "node": "f979debd-bf92-4c60-b4b1-34013404f68c",
+          "port": "out_1"
+        }
+      }
+    },
+    {
+      "id": "e5d4fede-d63e-4467-b725-3e0548a905d5",
+      "type": "output",
+      "x": 1676,
+      "y": 855,
+      "params": {},
+      "inputs": {
+        "image": {
+          "node": "f979debd-bf92-4c60-b4b1-34013404f68c",
+          "port": "out_2"
+        }
+      }
+    },
+    {
+      "id": "b8822e8b-bb7b-4aa3-be2e-0c260360ae80",
+      "type": "resolution_calc",
+      "x": 500,
+      "y": 343,
+      "params": {
+        "megapixels": "2.0",
+        "aspect_ratio": "1:1",
+        "divisible_by": 64,
+        "custom_ratio": false,
+        "custom_aspect_ratio": "1:1"
+      },
+      "inputs": {}
+    },
+    {
+      "id": "d3962143-f0bb-44a5-9cb5-8e04479432ab",
+      "type": "resolutions",
+      "x": 519,
+      "y": 908,
+      "width": 311,
+      "height": 211,
+      "params": {
+        "preset": "hd",
+        "width": 1920,
+        "height": 1080
+      },
+      "inputs": {}
+    },
+    {
+      "id": "68b9e095-b308-4127-8d2b-a6966be70eaf",
+      "type": "display_any",
+      "x": 594,
+      "y": 679,
+      "params": {},
+      "inputs": {
+        "value": {
+          "node": "b8822e8b-bb7b-4aa3-be2e-0c260360ae80",
+          "port": "out_resolution"
+        }
+      }
+    },
+    {
+      "id": "1c3844e4-11bd-4755-961f-5772bd851bce",
+      "type": "color_picker",
+      "x": 960,
+      "y": 523,
+      "params": {
+        "hex": "#FF0000"
+      },
+      "inputs": {}
+    }
+  ],
+  "groups": [
+    {
+      "id": "2f456119-d072-4209-8067-afc06648df46",
+      "x": 938,
+      "y": 179,
+      "width": 1099,
+      "height": 1090,
+      "title": "Example"
+    }
+  ]
+}

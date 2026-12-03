@@ -1,0 +1,30 @@
+{
+  "name": "Image d’archive vers données",
+  "group": "Archives visuelles",
+  "class": "OrionMassStorageRead",
+  "method": "read_data",
+  "module": "nodes.secret_orion_mass_storage_read.implementation",
+  "inputs": {
+    "required": {
+      "mass_storage_img": [
+        "IMAGE"
+      ],
+      "compression": [
+        [
+          "brut_ascii",
+          "huffman",
+          "alphabet"
+        ]
+      ]
+    }
+  },
+  "returns": [
+    "STRING"
+  ],
+  "labels": [
+    "text_out"
+  ],
+  "writes": false,
+  "run_target": false,
+  "volatile": false
+}

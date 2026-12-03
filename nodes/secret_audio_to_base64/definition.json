@@ -1,0 +1,23 @@
+{
+  "name": "Audio vers Base64",
+  "group": "Audio",
+  "class": "AudioToBase64",
+  "method": "encode_audio",
+  "module": "nodes.secret_audio_to_base64.implementation",
+  "inputs": {
+    "required": {
+      "audio": [
+        "AUDIO"
+      ]
+    }
+  },
+  "returns": [
+    "STRING"
+  ],
+  "labels": [
+    "base64_string"
+  ],
+  "writes": false,
+  "run_target": false,
+  "volatile": false
+}

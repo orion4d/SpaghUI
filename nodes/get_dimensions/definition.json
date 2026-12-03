@@ -1,0 +1,34 @@
+{
+  "name": "Lire les dimensions",
+  "category": "Analyse",
+  "group": "Mesures",
+  "inputs": [
+    {
+      "id": "0",
+      "label": "Image",
+      "optional": false,
+      "connectable": true,
+      "default": null,
+      "kind": "image",
+      "channels": null,
+      "acceptsColor": false
+    }
+  ],
+  "outputs": [
+    {
+      "id": "0",
+      "label": "Width",
+      "kind": "number"
+    },
+    {
+      "id": "1",
+      "label": "Height",
+      "kind": "number"
+    },
+    {
+      "id": "2",
+      "label": "Channels",
+      "kind": "number"
+    }
+  ]
+}

@@ -1,0 +1,44 @@
+{
+  "name": "Créer un code Aztec",
+  "group": "Codes visuels",
+  "class": "OrionAztecGenerator",
+  "method": "generate_aztec",
+  "module": "nodes.secret_orion_aztec_generator.implementation",
+  "inputs": {
+    "required": {
+      "text": [
+        "STRING",
+        {
+          "multiline": true,
+          "default": "Aztec Code"
+        }
+      ],
+      "size": [
+        "INT",
+        {
+          "default": 512,
+          "min": 64,
+          "max": 4096,
+          "step": 64
+        }
+      ],
+      "border": [
+        "INT",
+        {
+          "default": 2,
+          "min": 0,
+          "max": 20
+        }
+      ]
+    }
+  },
+  "returns": [
+    "IMAGE"
+  ],
+  "labels": [
+    "aztec_image"
+  ],
+  "writes": false,
+  "run_target": false,
+  "volatile": false
+}

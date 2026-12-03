@@ -1,0 +1,35 @@
+{
+  "name": "Détecter les niveaux de gris",
+  "category": "Analyse",
+  "group": "Autres",
+  "inputs": [
+    {
+      "id": "0",
+      "label": "Image",
+      "optional": false,
+      "connectable": true,
+      "default": null,
+      "kind": "image",
+      "channels": null,
+      "acceptsColor": false
+    },
+    {
+      "id": "1",
+      "label": "Tolerance",
+      "optional": false,
+      "connectable": true,
+      "default": 0,
+      "kind": "number",
+      "minimum": 0,
+      "maximum": 255,
+      "step": 1
+    }
+  ],
+  "outputs": [
+    {
+      "id": "0",
+      "label": "Is Grayscale",
+      "kind": "boolean"
+    }
+  ]
+}

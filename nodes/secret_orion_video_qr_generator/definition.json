@@ -1,0 +1,86 @@
+{
+  "name": "Exporter une séquence QR",
+  "group": "Vidéo",
+  "class": "OrionVideoQRGenerator",
+  "method": "generate_sequence",
+  "module": "nodes.secret_orion_video_qr_generator.implementation",
+  "inputs": {
+    "required": {
+      "text": [
+        "STRING",
+        {
+          "multiline": true,
+          "forceInput": true
+        }
+      ],
+      "filename_prefix": [
+        "STRING",
+        {
+          "default": "stream_mission_alpha"
+        }
+      ],
+      "sub_folder": [
+        "STRING",
+        {
+          "default": "QR_video/Saison1"
+        }
+      ],
+      "export_mode": [
+        [
+          "Video File (.avi)",
+          "Image Sequence (.png)"
+        ],
+        {
+          "default": "Video File (.avi)"
+        }
+      ],
+      "size_px": [
+        "INT",
+        {
+          "default": 1024,
+          "min": 512,
+          "max": 4096,
+          "step": 64
+        }
+      ],
+      "fps": [
+        "INT",
+        {
+          "default": 10,
+          "min": 1,
+          "max": 60,
+          "tooltip": "FPS vidéo uniquement."
+        }
+      ],
+      "chunk_size": [
+        "INT",
+        {
+          "default": 250,
+          "min": 50,
+          "max": 2500,
+          "tooltip": "Pour YouTube/Compression: baissez cette valeur (ex: 150-200) !"
+        }
+      ],
+      "error_correction": [
+        [
+          "L (7%)",
+          "M (15%)",
+          "Q (25%)",
+          "H (30%)"
+        ],
+        {
+          "default": "H (30%)"
+        }
+      ]
+    }
+  },
+  "returns": [
+    "STRING"
+  ],
+  "labels": [
+    "output_path"
+  ],
+  "writes": true,
+  "run_target": true,
+  "volatile": false
+}

@@ -1,0 +1,95 @@
+{
+  "name": "Seuillage",
+  "category": "Réglages",
+  "group": "Seuillage",
+  "inputs": [
+    {
+      "id": "0",
+      "label": "Image",
+      "optional": false,
+      "connectable": true,
+      "default": null,
+      "kind": "image",
+      "channels": null,
+      "acceptsColor": false
+    },
+    {
+      "id": "1",
+      "label": "Threshold",
+      "optional": false,
+      "connectable": true,
+      "default": 50,
+      "kind": "number",
+      "minimum": 0,
+      "maximum": 100,
+      "step": 0.1
+    },
+    {
+      "id": "3",
+      "label": "Threshold Type",
+      "optional": false,
+      "connectable": false,
+      "default": 0,
+      "kind": "select",
+      "options": [
+        [
+          0,
+          "Binary"
+        ],
+        [
+          1,
+          "Binary (Inverted)"
+        ],
+        [
+          2,
+          "Truncated"
+        ],
+        [
+          3,
+          "To Zero"
+        ],
+        [
+          4,
+          "To Zero (Inverted)"
+        ]
+      ]
+    },
+    {
+      "id": "2",
+      "label": "Maximum Value",
+      "optional": false,
+      "connectable": true,
+      "default": 100,
+      "kind": "number",
+      "minimum": 0,
+      "maximum": 100,
+      "step": 0.1
+    },
+    {
+      "id": "4",
+      "label": "Anti-aliasing",
+      "optional": false,
+      "connectable": false,
+      "default": false,
+      "kind": "boolean"
+    },
+    {
+      "id": "5",
+      "label": "Softness",
+      "optional": false,
+      "connectable": true,
+      "default": 0,
+      "kind": "number",
+      "minimum": 0,
+      "maximum": 10,
+      "step": 1
+    }
+  ],
+  "outputs": [
+    {
+      "id": "0",
+      "label": "Image",
+      "kind": "image"
+    }
+  ]
+}

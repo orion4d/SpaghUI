@@ -1,0 +1,61 @@
+{
+  "name": "Détourage alpha",
+  "category": "Canaux",
+  "group": "Autres",
+  "inputs": [
+    {
+      "id": "0",
+      "label": "Image",
+      "optional": false,
+      "connectable": true,
+      "default": null,
+      "kind": "image",
+      "channels": [
+        3,
+        4
+      ],
+      "acceptsColor": false
+    },
+    {
+      "id": "1",
+      "label": "Trimap",
+      "optional": false,
+      "connectable": true,
+      "default": null,
+      "kind": "image",
+      "channels": [
+        1
+      ],
+      "acceptsColor": false
+    },
+    {
+      "id": "2",
+      "label": "Foreground Threshold",
+      "optional": false,
+      "connectable": true,
+      "default": 240,
+      "kind": "number",
+      "minimum": 1,
+      "maximum": 255,
+      "step": 1
+    },
+    {
+      "id": "3",
+      "label": "Background Threshold",
+      "optional": false,
+      "connectable": true,
+      "default": 15,
+      "kind": "number",
+      "minimum": 0,
+      "maximum": 254,
+      "step": 1
+    }
+  ],
+  "outputs": [
+    {
+      "id": "0",
+      "label": "Image",
+      "kind": "image"
+    }
+  ]
+}

@@ -1,0 +1,31 @@
+{
+  "name": "Statistiques QR",
+  "group": "Codes visuels",
+  "class": "OrionQRStats",
+  "method": "analyze_text",
+  "module": "nodes.secret_orion_qr_stats.implementation",
+  "inputs": {
+    "required": {
+      "text": [
+        "STRING",
+        {
+          "multiline": true,
+          "forceInput": true
+        }
+      ]
+    }
+  },
+  "returns": [
+    "INT",
+    "STRING",
+    "STRING"
+  ],
+  "labels": [
+    "count_int",
+    "count_string",
+    "QR_Specs_Info"
+  ],
+  "writes": false,
+  "run_target": false,
+  "volatile": false
+}

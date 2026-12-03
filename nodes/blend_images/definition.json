@@ -1,0 +1,250 @@
+{
+  "name": "Fusionner des images",
+  "category": "Composition",
+  "group": "Assemblage",
+  "inputs": [
+    {
+      "id": "0",
+      "label": "Base Layer",
+      "optional": false,
+      "connectable": true,
+      "default": null,
+      "kind": "image",
+      "channels": [
+        1,
+        3,
+        4
+      ],
+      "acceptsColor": true
+    },
+    {
+      "id": "1",
+      "label": "Overlay Layer",
+      "optional": false,
+      "connectable": true,
+      "default": null,
+      "kind": "image",
+      "channels": [
+        1,
+        3,
+        4
+      ],
+      "acceptsColor": true
+    },
+    {
+      "id": "2",
+      "label": "Blend Mode",
+      "optional": false,
+      "connectable": false,
+      "default": 0,
+      "kind": "select",
+      "options": [
+        [
+          0,
+          "Normal"
+        ],
+        [
+          2,
+          "Darken"
+        ],
+        [
+          1,
+          "Multiply"
+        ],
+        [
+          5,
+          "Color Burn"
+        ],
+        [
+          22,
+          "Linear Burn"
+        ],
+        [
+          3,
+          "Lighten"
+        ],
+        [
+          12,
+          "Screen"
+        ],
+        [
+          6,
+          "Color Dodge"
+        ],
+        [
+          4,
+          "Linear Dodge (Add)"
+        ],
+        [
+          9,
+          "Overlay"
+        ],
+        [
+          17,
+          "Soft Light"
+        ],
+        [
+          18,
+          "Hard Light"
+        ],
+        [
+          19,
+          "Vivid Light"
+        ],
+        [
+          20,
+          "Linear Light"
+        ],
+        [
+          21,
+          "Pin Light"
+        ],
+        [
+          7,
+          "Reflect"
+        ],
+        [
+          8,
+          "Glow"
+        ],
+        [
+          10,
+          "Difference"
+        ],
+        [
+          16,
+          "Exclusion"
+        ],
+        [
+          11,
+          "Negation"
+        ],
+        [
+          14,
+          "Subtract"
+        ],
+        [
+          15,
+          "Divide"
+        ],
+        [
+          13,
+          "Xor"
+        ]
+      ]
+    },
+    {
+      "id": "3",
+      "label": "Overlay position",
+      "optional": false,
+      "connectable": false,
+      "default": "centered",
+      "kind": "select",
+      "options": [
+        [
+          "top_left",
+          "Top Left"
+        ],
+        [
+          "top_centered",
+          "Top"
+        ],
+        [
+          "top_right",
+          "Top Right"
+        ],
+        [
+          "centered_left",
+          "Left"
+        ],
+        [
+          "centered",
+          "Center"
+        ],
+        [
+          "centered_right",
+          "Right"
+        ],
+        [
+          "bottom_left",
+          "Bottom Left"
+        ],
+        [
+          "bottom_centered",
+          "Bottom"
+        ],
+        [
+          "bottom_right",
+          "Bottom Right"
+        ],
+        [
+          "percent_offset",
+          "Offset (%)"
+        ],
+        [
+          "pixel_offset",
+          "Offset (pixels)"
+        ]
+      ]
+    },
+    {
+      "id": "4",
+      "label": "X offset",
+      "optional": false,
+      "connectable": true,
+      "default": 0,
+      "kind": "number",
+      "minimum": -200,
+      "maximum": 200,
+      "step": 1
+    },
+    {
+      "id": "5",
+      "label": "Y offset",
+      "optional": false,
+      "connectable": true,
+      "default": 0,
+      "kind": "number",
+      "minimum": -200,
+      "maximum": 200,
+      "step": 1
+    },
+    {
+      "id": "6",
+      "label": "X offset",
+      "optional": false,
+      "connectable": true,
+      "default": 0,
+      "kind": "number",
+      "minimum": null,
+      "maximum": null,
+      "step": 1
+    },
+    {
+      "id": "7",
+      "label": "Y offset",
+      "optional": false,
+      "connectable": true,
+      "default": 0,
+      "kind": "number",
+      "minimum": null,
+      "maximum": null,
+      "step": 1
+    },
+    {
+      "id": "8",
+      "label": "Crop to fit base layer",
+      "optional": false,
+      "connectable": false,
+      "default": false,
+      "kind": "boolean"
+    }
+  ],
+  "outputs": [
+    {
+      "id": "0",
+      "label": "Image",
+      "kind": "image"
+    }
+  ]
+}

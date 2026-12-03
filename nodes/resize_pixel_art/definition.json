@@ -1,0 +1,82 @@
+{
+  "name": "Agrandir du pixel art",
+  "category": "Dimensions",
+  "group": "Redimensionnement",
+  "inputs": [
+    {
+      "id": "0",
+      "label": "Image",
+      "optional": false,
+      "connectable": true,
+      "default": null,
+      "kind": "image",
+      "channels": [
+        1,
+        3,
+        4
+      ],
+      "acceptsColor": false
+    },
+    {
+      "id": "1",
+      "label": "Method",
+      "optional": false,
+      "connectable": false,
+      "default": "hqx2x",
+      "kind": "select",
+      "options": [
+        [
+          "adv_mame2x",
+          "EXP/AdvMAME 2x"
+        ],
+        [
+          "adv_mame3x",
+          "EXP/AdvMAME 3x"
+        ],
+        [
+          "adv_mame4x",
+          "EXP/AdvMAME 4x"
+        ],
+        [
+          "eagle2x",
+          "Eagle 2x"
+        ],
+        [
+          "eagle3x",
+          "Eagle 3x"
+        ],
+        [
+          "super_eagle2x",
+          "Super Eagle 2x"
+        ],
+        [
+          "sai2x",
+          "SaI 2x"
+        ],
+        [
+          "super_sai2x",
+          "Super SaI 2x"
+        ],
+        [
+          "hqx2x",
+          "HQ 2x"
+        ],
+        [
+          "hqx3x",
+          "HQ 3x"
+        ],
+        [
+          "hqx4x",
+          "HQ 4x"
+        ]
+      ]
+    }
+  ],
+  "outputs": [
+    {
+      "id": "0",
+      "label": "Image",
+      "kind": "image"
+    }
+  ]
+}

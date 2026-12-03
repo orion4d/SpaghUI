@@ -1,0 +1,35 @@
+{
+  "name": "Bloc de texte",
+  "group": "Texte",
+  "class": "OrionSimpleTextNode",
+  "method": "process_text",
+  "module": "nodes.secret_orion_simple_text_node.implementation",
+  "inputs": {
+    "required": {
+      "text_field": [
+        "STRING",
+        {
+          "default": "",
+          "multiline": true
+        }
+      ]
+    },
+    "optional": {
+      "text_in": [
+        "STRING",
+        {
+          "forceInput": true
+        }
+      ]
+    }
+  },
+  "returns": [
+    "STRING"
+  ],
+  "labels": [
+    "text_output"
+  ],
+  "writes": false,
+  "run_target": false,
+  "volatile": false
+}

@@ -1,0 +1,68 @@
+{
+  "name": "Chiffrement décimal",
+  "group": "Chiffrement",
+  "class": "DecimalCipherV9",
+  "method": "process",
+  "module": "nodes.secret_decimal_cipher_v9.implementation",
+  "inputs": {
+    "required": {
+      "text_or_decimal": [
+        "STRING",
+        {
+          "multiline": true,
+          "default": "Texte..."
+        }
+      ],
+      "passphrase": [
+        "STRING",
+        {
+          "multiline": false,
+          "password": true
+        }
+      ],
+      "action": [
+        [
+          "Encrypt",
+          "Decrypt"
+        ]
+      ],
+      "smart_convert": [
+        [
+          "Enabled (Text <-> Scrambled Numbers)",
+          "Disabled (Raw Data)"
+        ]
+      ],
+      "compress": [
+        "BOOLEAN",
+        {
+          "default": true,
+          "label_on": "Compression ON",
+          "label_off": "Compression OFF"
+        }
+      ],
+      "output_fmt": [
+        [
+          "Decimal Numbers (0-9 Only)",
+          "Base64 (Standard - Mixte)"
+        ]
+      ],
+      "seed": [
+        "INT",
+        {
+          "default": 0,
+          "min": 0,
+          "max": 18446744073709551615
+        }
+      ]
+    }
+  },
+  "returns": [
+    "STRING"
+  ],
+  "labels": [
+    "result"
+  ],
+  "writes": false,
+  "run_target": false,
+  "volatile": true
+}

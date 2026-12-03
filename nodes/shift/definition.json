@@ -1,0 +1,112 @@
+{
+  "name": "Décaler",
+  "category": "Transformation",
+  "group": "Transformations",
+  "inputs": [
+    {
+      "id": "0",
+      "label": "Image",
+      "optional": false,
+      "connectable": true,
+      "default": null,
+      "kind": "image",
+      "channels": null,
+      "acceptsColor": false
+    },
+    {
+      "id": "4",
+      "label": "Shift Coord Mode",
+      "optional": false,
+      "connectable": false,
+      "default": 1,
+      "kind": "select",
+      "options": [
+        [
+          0,
+          "Relative"
+        ],
+        [
+          1,
+          "Absolute"
+        ]
+      ]
+    },
+    {
+      "id": "5",
+      "label": "X",
+      "optional": false,
+      "connectable": true,
+      "default": 0,
+      "kind": "number",
+      "minimum": -100,
+      "maximum": 100,
+      "step": 1
+    },
+    {
+      "id": "6",
+      "label": "Y",
+      "optional": false,
+      "connectable": true,
+      "default": 0,
+      "kind": "number",
+      "minimum": -100,
+      "maximum": 100,
+      "step": 1
+    },
+    {
+      "id": "1",
+      "label": "X",
+      "optional": false,
+      "connectable": true,
+      "default": 0,
+      "kind": "number",
+      "minimum": null,
+      "maximum": null,
+      "step": 1
+    },
+    {
+      "id": "2",
+      "label": "Y",
+      "optional": false,
+      "connectable": true,
+      "default": 0,
+      "kind": "number",
+      "minimum": null,
+      "maximum": null,
+      "step": 1
+    },
+    {
+      "id": "3",
+      "label": "Negative Space Fill",
+      "optional": false,
+      "connectable": false,
+      "default": -1,
+      "kind": "select",
+      "options": [
+        [
+          -1,
+          "Auto"
+        ],
+        [
+          0,
+          "Black"
+        ],
+        [
+          1,
+          "Transparent"
+        ],
+        [
+          2,
+          "Wrap (Tile)"
+        ]
+      ]
+    }
+  ],
+  "outputs": [
+    {
+      "id": "0",
+      "label": "Image",
+      "kind": "image"
+    }
+  ]
+}

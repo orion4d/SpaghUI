@@ -1,0 +1,61 @@
+{
+  "name": "Chiffrer ou déchiffrer en AES-GCM",
+  "group": "Chiffrement",
+  "class": "TextCipher",
+  "method": "run",
+  "module": "nodes.secret_text_cipher.implementation",
+  "inputs": {
+    "required": {
+      "text": [
+        "STRING",
+        {
+          "multiline": true,
+          "default": ""
+        }
+      ],
+      "passphrase": [
+        "STRING",
+        {
+          "multiline": false,
+          "default": "",
+          "password": true
+        }
+      ],
+      "mode": [
+        [
+          "encrypt",
+          "decrypt"
+        ],
+        {
+          "default": "encrypt"
+        }
+      ]
+    },
+    "optional": {
+      "associated_data": [
+        "STRING",
+        {
+          "multiline": false,
+          "default": ""
+        }
+      ],
+      "force_update": [
+        "INT",
+        {
+          "default": 0,
+          "min": 0,
+          "max": 18446744073709551615
+        }
+      ]
+    }
+  },
+  "returns": [
+    "STRING"
+  ],
+  "labels": [
+    "text"
+  ],
+  "writes": false,
+  "run_target": false,
+  "volatile": true
+}

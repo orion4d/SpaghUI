@@ -1,0 +1,108 @@
+{
+  "name": "Créer un QR artistique",
+  "group": "Codes visuels",
+  "class": "OrionCreativeQR",
+  "method": "create_artistic_qr",
+  "module": "nodes.secret_orion_creative_qr.implementation",
+  "inputs": {
+    "required": {
+      "text": [
+        "STRING",
+        {
+          "multiline": true,
+          "default": "Orion4D Creative"
+        }
+      ],
+      "size_px": [
+        "INT",
+        {
+          "default": 1024,
+          "min": 256,
+          "max": 4096,
+          "step": 64
+        }
+      ],
+      "dot_style": [
+        [
+          "Square",
+          "Circle (Dots)",
+          "Rounded Box",
+          "Vertical Bars",
+          "Horizontal Bars"
+        ],
+        {
+          "default": "Rounded Box"
+        }
+      ],
+      "eye_style": [
+        [
+          "Square",
+          "Circle",
+          "Rounded",
+          "Squircle"
+        ],
+        {
+          "default": "Rounded"
+        }
+      ],
+      "dot_color": [
+        "STRING",
+        {
+          "default": "#000000"
+        }
+      ],
+      "bg_color": [
+        "STRING",
+        {
+          "default": "#FFFFFF"
+        }
+      ],
+      "eye_color": [
+        "STRING",
+        {
+          "default": "#000000"
+        }
+      ],
+      "border_size": [
+        "INT",
+        {
+          "default": 2,
+          "min": 1,
+          "max": 20,
+          "tooltip": "Important: Keep at least 1 or 2 for detection."
+        }
+      ]
+    },
+    "optional": {
+      "logo_image": [
+        "IMAGE"
+      ],
+      "logo_scale": [
+        "FLOAT",
+        {
+          "default": 0.23,
+          "min": 0.1,
+          "max": 0.35,
+          "step": 0.01
+        }
+      ],
+      "logo_margin": [
+        "INT",
+        {
+          "default": 2,
+          "min": 0,
+          "max": 50
+        }
+      ]
+    }
+  },
+  "returns": [
+    "IMAGE"
+  ],
+  "labels": [
+    "creative_qr"
+  ],
+  "writes": false,
+  "run_target": false,
+  "volatile": false
+}

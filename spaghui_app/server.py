@@ -1,0 +1,1745 @@
+import argparse
+import hashlib
+import io
+import json
+import os
+import platform
+import re
+import socket
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import webbrowser
+from collections import OrderedDict
+from copy import deepcopy
+from dataclasses import replace
+from functools import lru_cache
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from math import isfinite
+from pathlib import Path
+from tempfile import NamedTemporaryFile, TemporaryDirectory
+from time import perf_counter
+from urllib.parse import parse_qs, quote, unquote, urlsplit
+from uuid import uuid4
+
+from PIL import Image
+
+import imaging
+import preview_cache
+from app_paths import APP_ROOT, PROJECT_ROOT
+from color_models import CMYK_ALPHA, alpha_channel, display_image, model_of
+from diffusion.values import COMPONENT_FOLDERS, MODEL_ROOT
+from execution import RunStopped, Runs
+from graph_values import ImageComparison, InactiveOutput, Lut3D, Series, check_type, json_value, kind_of, resolve_output
+from local_nodes import _argument
+from media_files import MAX_UPLOAD, UPLOAD_ID, commit as commit_exports, decode_base64, exports, save_upload
+from media_files import save_upload_stream, temporary_exports
+from nodes import NODE_PACKAGES, discover, english_label
+import node_extensions
+from nodes.cluster import TYPES as CLUSTER_TYPES
+from nodes.color import process as color_value
+from nodes.curve import curve_native
+from nodes.source import DEMO, load_asset, store_asset
+from studio_log import enable_terminal, history as log_history, log
+from system_usage import hardware_summary, system_usage
+from spaghui_app.updates import UpdateManager, restart_application
+from sound_values import AUDIO_EXTENSIONS, Audio
+from workflow_files import NameConflict, browse as browse_workflows, folder_path, manage as manage_workflows
+from workflow_files import read as read_workflow, save_in as save_workflow
+
+ROOT = PROJECT_ROOT
+WEB_ROOT = APP_ROOT / "web"
+NODE_ROOT = ROOT / "nodes"
+MODELS = MODEL_ROOT
+SETTINGS = ROOT / "data" / "settings.json"
+OUTPUTS = ROOT / "data" / "outputs"
+WORKFLOWS = ROOT / "workflow"
+TMP = ROOT / "tmp"
+CATALOG = discover()
+MODEL_FORMATS = {kind: node.models for kind, node in CATALOG.items() if node.models}
+NODE_DESCRIPTIONS = {kind: node.describe() for kind, node in CATALOG.items()}
+NODE_WEB = {}
+NODE_ROUTES = []
+for package in dict.fromkeys(NODE_PACKAGES.values()):
+    routes = getattr(package, "ROUTES", None)
+    if routes:
+        NODE_ROUTES.append(routes)
+for kind in CATALOG:
+    module = NODE_PACKAGES[kind]
+    package = Path(module.__file__).resolve().parent
+    web = (package / "web").resolve()
+    entry = getattr(module, "WEB_MODULES", {}).get(kind, "index.js")
+    asset = (web / entry).resolve()
+    if web.is_relative_to(package) and asset.is_relative_to(web) and asset.is_file():
+        NODE_WEB[kind] = web
+        NODE_DESCRIPTIONS[kind]["web"] = f"/nodes/{quote(kind)}/web/{quote(entry)}"
+
+NODE_WEB_ROUTE = re.compile(r"/nodes/([^/]+)/web/(.+)")
+JS_MIME = "text/javascript; charset=utf-8"
+NODE_WEB_TYPES = {
+    ".js": JS_MIME,
+    ".mjs": JS_MIME,
+    ".css": "text/css; charset=utf-8",
+    ".json": "application/json; charset=utf-8",
+    ".svg": "image/svg+xml",
+    ".png": "image/png",
+    ".jpg": "image/jpeg",
+    ".jpeg": "image/jpeg",
+    ".webp": "image/webp",
+    ".woff2": "font/woff2",
+    ".woff": "font/woff",
+    ".ttf": "font/ttf",
+    ".otf": "font/otf",
+    ".html": "text/html; charset=utf-8",
+}
+model_directories = dict.fromkeys(MODEL_FORMATS, MODELS)
+IDENTIFIER = re.compile(r"[a-zA-Z0-9_-]{1,48}")
+RUN_LOCK = threading.Lock()
+PICKER_LOCK = threading.Lock()
+CACHE_LIMIT = 192 * 1024 * 1024
+CACHE = OrderedDict()
+CACHE_BYTES = 0
+RUNS = Runs()
+def update_jobs_busy():
+    state = RUNS.queue_status()
+    return bool(state["active"] or state["pending"])
+UPDATES = UpdateManager(ROOT, is_busy=update_jobs_busy)
+RUN_ROUTE = re.compile(r"/api/runs/([a-f0-9]{32})(?:/(pause|resume|stop|result/((?:[a-zA-Z0-9_-]{1,48}/){0,8}[a-zA-Z0-9_-]{1,48})))?")
+AUDIO_PREVIEW_ROUTE = re.compile(rf"/api/audio/({UPLOAD_ID.pattern})/preview")
+MAX_AUDIO_UPLOAD = 256 * 1024 * 1024
+MAX_IMAGE_UPLOAD = 160 * 1024 * 1024
+CLUSTER_PORTS = {"cluster_input", "cluster_output"}
+CLUSTER_KINDS = dict(CLUSTER_TYPES)
+CLUSTER_WIDGETS = {"number", "text", "boolean", "color"}
+
+
+def read_model_directories():
+    directories = dict.fromkeys(MODEL_FORMATS, MODELS)
+    try:
+        saved = json.loads(SETTINGS.read_text(encoding="utf-8"))
+        if not isinstance(saved, dict):
+            raise ValueError("Invalid settings format.")
+    except FileNotFoundError:
+        return directories
+    except (OSError, ValueError) as exc:
+        log.warning("Could not read the model directory setting · %s", exc)
+        return directories
+    for kind, spec in MODEL_FORMATS.items():
+        key = spec.settings_key
+        if isinstance(saved.get(key), str) and Path(saved[key]).is_absolute():
+            directories[kind] = Path(saved[key])
+    return directories
+
+
+def scan_models(directory, extensions):
+    directory = directory.resolve()
+    if not directory.is_dir():
+        raise ValueError("The model directory could not be found. Choose an existing directory.")
+    return sorted(
+        (file.name for file in directory.iterdir()
+         if file.suffix.lower() in extensions and file.is_file()
+         and file.resolve().parent == directory),
+        key=str.casefold,
+    )
+
+
+def backend_status():
+    models = {}
+    for kind, directory in model_directories.items():
+        entry = {"directory": str(directory), "files": [], "error": None}
+        try:
+            entry["files"] = scan_models(directory, MODEL_FORMATS[kind].extensions)
+        except (ValueError, OSError, RuntimeError) as exc:
+            entry["error"] = str(exc)
+        models[kind] = entry
+    return {"rust": curve_native is not None, "models": models}
+
+
+def save_models_directory(kind, value):
+    if value is None:
+        directory = MODELS
+    else:
+        if not isinstance(value, str) or not value.strip().strip('"'):
+            raise ValueError("Enter the full path to the model directory.")
+        directory = Path(value.strip().strip('"')).expanduser()
+        if not directory.is_absolute():
+            raise ValueError("Enter an absolute directory path.")
+    scan_models(directory, MODEL_FORMATS[kind].extensions)
+    with RUN_LOCK:
+        directories = {**model_directories, kind: directory}
+        SETTINGS.parent.mkdir(parents=True, exist_ok=True)
+        with NamedTemporaryFile(dir=SETTINGS.parent, delete=False) as temporary:
+            temp_path = Path(temporary.name)
+        try:
+            saved = {spec.settings_key: None if directories[engine] == MODELS else str(directories[engine])
+                     for engine, spec in MODEL_FORMATS.items()}
+            temp_path.write_text(json.dumps(saved, indent=2), encoding="utf-8")
+            temp_path.replace(SETTINGS)
+        finally:
+            temp_path.unlink(missing_ok=True)
+        if model_directories[kind] != directory:
+            MODEL_FORMATS[kind].clear_cache()
+        model_directories[kind] = directory
+        return backend_status()
+
+
+def pick_directory(initial, title, mode="directory"):
+    if not PICKER_LOCK.acquire(blocking=False):
+        raise ValueError("A file picker is already open.")
+    try:
+        result = subprocess.run([sys.executable, str(APP_ROOT / "pick_directory.py"), str(initial), title, mode],
+                                capture_output=True, text=True,
+                                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        if result.returncode:
+            raise ValueError("The native picker is unavailable.")
+        return json.loads(result.stdout)
+    finally:
+        PICKER_LOCK.release()
+
+
+def model_path(kind, name):
+    spec = MODEL_FORMATS[kind]
+    if not isinstance(name, str) or Path(name).name != name or Path(name).suffix.lower() not in spec.extensions:
+        raise ValueError(f"Select a compatible file in the {spec.name} node properties.")
+    directory = model_directories[kind].resolve()
+    path = (directory / name).resolve()
+    if path.parent != directory or not path.is_file():
+        raise ValueError(f"File {name} was not found in the selected {spec.name} directory.")
+    return path
+
+
+def node_type(node):
+    kind = node.get("type")
+    if isinstance(kind, str) and kind.startswith("resize_") and kind not in CATALOG:
+        # Previously exported percentage/absolute resize nodes retain these six control IDs.
+        params = node.get("params")
+        if isinstance(params, dict) and set(CATALOG["resize_advanced"].fields) <= params.keys():
+            return "resize_advanced"
+    return kind
+
+
+def cluster_widgets(children, entries, prefix):
+    """Find the controls driven by each input on the current inner canvas."""
+    matches = {}
+    if not entries:
+        return matches
+    for node in children:
+        if node["type"] == "cluster_input":
+            continue
+        definition = node["_definition"]
+        fields = definition.describe()["fields"]
+        values = node.get("values", {}) if node["type"] == "cluster" else node.get("params", {})
+        for key, link in node["inputs"].items():
+            source, port = connection(link)
+            if not isinstance(source, str) or not source.startswith(prefix) or port != "out":
+                continue
+            entry = source[len(prefix):]
+            field = fields.get(key)
+            if (entry in entries and field and field["kind"] in CLUSTER_WIDGETS and not field.get("password")
+                    and entries[entry][1] in ("any", field["kind"])):
+                matches.setdefault(entry, []).append({**field, "default": values.get(key, field["default"])})
+    return matches
+
+
+def index_workflow(workflow):
+    indexed = {}
+
+    def collect(graph, prefix="", owner=None, disabled=False):
+        if not isinstance(graph, dict) or graph.get("version") != 1:
+            raise ValueError("Invalid workflow format.")
+        if prefix.count("/") > 8:
+            raise ValueError("Workflows support up to eight nested cluster levels.")
+        nodes = graph.get("nodes")
+        if not isinstance(nodes, list) or len(nodes) > 100:
+            raise ValueError("Each canvas supports up to 100 nodes.")
+        frames = graph.get("groups", [])
+        if not isinstance(frames, list) or len(frames) > 100 or any(not isinstance(frame, dict) for frame in frames):
+            raise ValueError("Invalid group frames.")
+        regions = []
+        for frame in frames:
+            if frame.get("bypassed") is not True:
+                continue
+            bounds = tuple(frame.get(key) for key in ("x", "y", "width", "height"))
+            if any(type(value) not in (int, float) or not isfinite(value) for value in bounds):
+                raise ValueError("Invalid frame coordinates.")
+            regions.append(bounds)
+        ports = {"cluster_input": {}, "cluster_output": {}}
+        local = []
+        for node in nodes:
+            if not isinstance(node, dict):
+                raise ValueError("Invalid node.")
+            short_id = node.get("id")
+            if not isinstance(short_id, str) or not IDENTIFIER.fullmatch(short_id) or prefix + short_id in indexed:
+                raise ValueError("Invalid or duplicate node ID.")
+            kind, mode = node_type(node), node.get("mode")
+            params, links = node.get("params", {}), node.get("inputs", {})
+            if (not isinstance(kind, str) or kind not in CATALOG or mode not in (None, "mute", "bypass")
+                    or not isinstance(params, dict) or not isinstance(links, dict)):
+                raise ValueError("Invalid node or parameters.")
+            node_id = prefix + short_id
+            x, y = node.get("x"), node.get("y")
+            if kind not in CLUSTER_PORTS and mode is None and type(x) in (int, float) and type(y) in (int, float):
+                if any(left <= x < left + width and top <= y < top + height for left, top, width, height in regions):
+                    mode = "bypass"
+            definition = CATALOG[kind]
+            qualified = {}
+            for port, reference in links.items():
+                source, output = connection(reference)
+                if isinstance(source, str) and IDENTIFIER.fullmatch(source) and isinstance(output, str):
+                    qualified[port] = {"node": prefix + source, "port": output}
+            if kind in CLUSTER_PORTS:
+                if owner is None:
+                    raise ValueError("Cluster ports belong to an internal workflow.")
+                name = params.get("name", definition.fields["name"]["default"])
+                data_type = params.get("kind", "any")
+                if (not isinstance(name, str) or not name.strip() or len(name) > 80 or
+                        not isinstance(data_type, str) or data_type not in CLUSTER_KINDS):
+                    raise ValueError("Invalid cluster port name or type.")
+                ports[kind][short_id] = (name, data_type)
+                definition = replace(definition, port_types={"value": data_type}, output_types={"out": data_type})
+                if kind == "cluster_input":
+                    qualified = {"value": owner["inputs"].get(short_id)}
+            item = {**node, "id": node_id, "type": kind, "mode": mode, "inputs": qualified,
+                    "_scope": prefix, "_disabled": disabled, "_definition": definition, "_outputs": {}}
+            indexed[node_id] = item
+            local.append(item)
+        for item in local:
+            if item["type"] != "cluster":
+                continue
+            title = item.get("params", {}).get("title", "Cluster")
+            if not isinstance(title, str) or not title.strip() or len(title) > 100:
+                raise ValueError("Invalid cluster name.")
+            values = item.get("values", {})
+            if not isinstance(values, dict):
+                raise ValueError("Invalid cluster settings.")
+            prefix_inner = item["id"] + "/"
+            boundary, children = collect(item.get("graph"), prefix_inner, item, disabled or item["mode"] is not None)
+            inputs, outputs = boundary["cluster_input"], boundary["cluster_output"]
+            widgets = cluster_widgets(children, inputs, prefix_inner)
+            item["_definition"] = replace(
+                item["_definition"], name=title,
+                ports=tuple((port, name) for port, (name, _) in inputs.items()),
+                port_types={port: kind for port, (_, kind) in inputs.items()},
+                outputs=tuple((port, name) for port, (name, _) in outputs.items()),
+                output_types={port: kind for port, (_, kind) in outputs.items()},
+                fields={key: specs[0] for key, specs in widgets.items()},
+            )
+            item["_outputs"] = {port: item["id"] + "/" + port for port in outputs}
+            for key, specs in widgets.items():
+                field = specs[0]
+                value = values.get(key)
+                if value is None and all(spec["default"] == field["default"] for spec in specs):
+                    value = field["default"]
+                if value is not None:
+                    entry = indexed[prefix_inner + key]
+                    entry["_fallback"] = (field, value)
+        return ports, local
+
+    collect(workflow)
+    buses = {}
+    muted_buses = {}
+    for node in indexed.values():
+        if node["type"] == "secret_bus_set":
+            name = node.get("params", {}).get("name", "message")
+            if node.get("mode") == "mute":
+                if isinstance(name, str) and name.strip():
+                    muted_buses.setdefault((node["_scope"], name), node["id"])
+                continue
+            if not isinstance(name, str) or not name.strip():
+                raise ValueError("Renseigne le nom de la variable texte.")
+            key = (node["_scope"], name)
+            if key in buses:
+                raise ValueError(f"The “{name}” bus has more than one sender.")
+            buses[key] = node["id"]
+    for node in indexed.values():
+        if node["type"] == "secret_bus_get":
+            name = node.get("params", {}).get("name", "message")
+            if not isinstance(name, str):
+                raise ValueError("Invalid text bus name.")
+            key = (node["_scope"], name)
+            node["inputs"] = {"value": buses.get(key, muted_buses.get(key))}
+    return indexed
+
+
+def connection(reference):
+    if isinstance(reference, str):
+        return reference, "out"
+    if isinstance(reference, dict):
+        return reference.get("node"), reference.get("port")
+    return None, None
+
+
+def prepare_node_parameters(graph):
+    """Advance package-owned queue controls in the actual workflow snapshot."""
+    updates = {}
+    def visit(canvas, prefix=""):
+        for node in canvas["nodes"]:
+            key = prefix + node["id"]
+            definition = CATALOG[node["type"]]
+            if definition.prepare_queue:
+                defaults = {name: spec["default"] for name, spec in definition.describe()["fields"].items()}
+                changes = definition.prepare_queue({**defaults, **node.get("params", {})})
+                if not isinstance(changes, dict) or set(changes) - definition.fields.keys():
+                    raise ValueError("Invalid package queue parameters.")
+                json.dumps(changes, allow_nan=False)
+                node.setdefault("params", {}).update(changes)
+                updates[key] = changes
+            if node["type"] == "cluster":
+                visit(node["graph"], key + "/")
+    visit(graph)
+    return updates
+
+
+def validate_acyclic(indexed):
+    active, finished = set(), set()
+
+    def visit(node_id, output=None):
+        node = indexed[node_id]
+        cluster = node["type"] == "cluster" and node["mode"] != "bypass"
+        if cluster and output is None:
+            for port in node["_outputs"]:
+                visit(node_id, port)
+            return
+        key = (node_id, output if cluster else None)
+        if key in active:
+            raise ValueError("Le graphe contient une boucle.")
+        if key in finished:
+            return
+        active.add(key)
+        if cluster:
+            inner = node["_outputs"].get(output)
+            if inner is not None:
+                visit(inner, "out")
+        else:
+            for port, _ in node["_definition"].ports:
+                source, output = connection(node["inputs"].get(port))
+                if isinstance(source, str) and source in indexed:
+                    visit(source, output)
+        active.remove(key)
+        finished.add(key)
+
+    for node_id in indexed:
+        visit(node_id)
+
+
+def evaluate(workflow, target, output=None, *, checkpoint=None, execution_number=1, multiple=False,
+             skip_inactive=False, indexed=None, seed_updates=None, queued_seeds=None, on_step=None, on_progress=None,
+             on_item=None, on_batch=None, controls_only=False, preview_only=False):
+    if indexed is None:
+        indexed = index_workflow(workflow)
+    validate_acyclic(indexed)
+    completed, timings = {}, []
+    bypassed = {}
+    scope = uuid4().hex
+
+    @lru_cache(maxsize=1)
+    def cache_namespace():
+        return preview_cache.namespace(workflow)
+
+    @lru_cache(maxsize=1)
+    def embedded_workflow():
+        return public_workflow(workflow, {**(queued_seeds or {}), **(seed_updates or {})})
+
+    @lru_cache(maxsize=1)
+    def parameter_signature():
+        return hashlib.sha256(json.dumps([
+            (node_id, node["type"], node.get("params", {}), node.get("inputs", {}))
+            for node_id, node in indexed.items()
+        ], sort_keys=True).encode()).hexdigest()
+
+    def read_parameter(prefix, alias, field):
+        node = indexed.get(prefix + alias)
+        if node is None:
+            matches = [node for node in indexed.values() if node["_scope"] == prefix and node["type"] == alias]
+            if len(matches) != 1:
+                raise ValueError(f"The node name “{alias}” must identify a single node in the workflow.")
+            node, = matches
+        spec = node["_definition"].describe()["fields"].get(field)
+        if not spec or spec["kind"] not in {"number", "boolean"}:
+            raise ValueError(f"Number or boolean setting not found · {alias}.{field}")
+        if node.get("inputs", {}).get(field) is not None:
+            raise ValueError(f"Connect the value to an expression variable · {alias}.{field} is already connected.")
+        value = node.get("params", {}).get(field, spec["default"])
+        return _argument({"optional": False, **spec}, value)
+
+    def resolve_input(node_id, definition, port, reference):
+        if reference is None and port in definition.optional_ports:
+            return None, None
+        source_id, source_port = connection(reference)
+        if not isinstance(source_id, str) or source_id not in indexed:
+            raise ValueError(f"{english_label(definition.name)} [{node_id}] · Connect the {english_label(dict(definition.ports)[port])} input.")
+        source_node = indexed[source_id]
+        source = source_node["_definition"]
+        if (source.terminal or source_node["type"] == "cluster_output" or
+                not isinstance(source_port, str) or source_port not in dict(source.outputs)):
+            raise ValueError(f"{english_label(definition.name)} [{node_id}] · Output port not found.")
+        accepted = definition.accepted_port_types.get(port, (definition.port_types.get(port, "image"),))
+        source_type = source.output_types.get(source_port, "image")
+        if source_type != "any" and "any" not in accepted and source_type not in accepted:
+            raise ValueError(f"{english_label(definition.name)} [{node_id}] · Incompatible port types.")
+        try:
+            key, value = fetch_output(source_id, source_port)
+        except InactiveOutput:
+            if port in definition.optional_ports:
+                return None, None
+            raise
+        if value is None and port not in definition.optional_ports:
+            raise ValueError(f"{english_label(definition.name)} [{node_id}] · The connected output contains no value.")
+        if source_type == "any" and "any" not in accepted:
+            value = check_type(value, accepted)
+        return (key, source_port), value
+
+    def fetch_output(node_id, port):
+        node = indexed[node_id]
+        definition = node["_definition"]
+        if node.get("mode") == "mute":
+            raise InactiveOutput(f"{english_label(definition.name)} is disabled.")
+        if node["type"] == "cluster_input" and not node["inputs"].get("value"):
+            if node.get("_fallback") is not None:
+                spec, value = node["_fallback"]
+                value = _argument({"optional": False, **spec}, value)
+                if spec["kind"] == "color":
+                    value = color_value(value)
+                return ("cluster-value", node_id, value), value
+            raise InactiveOutput(f"Cluster input “{node.get('params', {}).get('name', 'Input')}” is unconnected.")
+        if node.get("mode") != "bypass":
+            if node["type"] == "cluster":
+                return fetch_output(node["_outputs"][port], "out")
+            key, outputs = visit(node_id)
+            return key, resolve_output(outputs[port])
+        slot = (node_id, port)
+        if slot in bypassed:
+            return bypassed[slot]
+        expected = definition.output_types.get(port, "image")
+        candidates = sorted(definition.ports, key=lambda entry: entry[0] != port)
+        for input_port, _ in candidates:
+            source = node.get("inputs", {}).get(input_port)
+            source_id, source_port = connection(source)
+            if not isinstance(source_id, str) or source_id not in indexed or not isinstance(source_port, str):
+                continue
+            source_type = indexed[source_id]["_definition"].output_types.get(source_port, "image")
+            if expected != "any" and source_type not in (expected, "any"):
+                continue
+            try:
+                key, value = resolve_input(node_id, definition, input_port, source)
+            except InactiveOutput:
+                continue
+            if value is None or (expected != "any" and not isinstance(value, Series) and kind_of(value) != expected):
+                continue
+            if expected != "any" and isinstance(value, Series):
+                value = check_type(value, (expected,))
+            bypassed[slot] = (("bypass", key), value)
+            return bypassed[slot]
+        raise InactiveOutput(f"{english_label(definition.name)} is bypassed and has no compatible input for this output.")
+
+    def visit(node_id):
+        global CACHE_BYTES
+        if node_id in completed:
+            return completed[node_id]
+
+        node = indexed[node_id]
+        kind = node["type"]
+        definition = node["_definition"]
+        params = node.get("params", {})
+        links = node.get("inputs", {})
+        inputs = {}
+        name = english_label(definition.name)
+
+        def progress(fraction=0):
+            if on_progress:
+                on_progress(node_id, name, fraction)
+
+        def check_node():
+            if checkpoint:
+                checkpoint(node_id)
+
+        check_node.report = progress
+        if kind == "random_number" and seed_updates is not None and not links.get("seed"):
+            from nodes.random_number import next_seed
+
+            fields = definition.fields
+            mode = _argument(fields["seed_mode"], params.get("seed_mode", fields["seed_mode"]["default"]))
+            if mode != "fixed":
+                seed = _argument(fields["seed"], params.get("seed", fields["seed"]["default"]))
+                seed = next_seed(seed, mode)
+                seed_updates[node_id] = seed
+                params = {**params, "seed": seed}
+        if kind == "seed" and node_id in (queued_seeds or {}):
+            seed = queued_seeds[node_id]
+            if seed_updates is not None:
+                seed_updates[node_id] = seed
+            params = {**params, "seed": seed}
+
+        def get_input(port):
+            if port not in inputs:
+                inputs[port] = resolve_input(node_id, definition, port, links.get(port))
+            return inputs[port]
+
+        for port, _ in definition.ports:
+            if port not in definition.lazy_ports:
+                get_input(port)
+        progress()
+        check_node()
+        step = {"id": node_id, "ms": 0, "cached": False}
+
+        def calculate(model_args, length=None, index=None):
+            lazy_ms = 0
+
+            def read_value(port):
+                value = get_input(port)[1]
+                if isinstance(value, Series) and index is not None:
+                    if value.length != length:
+                        raise ValueError("Connected sequences must have the same length.")
+                    value = value.item(index)
+                if isinstance(value, Image.Image):
+                    if not definition.preserve_color_model and definition.port_types.get(port, "image") == "image":
+                        value = display_image(value)
+                    if not definition.preserve_mode and value.mode != "RGBA":
+                        value = value.convert("RGBA")
+                return value
+
+            def read_lazy(port):
+                nonlocal lazy_ms
+                beginning = perf_counter()
+                try:
+                    value = read_value(port)
+                    progress()
+                    check_node()
+                    return value
+                finally:
+                    lazy_ms += (perf_counter() - beginning) * 1000
+
+            progress()
+            check_node()
+            started = perf_counter()
+            try:
+                def argument(port):
+                    return (lambda: read_lazy(port)) if port in definition.lazy_ports else read_value(port)
+
+                if controls_only and not definition.control_provider:
+                    raise ValueError("Run this upstream node once before resolving its controls.")
+                if preview_only and not (definition.control_provider or definition.preview_provider):
+                    raise ValueError("Run the upstream image nodes once to cache this editor input.")
+                values = [argument(port) for port, _ in definition.ports]
+                result = definition.process(params, *values, **model_args)
+                outputs = result if isinstance(result, dict) else {"out": result}
+                if index is not None and any(isinstance(value, Series) for value in outputs.values()):
+                    raise ValueError("A sequence cannot produce another sequence.")
+                if any(isinstance(value, Image.Image) and value.width * value.height > imaging.MAX_IMAGE_PIXELS
+                       for value in outputs.values()):
+                    raise ValueError("Output exceeds 40 megapixels.")
+                if kind == "output":
+                    preview = outputs["out"]
+                    if isinstance(preview, Series) and on_item is not None:
+                        pass
+                    elif isinstance(preview, Series):
+                        outputs["out"] = preview_cache.save_batch(
+                            cache_namespace(), node_id, preview, preview.length, embedded_workflow(),
+                            (lambda: checkpoint(node_id)) if checkpoint else (lambda: None),
+                        )
+                    else:
+                        preview_cache.save(cache_namespace(), node_id, preview, workflow=embedded_workflow())
+            except InactiveOutput:
+                raise
+            except (ValueError, RuntimeError, OSError, OverflowError, ZeroDivisionError) as exc:
+                raise ValueError(f"{kind} [{node_id}] · {exc}") from exc
+            step["ms"] += max(0.0, (perf_counter() - started) * 1000 - lazy_ms)
+            if index is not None and on_step:
+                on_step(name, step)
+            if checkpoint:
+                checkpoint()
+            return outputs
+
+        try:
+            model_args = {}
+            identity = None
+            if definition.models:
+                path = model_path(kind, params.get("engine"))
+                stat = path.stat()
+                fingerprint = (stat.st_mtime_ns, stat.st_ctime_ns, stat.st_size)
+                model_args["model"] = (path, fingerprint)
+                identity = (str(path), fingerprint)
+            if definition.uses_execution_number:
+                model_args["execution_number"] = execution_number
+            if definition.uses_checkpoint:
+                model_args["checkpoint"] = check_node
+            if kind == "auto_cached_preview":
+                model_args["read_preview"] = lambda: preview_cache.load(cache_namespace(), node_id)
+                model_args["preview_only"] = preview_only
+                model_args["write_preview"] = (lambda image, mask: None) if preview_only else lambda image, mask: preview_cache.save(
+                    cache_namespace(), node_id, image, mask, embedded_workflow())
+            if definition.uses_node_context:
+                model_args["node_context"] = node_extensions.EditorContext(cache_namespace(), node_id)
+            if definition.reads_parameters:
+                model_args["read_parameter"] = lambda alias, field: read_parameter(node["_scope"], alias, field)
+            lengths = {value.length for _, value in inputs.values() if isinstance(value, Series)}
+            if len(lengths) > 1 and not definition.collects:
+                raise ValueError("Connected sequences must have the same length.")
+            volatile = definition.volatile(params) if callable(definition.volatile) else definition.volatile
+            dynamic = bool(lengths or definition.lazy_ports or volatile)
+            key_data = (kind, params, [(port, item[0]) for port, item in inputs.items()], identity,
+                        model_args.get("execution_number"),
+                        (cache_namespace(), node_id) if definition.uses_node_context else None,
+                        scope if dynamic else None,
+                        parameter_signature() if definition.reads_parameters else None)
+            key = hashlib.sha256(json.dumps(key_data, sort_keys=True).encode()).hexdigest()
+        except (ValueError, RuntimeError, OSError, OverflowError) as exc:
+            raise ValueError(f"{kind} [{node_id}] · {exc}") from exc
+
+        mapped = bool(lengths and not definition.collects)
+        cached = CACHE.get(key)
+        if cached is not None:
+            outputs, _ = cached
+            if not (controls_only or preview_only):
+                CACHE.move_to_end(key)
+            step["cached"] = True
+        elif mapped:
+            length = lengths.pop()
+            maxsize = None if kind == "super_saver" and on_item is None else 1
+            one = lru_cache(maxsize=maxsize)(lambda index: calculate(model_args, length, index))
+            outputs = {port: Series(length, lambda index, port=port: resolve_output(one(index)[port]))
+                       for port, _ in definition.outputs}
+        else:
+            outputs = calculate(model_args)
+            if not (controls_only or preview_only) and not definition.terminal and not dynamic and not any(isinstance(value, Series) for value in outputs.values()):
+                size = sum(value.width * value.height * (len(value.getbands()) + (CMYK_ALPHA in value.info))
+                           if isinstance(value, Image.Image)
+                           else value.samples.nbytes if isinstance(value, Audio)
+                           else value.table.nbytes if isinstance(value, Lut3D)
+                           else len(value) * 4 if isinstance(value, str) else 512 for value in outputs.values())
+                if size <= CACHE_LIMIT:
+                    while CACHE_BYTES + size > CACHE_LIMIT:
+                        _, (_, evicted) = CACHE.popitem(last=False)
+                        CACHE_BYTES -= evicted
+                    CACHE[key] = outputs, size
+                    CACHE_BYTES += size
+        completed[node_id] = key, outputs
+        timings.append(step)
+        if on_step and not (on_item is not None and mapped):
+            on_step(name, step)
+        if checkpoint:
+            checkpoint()
+        return completed[node_id]
+
+    def result(node_id, port):
+        if not isinstance(node_id, str) or node_id not in indexed:
+            raise ValueError("Target node not found.")
+        definition = indexed[node_id]["_definition"]
+        if not definition.outputs:
+            raise ValueError("This node has no runnable output.")
+        if port is None:
+            port = definition.outputs[0][0]
+        if not isinstance(port, str) or port not in dict(definition.outputs):
+            raise ValueError("Output port not found.")
+        return fetch_output(node_id, port)[1]
+
+    if multiple:
+        values = {}
+        inactive = None
+        for node_id in target:
+            try:
+                values[node_id] = result(node_id, output)
+            except InactiveOutput as exc:
+                if not skip_inactive:
+                    raise
+                inactive = exc
+        if not values and inactive is not None:
+            raise inactive
+        if on_item is not None:
+            streams = {
+                node_id for node_id, value in values.items() if isinstance(value, Series) and (
+                    indexed[node_id]["_definition"].output_types.get(
+                        output or indexed[node_id]["_definition"].outputs[0][0], "image") in {"image", "comparison"}
+                    or indexed[node_id]["type"] == "super_saver")
+            }
+            lengths = {node_id: value.length if node_id in streams else 1 for node_id, value in values.items()}
+            total = max(lengths.values(), default=0)
+            last = {node_id: value for node_id, value in values.items() if lengths[node_id] == 0}
+            if last:
+                on_item(last, 0, lengths)
+            for index in range(total):
+                if checkpoint:
+                    checkpoint()
+                if on_batch:
+                    on_batch(index, total)
+                current = {}
+                for node_id, value in values.items():
+                    if index >= lengths[node_id]:
+                        continue
+                    try:
+                        current[node_id] = value.item(index) if node_id in streams else value
+                    except InactiveOutput:
+                        if not skip_inactive:
+                            raise
+                on_item(current, index, lengths)
+                last.update(current)
+            values = last
+        return values, timings
+    return result(target, output), timings
+
+
+def resolve_node_parameters(workflow, target, names):
+    indexed = index_workflow(workflow)
+    validate_acyclic(indexed)
+    if not isinstance(target, str) or target not in indexed:
+        raise ValueError("Node not found.")
+    if (not isinstance(names, list) or not 1 <= len(names) <= 32 or
+            any(not isinstance(key, str) for key in names) or len(set(names)) != len(names)):
+        raise ValueError("Choose 1 to 32 node fields.")
+    node = indexed[target]
+    original = node["_definition"]
+    fields = original.describe()["fields"]
+    if any(not isinstance(key, str) or key not in fields or
+           fields[key]["kind"] not in {"number", "text", "boolean", "color", "select"} for key in names):
+        raise ValueError("A requested field cannot be resolved.")
+    ports = tuple((key, label) for key, label in original.ports if key in names)
+    def read(params, *values):
+        connected = dict(zip((key for key, _ in ports), values, strict=True))
+        result = {key: _argument(fields[key], connected.get(key) if connected.get(key) is not None
+                                 else params.get(key, fields[key]["default"])) for key in names}
+        return {"out": json.dumps(result, ensure_ascii=False, allow_nan=False)}
+    node["_definition"] = replace(original, process=read, ports=ports,
+        fields={key: original.fields[key] for key in names},
+        outputs=(("out", "Parameters"),), output_types={"out": "text"},
+        models=None, uses_checkpoint=False, uses_node_context=False,
+        uses_execution_number=False, reads_parameters=False, lazy_ports=frozenset(),
+        terminal=False, run_target=False, collects=False, volatile=True, control_provider=True)
+    value, _ = evaluate(workflow, target, indexed=indexed, controls_only=True)
+    if not isinstance(value, str):
+        raise ValueError("Connected controls must provide a single value.")
+    return json.loads(value)
+
+
+def resolve_editor_inputs(workflow, target):
+    from PIL import ImageOps
+
+    indexed = index_workflow(workflow)
+    validate_acyclic(indexed)
+    if not isinstance(target, str) or target not in indexed:
+        raise ValueError("Node not found.")
+    node = indexed[target]
+    original = node["_definition"]
+    ports = tuple((key, label) for key, label in original.ports
+                  if original.port_types.get(key, "image") == "image" and key in node["inputs"])
+    if not ports:
+        return {"inputs": {}, "images": {}, "ui": {}}
+    context = node_extensions.EditorContext(preview_cache.namespace(workflow), target)
+    hook = getattr(NODE_PACKAGES[node["type"]], "EDITOR_INPUTS", {}).get(node["type"])
+    def read(params, *values):
+        images = {}
+        for (key, _), value in zip(ports, values, strict=True):
+            if isinstance(value, Series):
+                value = value.item(0) if value.length else None
+            if value is not None and not isinstance(value, Image.Image):
+                raise ValueError("The editor input must be an image.")
+            images[key] = value
+        if hook:
+            images = hook(images)
+        for key, image in images.items():
+            if image is None:
+                continue
+            image = display_image(image)
+            context.inputs[key] = context.image(image, "input_" + key)
+        context.params = params
+        context.save({"editor_input_snapshot": True})
+        return {"out": json.dumps({"inputs": context.inputs, "images": context.images, "params": params,
+                                  "ui": {"editor_input_snapshot": True}})}
+    node["_definition"] = replace(original, process=read, ports=ports, fields={},
+        outputs=(("out", "Editor input"),), output_types={"out": "text"}, models=None,
+        uses_checkpoint=False, uses_node_context=False, uses_execution_number=False,
+        reads_parameters=False, lazy_ports=frozenset(), terminal=False, run_target=False,
+        collects=True, volatile=True, control_provider=True, preview_provider=True)
+    value, _ = evaluate(workflow, target, indexed=indexed, preview_only=True)
+    return json.loads(value)
+
+
+def result_payload(value, preview, *, comparison_files=False, workflow=None):
+    if isinstance(value, preview_cache.BatchPreview):
+        if value.first is None:
+            return "application/json; charset=utf-8", b'{"value":"The image batch is empty."}', {"X-Series-Length": "0"}
+        content_type, body, headers = result_payload(value.first, preview, workflow=workflow)
+        headers["X-Series-Length"] = str(value.length)
+        if value.revision:
+            headers["X-Preview-Revision"] = value.revision
+        return content_type, body, headers
+    if isinstance(value, ImageComparison):
+        if comparison_files:
+            boundary = f"orion-{uuid4().hex}"
+            parts = []
+            for name, image in (("a", value.a), ("b", value.b)):
+                header = (f"--{boundary}\r\n"
+                          f'Content-Disposition: form-data; name="{name}"; filename="{name}.png"\r\n'
+                          "Content-Type: image/png\r\n\r\n")
+                parts.extend((header.encode("ascii"), imaging.png(image, workflow), b"\r\n"))
+            parts.append(f"--{boundary}--\r\n".encode("ascii"))
+            return f"multipart/form-data; boundary={boundary}", b"".join(parts), {}
+        from base64 import b64encode
+
+        images = [b64encode(imaging.png(image, workflow)).decode("ascii") for image in (value.a, value.b)]
+        return "application/json; charset=utf-8", json.dumps({"comparison": images}).encode(), {}
+    if isinstance(value, Series):
+        sample = value.item(0) if value.length else None
+        if isinstance(sample, (Image.Image, ImageComparison, Audio)):
+            content_type, body, headers = result_payload(sample, preview, comparison_files=comparison_files,
+                                                         workflow=workflow)
+            return content_type, body, {**headers, "X-Series-Length": str(value.length)}
+        items = [sample, *(value.item(index) for index in range(1, min(value.length, 100)))] if value.length else []
+        return "application/json; charset=utf-8", json.dumps(
+            {"value": [json_value(item) for item in items], "total": value.length}, allow_nan=False
+        ).encode(), {"X-Series-Length": str(value.length)}
+    if isinstance(value, Image.Image):
+        width, height = value.size
+        model = model_of(value)
+        value = display_image(value)
+        if preview:
+            value = value.copy()
+            value.thumbnail((1000, 1000), Image.Resampling.LANCZOS)
+        headers = {"X-Image-Size": f"{width} x {height}"}
+        if model:
+            headers["X-Color-Model"] = model
+        return "image/png", imaging.png(value, workflow), headers
+    if isinstance(value, Audio):
+        return "audio/wav", value.wav(), {"X-Audio-Info": f"{value.rate} Hz / {value.samples.shape[1] / value.rate:.2f} s"}
+    return "application/json; charset=utf-8", json.dumps({"value": json_value(value)}, allow_nan=False).encode(), {}
+
+
+def planned_nodes(indexed, targets, output):
+    seen, counted = set(), set()
+    selected_port = output if isinstance(output, str) else None
+    pending = [(target, selected_port) for target in targets if isinstance(target, str)]
+    while pending:
+        node_id, port = pending.pop()
+        if (node_id, port) in seen or node_id not in indexed:
+            continue
+        seen.add((node_id, port))
+        node = indexed[node_id]
+        if node["mode"] == "mute":
+            continue
+        if node["mode"] != "bypass" and node["type"] == "cluster":
+            internal = node["_outputs"]
+            output = internal.get(port) if port else next(iter(internal.values()), None)
+            if output is not None:
+                pending.append((output, "out"))
+            continue
+        if node["mode"] != "bypass" and not (node["type"] == "cluster_input" and not node["inputs"].get("value")):
+            counted.add(node_id)
+        pending.extend(connection(link) for link in node["inputs"].values() if link)
+    return len(counted)
+
+
+def execute_run(run, payload):
+    started = perf_counter()
+    job = run.id[:8]
+    log.info("Job %s started · %s", job, run.label)
+
+    def report_step(name, entry):
+        run.complete_node(entry["id"])
+        duration = "cached" if entry["cached"] else f"{entry['ms']:.1f} ms"
+        log.info("Job %s · %s [%s] · %s", job, name, entry["id"], duration)
+
+    try:
+        with RUN_LOCK:
+            run.checkpoint()
+            workflow = payload.get("workflow")
+            indexed = index_workflow(workflow)
+            all_outputs = payload.get("all") is True
+            scope = payload.get("scope", "")
+            if not isinstance(scope, str) or (scope and indexed.get(scope, {}).get("type") != "cluster"):
+                raise ValueError("Target cluster not found.")
+            prefix = scope + "/" if scope else ""
+            terminals = []
+            if all_outputs:
+                for node in indexed.values():
+                    definition = node["_definition"]
+                    if not node["_scope"].startswith(prefix) or node["_disabled"] or node["mode"]:
+                        continue
+                    inputs = node["inputs"]
+                    if node["type"] in {"lut_generator", "image_comparer"} and any(
+                        not inputs.get(port) for port, _ in definition.ports if port not in definition.optional_ports
+                    ):
+                        continue
+                    if node["type"] == "save_image" and not inputs.get("image"):
+                        continue
+                    if node["type"] == "super_saver" and str(node.get("params", {}).get("txt", "")).strip():
+                        terminals.append(node)
+                        continue
+                    if definition.run_target and definition.editor not in {"display", "super-saver"}:
+                        terminals.append(node)
+                        continue
+                    if (definition.terminal or definition.run_target) and isinstance(inputs, dict) and any(
+                        inputs.get(port) for port, _ in definition.ports
+                    ):
+                        terminals.append(node)
+            targets = [node.get("id") for node in terminals] or [payload.get("target")]
+            run.start_progress(planned_nodes(indexed, targets, None if all_outputs else payload.get('output')))
+            log.info("Job %s · %d node(s), %d target(s)", job, len(indexed), len(targets))
+            results, timings, saved = {}, {}, []
+            seed_updates = {}
+            clipboard_value = None
+            def image_workflow():
+                return public_workflow(workflow, {**payload.get("_queued_seeds", {}), **seed_updates})
+
+            TMP.mkdir(parents=True, exist_ok=True)
+            replace = set()
+            image_names = {}
+            with (TemporaryDirectory(prefix="run-", dir=TMP) as directory,
+                  exports(Path(directory), destination=OUTPUTS if all_outputs else None, replace=replace,
+                          workflow=image_workflow, image_names=image_names)):
+                staging = Path(directory)
+                target_output = None if all_outputs else payload.get("output")
+                writers = {}
+
+                def start_item(index, total):
+                    run.start_batch_item(index, total)
+                    if total > 1:
+                        log.info("Job %s · image %d/%d", job, index + 1, total)
+
+                def receive_item(values, index, lengths):
+                    nonlocal clipboard_value
+                    previews = {}
+                    for target, value in values.items():
+                        node = indexed[target]
+                        definition = node["_definition"]
+                        if isinstance(value, Series) and value.length == 0 and definition.editor == "preview":
+                            preview_cache.clear(preview_cache.namespace(workflow), target)
+                            value = preview_cache.BatchPreview(None, 0)
+                        if definition.editor == "preview" and lengths[target] > 1 and isinstance(value, Image.Image):
+                            if target not in writers:
+                                writers[target] = preview_cache.BatchWriter(
+                                    preview_cache.namespace(workflow), target, lengths[target])
+                            value = writers[target].append(value, image_workflow())
+                        if node["type"] == "copy_to_clipboard":
+                            if isinstance(value, Series):
+                                value = value.item(value.length - 1) if value.length else None
+                            clipboard_value = value
+                        result = result_payload(value, payload.get("preview") is not False, comparison_files=True,
+                                                workflow=image_workflow())
+                        results[target] = result
+                        if definition.editor in {"preview", "image-compare"}:
+                            previews[target] = result
+                        run.complete_node(target)
+                    if all_outputs:
+                        # Each completed image is durable before the next image starts.
+                        with run.condition:
+                            run.checkpoint()
+                            published = commit_exports(staging, OUTPUTS, replace, image_names=image_names)
+                            saved.extend(published.values())
+                            run.publish_files(published.values())
+                        for file in published.values():
+                            log.info("Job %s saved · %s", job, file)
+                        for target in values:
+                            kind, body, _ = results[target]
+                            if kind.startswith("application/json"):
+                                value = json.loads(body).get("value")
+                                if isinstance(value, str) and value in published:
+                                    results[target] = result_payload(published[value], True)
+                    for target, result in previews.items():
+                        run.publish_preview(target, result)
+
+                values, timing = evaluate(workflow, targets, target_output, checkpoint=run.checkpoint,
+                                          execution_number=run.number, multiple=True, skip_inactive=bool(terminals),
+                                          indexed=indexed, seed_updates=seed_updates if all_outputs else None,
+                                          queued_seeds=payload.get("_queued_seeds"), on_step=report_step,
+                                          on_progress=run.report_progress, on_item=receive_item, on_batch=start_item)
+                for step in timing:
+                    previous = timings.get(step["id"])
+                    if previous is None or previous["cached"]:
+                        timings[step["id"]] = step
+                has_exports = all_outputs and any(path.is_file() for path in staging.rglob("*"))
+                if has_exports or clipboard_value is not None:
+                    run.begin_save()
+                if clipboard_value is not None:
+                    from nodes.copy_to_clipboard import copy
+                    copy(clipboard_value)
+                if has_exports:
+                    published = commit_exports(staging, OUTPUTS, replace, image_names=image_names)
+                    saved.extend(published.values())
+                    for target, (kind, body, headers) in results.items():
+                        if kind.startswith("application/json"):
+                            value = json.loads(body).get("value")
+                            if isinstance(value, str) and value in published:
+                                results[target] = result_payload(published[value], True)
+                if not has_exports and clipboard_value is None:
+                    run.checkpoint()
+            run.finish("completed", results=results, timings=list(timings.values()), saved=saved,
+                       copied=clipboard_value is not None, seeds=seed_updates)
+            log.info("Job %s %s in %.2f s", job, run.state, perf_counter() - started)
+    except RunStopped:
+        run.finish("stopped")
+        log.info("Job %s stopped after %.2f s", job, perf_counter() - started)
+    except (ValueError, RuntimeError, OSError, OverflowError, Image.DecompressionBombError) as exc:
+        run.finish("failed", error=str(exc))
+        log.error("Job %s %s after %.2f s · %s", job, run.state, perf_counter() - started, exc)
+    except Exception:
+        log.exception("Job %s hit an internal error", job)
+        run.finish("failed", error="An internal error interrupted the run.")
+
+
+def public_workflow(workflow, seeds=None, prefix=""):
+    nodes = []
+    for node in workflow["nodes"]:
+        kind = node_type(node)
+        fields = NODE_DESCRIPTIONS[kind]["fields"]
+        params = {key: value for key, value in node.get("params", {}).items() if not fields.get(key, {}).get("password")}
+        node_id = prefix + node["id"]
+        if seeds and node_id in seeds:
+            params["seed"] = seeds[node_id]
+            if kind in {"seed", "random_number"}:
+                params["seed_mode"] = "fixed"
+        clean = {**node, "params": params}
+        if kind == "cluster":
+            clean["graph"] = public_workflow(node["graph"], seeds, node_id + "/")
+        nodes.append(clean)
+    return {**workflow, "nodes": nodes}
+
+
+class Handler(BaseHTTPRequestHandler):
+    def log_request(self, code="-", size="-"):
+        path = urlsplit(self.path).path
+        if isinstance(code, int) and code >= 400 and not (code == 404 and path.startswith("/api/previews/")):
+            log.warning("HTTP %s %s · %d", self.command, path, code)
+
+    def log_error(self, message, *args):
+        log.warning("HTTP · " + message, *args)
+
+    def reply(self, status, content_type, body, headers=None, *, cache="no-store"):
+        self.send_response(status)
+        self.send_header("Content-Type", content_type)
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", cache)
+        self.send_header("X-Content-Type-Options", "nosniff")
+        for key, value in (headers or {}).items():
+            self.send_header(key, value)
+        self.end_headers()
+        self.wfile.write(body)
+
+    def json(self, status, payload):
+        self.reply(status, "application/json; charset=utf-8", json.dumps(payload).encode())
+
+    def serve_audio(self, path):
+        with path.open("rb") as audio:
+            total = os.fstat(audio.fileno()).st_size
+            start, end = 0, total - 1
+            range_header = self.headers.get("Range")
+            if range_header:
+                match = re.fullmatch(r"bytes=([0-9]{0,16})-([0-9]{0,16})", range_header)
+                if match and (match[1] or match[2]):
+                    if match[1]:
+                        start = int(match[1])
+                        if match[2]:
+                            end = min(end, int(match[2]))
+                    else:
+                        start = max(0, total - int(match[2]))
+                if not match or not (match[1] or match[2]) or not 0 <= start <= end < total:
+                    self.reply(416, "audio/wav", b"", {"Content-Range": f"bytes */{total}"})
+                    return
+            self.send_response(206 if range_header else 200)
+            self.send_header("Content-Type", "audio/wav")
+            self.send_header("Content-Length", str(end - start + 1))
+            self.send_header("Cache-Control", "private, max-age=3600")
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header("Accept-Ranges", "bytes")
+            if range_header:
+                self.send_header("Content-Range", f"bytes {start}-{end}/{total}")
+            self.end_headers()
+            audio.seek(start)
+            try:
+                remaining = end - start + 1
+                while remaining and (chunk := audio.read(min(remaining, 256 * 1024))):
+                    self.wfile.write(chunk)
+                    remaining -= len(chunk)
+            except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
+                pass
+
+    def check_host(self):
+        host = self.headers.get("Host")
+        expected = {f"127.0.0.1:{self.server.server_port}", f"localhost:{self.server.server_port}"}
+        if host not in expected:
+            raise ValueError("Use the local address shown when the server starts.")
+        origin = self.headers.get("Origin")
+        if origin and origin != f"http://{host}":
+            raise ValueError("External request rejected.")
+
+    def do_GET(self):
+        try:
+            self.check_host()
+        except ValueError as exc:
+            self.json(403, {"error": str(exc)})
+            return
+
+        address = urlsplit(self.path)
+        path = address.path
+        if path == "/api/updates":
+            self.json(200, UPDATES.status())
+            return
+        if node_extensions.serve_editor(self) or node_extensions.dispatch(self, NODE_ROUTES, "GET"):
+            return
+        audio_preview = AUDIO_PREVIEW_ROUTE.fullmatch(path)
+        if audio_preview and "secret_load_audio" in CATALOG:
+            from nodes.secret_load_audio.playback import playback_file
+
+            try:
+                audio = playback_file(audio_preview[1])
+            except (ValueError, OSError, RuntimeError) as exc:
+                self.json(400, {"error": str(exc)})
+                return
+            self.serve_audio(audio)
+            return
+        if path == "/api/status":
+            self.json(200, {**backend_status(), "editorProtocol": 3, "projectRoot": str(ROOT)})
+            return
+        if path == "/api/logs":
+            try:
+                after = max(0, int(parse_qs(address.query, max_num_fields=1).get("after", ["0"])[0]))
+            except ValueError:
+                self.json(400, {"error": "Invalid console cursor."})
+            else:
+                self.json(200, log_history.since(after))
+            return
+        if "model_only_lora_stack" in CATALOG and path in {"/api/loras", "/api/loras/info", "/api/loras/preview"}:
+            from nodes.model_only_lora_stack.files import IMAGE_EXTENSIONS, companion, list_loras, lora_path, read_triggers
+
+            try:
+                if path == "/api/loras":
+                    self.json(200, {"files": list_loras()})
+                else:
+                    query = parse_qs(address.query, max_num_fields=1)
+                    model = lora_path(query.get("name", [""])[0])
+                    preview = companion(model, IMAGE_EXTENSIONS)
+                    if path == "/api/loras/info":
+                        trigger, source = read_triggers(model)
+                        self.json(200, {"preview": preview is not None, "trigger": trigger, "source": source})
+                    elif preview is None:
+                        self.json(404, {"error": "LoRA preview not found."})
+                    else:
+                        image = imaging.read_image(preview)
+                        image.thumbnail((320, 320), Image.Resampling.LANCZOS)
+                        self.reply(200, "image/png", imaging.png(image))
+            except FileNotFoundError as exc:
+                self.json(404, {"error": str(exc)})
+            except (ValueError, OSError, RuntimeError, Image.DecompressionBombError) as exc:
+                self.json(400, {"error": str(exc)})
+            return
+        if path == "/api/workflows":
+            try:
+                query = parse_qs(address.query, max_num_fields=2, keep_blank_values=True)
+                folder = query.get("folder", [""])[0]
+                if "name" not in query:
+                    self.json(200, browse_workflows(WORKFLOWS, folder))
+                else:
+                    result = read_workflow(folder_path(WORKFLOWS, folder), query["name"][0])
+                    validate_acyclic(index_workflow(result["workflow"]))
+                    self.json(200, {**result, "folder": folder})
+            except FileNotFoundError:
+                self.json(404, {"error": "Workflow not found."})
+            except (OSError, ValueError, RuntimeError) as exc:
+                self.json(400, {"error": str(exc)})
+            return
+        if path == "/api/nodes":
+            self.json(200, NODE_DESCRIPTIONS)
+            return
+        if path == "/api/resources":
+            self.json(200, system_usage())
+            return
+        if path == "/api/anaglyph/presets":
+            from nodes.anaglyph_depth.preset_store import list_presets
+
+            self.json(200, {"presets": list_presets()})
+            return
+        if path == "/api/runs/current":
+            self.json(200, RUNS.current_status())
+            return
+        if path == "/api/queue":
+            self.json(200, RUNS.queue_status())
+            return
+        cached = preview_cache.ROUTE.fullmatch(path)
+        if cached and cached[3] in {"image", "thumbnail", "tile", "mask", "mask-thumbnail"}:
+            try:
+                variant = cached[3]
+                if variant.startswith("mask"):
+                    image, mask = preview_cache.load(cached[1], cached[2])
+                    if mask is None:
+                        mask = alpha_channel(image) or Image.new("L", image.size, 255)
+                    _, body, headers = result_payload(mask, variant.endswith("thumbnail"))
+                else:
+                    query = parse_qs(address.query, max_num_fields=2)
+                    index = int(query.get("index", ["0"])[0])
+                    revision = query.get("revision", [None])[0]
+                    body, headers = preview_cache.original(cached[1], cached[2], index, revision, tile=variant == "tile")
+                    if variant != "tile":
+                        with Image.open(io.BytesIO(body), formats=("PNG",)) as image:
+                            if variant == "thumbnail":
+                                _, body, dimensions = result_payload(image, True)
+                            else:
+                                dimensions = {"X-Image-Size": f"{image.width} x {image.height}"}
+                        headers.update(dimensions)
+                self.reply(200, "image/png", body, headers)
+            except ValueError:
+                self.json(400, {"error": "Invalid preview frame."})
+            except (OSError, Image.DecompressionBombError):
+                self.json(404, {"error": "This preview is unavailable. Run the workflow to refresh it."})
+            return
+        route = RUN_ROUTE.fullmatch(unquote(path))
+        if route and (route[2] is None or route[3] is not None):
+            run = RUNS.find(route[1])
+            if run is not None and route[2] is None:
+                self.json(200, run.status())
+            elif run is not None and (result := run.result(route[3])) is not None:
+                content_type, body, headers = result
+                self.reply(200, content_type, body, headers)
+            else:
+                self.json(404, {"error": "Run or result not found."})
+            return
+        if path == "/demo.png":
+            self.reply(200, "image/png", imaging.png(DEMO))
+            return
+        if path.startswith("/api/assets/") and path.endswith("/sample"):
+            asset = path[len("/api/assets/"):-len("/sample")]
+            try:
+                query = parse_qs(address.query, max_num_fields=2)
+                x, y = (float(query.get(key, ["nan"])[0]) for key in ("x", "y"))
+                if not (0 <= x < 1 and 0 <= y < 1):
+                    raise ValueError("Invalid sample coordinates.")
+            except ValueError as exc:
+                self.json(400, {"error": str(exc)})
+                return
+            try:
+                image = load_asset(asset)
+                left, top = int(x * image.width), int(y * image.height)
+                pixel = image.crop((left, top, left + 1, top + 1))
+                rgb = display_image(pixel).convert("RGB").getpixel((0, 0))
+                self.json(200, {"rgb": rgb})
+            except (ValueError, OSError, Image.DecompressionBombError):
+                self.json(404, {"error": "Local image not found."})
+            return
+        asset_route = re.fullmatch(r"/api/assets/([a-f0-9]{64})/(preview|image)", path)
+        if asset_route:
+            asset, variant = asset_route.groups()
+            try:
+                image = display_image(load_asset(asset))
+                if variant == "preview":
+                    image.thumbnail((480, 320), Image.Resampling.LANCZOS)
+                self.reply(200, "image/png", imaging.png(image), cache="private, max-age=31536000, immutable")
+            except (ValueError, OSError, Image.DecompressionBombError):
+                self.json(404, {"error": "Local image not found."})
+            return
+        route = NODE_WEB_ROUTE.fullmatch(unquote(path))
+        if route:
+            root = NODE_WEB.get(route[1])
+            parts = route[2].split("/")
+            if root is not None and all(
+                part not in {"", ".", ".."} and "\\" not in part and ":" not in part for part in parts
+            ):
+                try:
+                    asset = root.joinpath(*parts).resolve(strict=True)
+                    content_type = NODE_WEB_TYPES.get(asset.suffix.lower())
+                    if not asset.is_relative_to(root) or content_type is None:
+                        raise FileNotFoundError(asset)
+                    body = asset.read_bytes()
+                except (OSError, RuntimeError, ValueError):
+                    pass
+                else:
+                    self.reply(200, content_type, body)
+                    return
+            self.json(404, {"error": "Node web resource not found."})
+            return
+        routes = {
+            "/logonode.svg": ("logonode.svg", "image/svg+xml"),
+            "/": ("index.html", "text/html; charset=utf-8"),
+            "/app.js": ("app.js", "text/javascript; charset=utf-8"),
+            "/updates.js": ("updates.js", "text/javascript; charset=utf-8"),
+            "/clusters.js": ("clusters.js", "text/javascript; charset=utf-8"),
+            "/groups.js": ("groups.js", "text/javascript; charset=utf-8"),
+            "/metanodes.js": ("metanodes.js", "text/javascript; charset=utf-8"),
+            "/anaglyph-presets.js": ("anaglyph-presets.js", "text/javascript; charset=utf-8"),
+            "/style.css": ("style.css", "text/css; charset=utf-8"),
+        }
+        if path not in routes:
+            self.json(404, {"error": "Resource not found."})
+            return
+        name, content_type = routes[path]
+        self.reply(200, content_type, (WEB_ROOT / name).read_bytes())
+
+    def do_POST(self):
+        try:
+            with UPDATES.request_scope(urlsplit(self.path).path):
+                self.handle_post()
+        except ValueError as exc:
+            self.json(409, {"error": str(exc)})
+
+    def handle_post(self):
+        try:
+            self.check_host()
+            path = urlsplit(self.path).path
+            length = int(self.headers.get("Content-Length", 0))
+            if path in {"/api/updates/check", "/api/updates/apply", "/api/updates/restart", "/api/updates/stop"}:
+                if self.headers.get_content_type() != "application/json" or not 0 < length <= 16384:
+                    raise ValueError("Invalid update request.")
+                payload = json.loads(self.rfile.read(length))
+                if not isinstance(payload, dict):
+                    raise ValueError("Invalid update request.")
+                if path.endswith("/stop"):
+                    UPDATES.prepare_restart("stop")
+                    self.json(202, {"stopping": True, "pid": os.getpid()})
+                    def stop_after_reply():
+                        time.sleep(.3)
+                        self.server.shutdown()
+                    threading.Thread(target=stop_after_reply, daemon=True).start()
+                elif path.endswith("/restart"):
+                    UPDATES.prepare_restart()
+                    try:
+                        restart_application(self.server, ROOT)
+                    except Exception:
+                        with UPDATES.lock:
+                            UPDATES.busy = False
+                            UPDATES.maintenance = UPDATES.needs_restart
+                        raise
+                    self.json(202, UPDATES.status())
+                else:
+                    self.json(202, UPDATES.start("check" if path.endswith("/check") else "apply",
+                                                payload.get("target"), payload.get("expected")))
+                return
+            if node_extensions.dispatch(self, NODE_ROUTES, "POST"):
+                return
+            cached = preview_cache.ROUTE.fullmatch(path)
+            if cached and cached[3] == "clear":
+                preview_cache.clear(cached[1], cached[2])
+                self.json(200, {"cleared": True})
+                return
+            if cached and cached[3] == "paste":
+                if self.headers.get_content_type() != "application/octet-stream" or not 0 < length <= MAX_IMAGE_UPLOAD:
+                    raise ValueError("Image uploads are limited to 160 MiB.")
+                preview_cache.save(cached[1], cached[2], imaging.decode(self.rfile.read(length)))
+                self.json(200, {"stored": True})
+                return
+            edit = re.fullmatch(r"/api/queue/(?:(clear|clear-history|stop-all)|([a-f0-9]{32})/(front|cancel))", path)
+            if edit:
+                RUNS.edit_pending(edit[1] or edit[3], edit[2])
+                self.json(200, RUNS.queue_status())
+                return
+            if path == "/api/assets":
+                if self.headers.get_content_type() != "application/octet-stream":
+                    raise ValueError("Invalid image upload format.")
+                if not 0 < length <= MAX_IMAGE_UPLOAD:
+                    raise ValueError("Image uploads are limited to 160 MiB.")
+                self.json(201, store_asset(self.rfile.read(length)))
+                return
+            if path == "/api/assets/pick":
+                selected = pick_directory(Path.home(), "Open Image", "image")
+                if not selected:
+                    self.json(200, {})
+                    return
+                selected = Path(selected)
+                with selected.open("rb") as source:
+                    raw = source.read(MAX_IMAGE_UPLOAD + 1)
+                if not 0 < len(raw) <= MAX_IMAGE_UPLOAD:
+                    raise ValueError("Image uploads are limited to 160 MiB.")
+                self.json(201, {**store_asset(raw), "label": selected.name, "directory": str(selected.parent)})
+                return
+            clipboard = re.fullmatch(r"/api/assets/(demo|[a-f0-9]{64})/clipboard", path)
+            if clipboard:
+                from nodes.copy_to_clipboard import copy
+
+                asset = clipboard[1]
+                copy(DEMO if asset == "demo" else load_asset(asset))
+                self.json(200, {"copied": True})
+                return
+            if path == "/api/files":
+                if self.headers.get_content_type() != "application/octet-stream" or not 0 < length <= MAX_UPLOAD:
+                    raise ValueError("File size is limited to 32 MB.")
+                name = unquote(self.headers.get("X-File-Name", ""))[:240]
+                self.json(201, {"key": save_upload(self.rfile.read(length), name)})
+                return
+            if path == "/api/audio":
+                if self.headers.get_content_type() != "application/octet-stream" or not 0 < length <= MAX_AUDIO_UPLOAD:
+                    raise ValueError("Audio uploads are limited to 256 MB.")
+                name = unquote(self.headers.get("X-File-Name", ""))[:240]
+                if Path(name).suffix.lower() not in AUDIO_EXTENSIONS:
+                    raise ValueError("Choose a WAV, FLAC, MP3, Ogg, AAC, AIFF, or ALAC audio file.")
+                self.json(201, {"key": save_upload_stream(self.rfile, length, name)})
+                return
+            if path == "/api/workflows/image":
+                if self.headers.get_content_type() != "application/octet-stream" or not 0 < length <= MAX_IMAGE_UPLOAD:
+                    raise ValueError("Image uploads are limited to 160 MiB.")
+                with Image.open(io.BytesIO(self.rfile.read(length)), formats=("PNG", "JPEG", "WEBP", "TIFF")) as image:
+                    workflow = imaging.read_workflow(image)
+                validate_acyclic(index_workflow(workflow))
+                self.json(200, {"workflow": workflow})
+                return
+            if path in {"/api/models/directory", "/api/models/pick"}:
+                if self.headers.get_content_type() != "application/json" or not 0 < length <= 32 * 1024:
+                    raise ValueError("Invalid directory picker request.")
+                payload = json.load(io.BytesIO(self.rfile.read(length)))
+                if not isinstance(payload, dict):
+                    raise ValueError("Invalid directory picker request.")
+                kind = payload.get("kind", "tensorrt")
+                if not isinstance(kind, str) or kind not in MODEL_FORMATS:
+                    raise ValueError("Invalid model type.")
+                if path == "/api/models/pick":
+                    self.json(200, {"path": pick_directory(model_directories[kind], "Choose Model Directory")})
+                elif "path" in payload:
+                    self.json(200, save_models_directory(kind, payload["path"]))
+                else:
+                    raise ValueError("Directory path is missing.")
+                return
+            if path in {"/api/checkpoints", "/api/checkpoints/pick"}:
+                if self.headers.get_content_type() != "application/json" or not 0 < length <= 32 * 1024:
+                    raise ValueError("Invalid checkpoint request.")
+                payload = json.load(io.BytesIO(self.rfile.read(length)))
+                if not isinstance(payload, dict) or not isinstance(payload.get("kind"), str):
+                    raise ValueError("Invalid checkpoint type.")
+                folder = COMPONENT_FOLDERS.get(payload["kind"])
+                raw = payload.get("path")
+                if folder is None or not isinstance(raw, str):
+                    raise ValueError("Invalid checkpoint selection.")
+                candidate = Path(raw).expanduser()
+                default_directory = MODELS / folder
+                # Resolve relative subfolders exactly as the checkpoint loader does.
+                selected_file = candidate if candidate.is_absolute() else default_directory / candidate
+                directory = selected_file.parent if raw.strip() else default_directory
+                if path.endswith("/pick"):
+                    initial = directory if directory.is_dir() else MODELS
+                    label = "VAE" if payload["kind"] == "vae" else "Model"
+                    chosen = pick_directory(initial, f"Choose {label}", "checkpoint")
+                    if chosen:
+                        file = Path(chosen)
+                        # The native dialog may return the target of a Windows junction.
+                        try:
+                            if file.parent.samefile(default_directory):
+                                chosen = file.name
+                        except OSError:
+                            pass
+                    self.json(200, {"path": chosen})
+                else:
+                    files = sorted((entry.name for entry in directory.iterdir() if entry.is_file()
+                                    and entry.suffix.lower() == ".safetensors"), key=str.casefold) if directory.is_dir() else []
+                    self.json(200, {"directory": str(directory), "files": files,
+                                    "projectDefault": directory == default_directory})
+                return
+            if "model_only_lora_stack" in CATALOG and path == "/api/loras/pick":
+                from nodes.model_only_lora_stack.files import LORA_ROOT, lora_path
+
+                if self.headers.get_content_type() != "application/json" or not 0 < length <= 32 * 1024:
+                    raise ValueError("Invalid LoRA picker request.")
+                payload = json.load(io.BytesIO(self.rfile.read(length)))
+                if not isinstance(payload, dict) or not isinstance(payload.get("path"), str):
+                    raise ValueError("Invalid LoRA path.")
+                initial = Path(payload["path"])
+                directory = initial.parent if initial.is_absolute() else LORA_ROOT / initial.parent
+                chosen = pick_directory(directory, "Choose a LoRA", "checkpoint")
+                if chosen:
+                    file = lora_path(chosen)
+                    root = LORA_ROOT.resolve()
+                    chosen = file.relative_to(root).as_posix() if file.is_relative_to(root) else str(file)
+                self.json(200, {"path": chosen})
+                return
+            route = RUN_ROUTE.fullmatch(path)
+            if route and route[2] in {"pause", "resume", "stop"}:
+                run = RUNS.find(route[1])
+                if run is None:
+                    self.json(404, {"error": "Run not found."})
+                else:
+                    self.json(200, run.command(route[2]))
+                return
+            if path not in {"/api/render", "/api/runs", "/api/workflows", "/api/workflows/manage",
+                            "/api/workflows/export", "/api/workflows/export-image", "/api/directory/pick",
+                            "/api/image-batch/count", "/api/anaglyph/presets", "/api/node-parameters/resolve",
+                            "/api/node-editor-inputs/resolve"}:
+                self.json(404, {"error": "Resource not found."})
+                return
+            limit = 512 * 1024 + (4 * ((MAX_UPLOAD + 2) // 3) if path.endswith("/export-image") else 0)
+            if self.headers.get_content_type() != "application/json" or not 0 < length <= limit:
+                raise ValueError("Invalid render request.")
+            request = json.load(io.BytesIO(self.rfile.read(length)))
+            if not isinstance(request, dict):
+                raise ValueError("Invalid render request.")
+            if path == "/api/node-editor-inputs/resolve":
+                self.json(200, resolve_editor_inputs(request.get("workflow"), request.get("target")))
+                return
+            if path == "/api/node-parameters/resolve":
+                self.json(200, resolve_node_parameters(request.get("workflow"), request.get("target"),
+                                                       request.get("fields")))
+                return
+            if path == "/api/anaglyph/presets":
+                from nodes.anaglyph_depth.preset_store import update
+
+                try:
+                    self.json(200, update(request))
+                except NameConflict:
+                    self.json(409, {"error": "This name already exists or the preset has changed. Refresh the list."})
+                return
+            if path == "/api/workflows/manage":
+                try:
+                    self.json(200, manage_workflows(WORKFLOWS, request))
+                except (NameConflict, FileExistsError):
+                    self.json(409, {"error": "An item already has that name."})
+                return
+            if path in {"/api/workflows/export", "/api/workflows/export-image"}:
+                graph = request.get("workflow")
+                validate_acyclic(index_workflow(graph))
+                graph = public_workflow(graph)
+                if path.endswith("/export-image"):
+                    raw = request.get("image")
+                    if not isinstance(raw, str):
+                        raise ValueError("The workflow screenshot is missing.")
+                    self.reply(200, "image/png", imaging.png(imaging.decode(decode_base64(raw)), graph))
+                else:
+                    blob = (json.dumps(graph, ensure_ascii=False, indent=2, allow_nan=False) + "\n").encode("utf-8")
+                    if len(blob) > imaging.WORKFLOW_LIMIT:
+                        blob = json.dumps(graph, ensure_ascii=False, separators=(",", ":"), allow_nan=False).encode("utf-8")
+                    self.reply(200, "application/json; charset=utf-8", blob)
+                return
+            if path == "/api/workflows":
+                workflow = request.get("workflow")
+                validate_acyclic(index_workflow(workflow))
+                try:
+                    self.json(200, save_workflow(WORKFLOWS, request.get("folder", ""), request.get("name"),
+                                                 public_workflow(workflow),
+                                                 request.get("expected")))
+                except NameConflict as conflict:
+                    self.json(409, {"name": conflict.name, "version": conflict.version,
+                                    "error": "A workflow with that name already exists."})
+                return
+            if path == "/api/directory/pick":
+                initial = request.get("path")
+                default = MODELS if request.get("kind") == "qwen_model_loader" else ROOT
+                directory = Path(initial).expanduser() if isinstance(initial, str) and initial else default
+                self.json(200, {"path": pick_directory(directory, "Choose Directory")})
+                return
+            if path == "/api/image-batch/count":
+                workflow = request.get("workflow")
+                indexed = index_workflow(workflow)
+                target = request.get("target")
+                node = indexed.get(target) if isinstance(target, str) else None
+                if node is None or node["type"] != "image_batch":
+                    raise ValueError("Choose an Image Batch node to count its files.")
+                from nodes.image_batch import batch_folder, folder_images
+
+                params = node.get("params", {})
+                fields = node["_definition"].fields
+                path = _argument(fields["path"], params.get("path", ""))
+                recursive = _argument(fields["include_subfolders"], params.get("include_subfolders", False))
+                source, port = connection(node["inputs"].get("directory"))
+                if source is None:
+                    count = len(folder_images(batch_folder(None, path), recursive))
+                else:
+                    with RUN_LOCK, temporary_exports():
+                        try:
+                            directory, _ = evaluate(workflow, source, port, indexed=indexed)
+                        except InactiveOutput:
+                            directory = None
+                        count = len(folder_images(batch_folder(directory, path), recursive))
+                self.json(200, {"count": count})
+                return
+            if path == "/api/runs":
+                from nodes.seed import queued_seed
+
+                indexed = index_workflow(request.get("workflow"))
+                validate_acyclic(indexed)
+                count = request.get("count", 1)
+                if type(count) is not int or not 1 <= count <= 64:
+                    raise ValueError("Enter a batch size from 1 to 64.")
+                label = request.get("label")
+                label = label.strip()[:120] if isinstance(label, str) else ""
+                jobs = []
+                queued_graph = request["workflow"]
+                has_queue_controls = any(node["_definition"].prepare_queue for node in indexed.values())
+                for _ in range(count):
+                    graph = deepcopy(queued_graph) if has_queue_controls else queued_graph
+                    parameters = prepare_node_parameters(graph)
+                    queued_graph = graph
+                    seeds = {node_id: queued_seed(node.get("params", {}))
+                             for node_id, node in indexed.items() if node["type"] == "seed"}
+                    jobs.append({**request, "workflow": graph, "_queued_seeds": seeds,
+                                 "_queued_parameters": parameters})
+                runs = RUNS.start_many([lambda task, job=job: execute_run(task, job) for job in jobs],
+                                       count=request.get("all") is True, label=label or "Workflow")
+                submitted = [{**run.status(), "queuedSeeds": job["_queued_seeds"],
+                              "queuedParams": job["_queued_parameters"]}
+                             for run, job in zip(runs, jobs, strict=True)]
+                self.json(201, {"jobs": submitted} if count > 1 else submitted[0])
+                return
+            with RUN_LOCK, temporary_exports():
+                image, timings = evaluate(request.get("workflow"), request.get("target"), request.get("output"))
+                content_type, body, headers = result_payload(image, request.get("preview") is True,
+                                                              workflow=public_workflow(request["workflow"]))
+            if content_type.startswith("application/json"):
+                self.json(200, {**json.loads(body), "timings": timings})
+            else:
+                self.reply(200, content_type, body, {**headers, "X-Node-Timings": json.dumps(timings, separators=(",", ":"))})
+        except (ValueError, RuntimeError, OSError, OverflowError, Image.DecompressionBombError) as exc:
+            self.json(400, {"error": str(exc)})
+
+
+class SpaghUIServer(ThreadingHTTPServer):
+    # SO_REUSEADDR permits duplicate listeners on Windows, which can serve old
+    # and new catalogs on the same URL. Keep a single owner for this endpoint.
+    allow_reuse_address = os.name != "nt"
+
+    def server_bind(self):
+        if os.name == "nt":
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        super().server_bind()
+
+
+def same_project_server(port):
+    from spaghui_app.launcher import same_project_server as running
+    return running(port)
+
+
+def main(argv=None):
+    global model_directories
+
+    from spaghui_app.launcher import bind_server, port_number, remember_server_port
+
+    cli = argparse.ArgumentParser(description="SpaghUI")
+    cli.add_argument("--port", type=port_number,
+                     help="Fixed port; default automatically selects a free port starting at 8189")
+    cli.add_argument("--no-browser", action="store_true")
+    cli.add_argument("--stop-server", action="store_true", help="Stop this project server when idle, without loading nodes")
+    cli.add_argument("--console", action="store_true", help="Follow logs when connecting to an existing server")
+    options = cli.parse_args(argv)
+    enable_terminal()
+    try:
+        MODELS.mkdir(exist_ok=True)
+    except OSError as exc:
+        log.warning("Model directory unavailable · %s", exc)
+    TMP.mkdir(exist_ok=True)
+    preview_cache.ROOT.mkdir(parents=True, exist_ok=True)
+    cuda_cache = ROOT / "cache" / "cuda"
+    cuda_cache.mkdir(exist_ok=True)
+    os.environ.setdefault("CUDA_CACHE_PATH", str(cuda_cache))
+    tempfile.tempdir = str(TMP)
+    model_directories = read_model_directories()
+    try:
+        server, running = bind_server(lambda address: SpaghUIServer(address, Handler), options.port)
+    except ValueError as exc:
+        cli.error(str(exc))
+    if running is not None:
+        remember_server_port(running)
+        address = f"http://127.0.0.1:{running}"
+        log.info("SpaghUI is already running · %s · Reusing the existing server", address)
+        if not options.no_browser:
+            webbrowser.open(address)
+        if options.console:
+            from spaghui_app.launcher import follow_server_logs
+            follow_server_logs(running)
+        return
+    with server:
+        remember_server_port(server.server_port)
+        address = f"http://127.0.0.1:{server.server_port}"
+        log.info("SpaghUI · %s", address)
+        log.info("Project · %s", ROOT)
+        log.info("%s · Python %s · %s", platform.system(), platform.python_version(), sys.executable)
+        for line in hardware_summary():
+            log.info("%s", line)
+        log.info("Loaded %d node types · Curves backend %s", len(CATALOG), "Rust" if curve_native is not None else "Pillow")
+        log.info("Workflows · %s · Preview cache · %s", WORKFLOWS, preview_cache.ROOT)
+        if not options.no_browser:
+            webbrowser.open(address)
+        try:
+            server.serve_forever()
+        except KeyboardInterrupt:
+            log.info("Server stopped")

@@ -1,0 +1,127 @@
+{
+  "name": "Générer une phrase secrète",
+  "group": "Chiffrement",
+  "class": "GeneratePassphraseV2",
+  "method": "generate",
+  "module": "nodes.secret_generate_passphrase_v2.implementation",
+  "inputs": {
+    "required": {
+      "generation_method": [
+        [
+          "Deterministic (Seed + Salt)",
+          "True Random (Ignore Seed)"
+        ],
+        {
+          "default": "True Random (Ignore Seed)"
+        }
+      ],
+      "seed": [
+        "INT",
+        {
+          "default": 0,
+          "min": 0,
+          "max": 18446744073709551615
+        }
+      ],
+      "output_mode": [
+        [
+          "random_chars",
+          "diceware"
+        ],
+        {
+          "default": "random_chars"
+        }
+      ]
+    },
+    "optional": {
+      "context_salt": [
+        "STRING",
+        {
+          "multiline": false,
+          "default": "Orion4D"
+        }
+      ],
+      "length": [
+        "INT",
+        {
+          "default": 32,
+          "min": 4,
+          "max": 512
+        }
+      ],
+      "use_lowercase": [
+        "BOOLEAN",
+        {
+          "default": true
+        }
+      ],
+      "use_uppercase": [
+        "BOOLEAN",
+        {
+          "default": true
+        }
+      ],
+      "use_digits": [
+        "BOOLEAN",
+        {
+          "default": true
+        }
+      ],
+      "use_symbols": [
+        "BOOLEAN",
+        {
+          "default": true
+        }
+      ],
+      "exclude_ambiguous": [
+        "BOOLEAN",
+        {
+          "default": true
+        }
+      ],
+      "diceware_wordlist_path": [
+        "STRING",
+        {
+          "default": "",
+          "multiline": false
+        }
+      ],
+      "num_words": [
+        "INT",
+        {
+          "default": 12,
+          "min": 2,
+          "max": 64
+        }
+      ],
+      "separator": [
+        "STRING",
+        {
+          "default": "-",
+          "multiline": false
+        }
+      ],
+      "extra_digits_suffix": [
+        "INT",
+        {
+          "default": 0,
+          "min": 0,
+          "max": 10
+        }
+      ]
+    }
+  },
+  "returns": [
+    "STRING",
+    "FLOAT",
+    "STRING"
+  ],
+  "labels": [
+    "passphrase",
+    "entropy_bits",
+    "debug_info"
+  ],
+  "writes": false,
+  "run_target": false,
+  "volatile": true
+}

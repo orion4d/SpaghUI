@@ -1,0 +1,39 @@
+{
+  "name": "Normaliser le texte pour le Morse",
+  "group": "Morse et phonétique",
+  "class": "TextMorseNormalizer",
+  "method": "normalize",
+  "module": "nodes.secret_text_morse_normalizer.implementation",
+  "inputs": {
+    "required": {
+      "text": [
+        "STRING",
+        {
+          "multiline": true,
+          "default": "Texte à nettoyer..."
+        }
+      ],
+      "fallback_char": [
+        "STRING",
+        {
+          "default": " "
+        }
+      ],
+      "remove_extra_spaces": [
+        "BOOLEAN",
+        {
+          "default": true
+        }
+      ]
+    }
+  },
+  "returns": [
+    "STRING"
+  ],
+  "labels": [
+    "normalized_text"
+  ],
+  "writes": false,
+  "run_target": false,
+  "volatile": false
+}

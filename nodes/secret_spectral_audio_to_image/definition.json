@@ -1,0 +1,57 @@
+{
+  "name": "Audio vers spectrogramme",
+  "group": "Audio",
+  "class": "SpectralAudioToImage",
+  "method": "convert_audio_to_img",
+  "module": "nodes.secret_spectral_audio_to_image.implementation",
+  "inputs": {
+    "required": {
+      "audio": [
+        "AUDIO"
+      ],
+      "contrast": [
+        "FLOAT",
+        {
+          "default": 1.0,
+          "min": 0.1,
+          "max": 5.0
+        }
+      ],
+      "brightness": [
+        "FLOAT",
+        {
+          "default": 0.0,
+          "min": -100.0,
+          "max": 100.0
+        }
+      ],
+      "target_width": [
+        "INT",
+        {
+          "default": 1024,
+          "min": 0,
+          "max": 4096,
+          "tooltip": "0 = Taille native du spectre (déformé)"
+        }
+      ],
+      "target_height": [
+        "INT",
+        {
+          "default": 1024,
+          "min": 0,
+          "max": 4096,
+          "tooltip": "0 = Taille native du spectre"
+        }
+      ]
+    }
+  },
+  "returns": [
+    "IMAGE"
+  ],
+  "labels": [
+    "spectrogram_image"
+  ],
+  "writes": false,
+  "run_target": false,
+  "volatile": true
+}

@@ -1,0 +1,113 @@
+{
+  "name": "Tramage par palette",
+  "category": "Filtres",
+  "group": "Quantification",
+  "inputs": [
+    {
+      "id": "0",
+      "label": "Image",
+      "optional": false,
+      "connectable": true,
+      "default": null,
+      "kind": "image",
+      "channels": [
+        1,
+        3,
+        4
+      ],
+      "acceptsColor": false
+    },
+    {
+      "id": "1",
+      "label": "Palette",
+      "optional": false,
+      "connectable": true,
+      "default": null,
+      "kind": "image",
+      "channels": null,
+      "acceptsColor": false
+    },
+    {
+      "id": "2",
+      "label": "Palette Dither Algorithm",
+      "optional": false,
+      "connectable": false,
+      "default": "Diffusion",
+      "kind": "select",
+      "options": [
+        [
+          "None",
+          "No dithering"
+        ],
+        [
+          "Diffusion",
+          "Error Diffusion"
+        ],
+        [
+          "Riemersma",
+          "Riemersma Dithering"
+        ]
+      ]
+    },
+    {
+      "id": "3",
+      "label": "Error Diffusion Map",
+      "optional": false,
+      "connectable": false,
+      "default": "FS",
+      "kind": "select",
+      "options": [
+        [
+          "FS",
+          "Floyd-Steinberg"
+        ],
+        [
+          "JJN",
+          "Jarvis, Judice, and Ninke"
+        ],
+        [
+          "ST",
+          "Stucki"
+        ],
+        [
+          "A",
+          "Atkinson"
+        ],
+        [
+          "B",
+          "Burkes"
+        ],
+        [
+          "S",
+          "Sierra"
+        ],
+        [
+          "S2",
+          "Two Row Sierra"
+        ],
+        [
+          "SL",
+          "Sierra Lite"
+        ]
+      ]
+    },
+    {
+      "id": "4",
+      "label": "History Length",
+      "optional": false,
+      "connectable": true,
+      "default": 16,
+      "kind": "number",
+      "minimum": 2,
+      "maximum": null,
+      "step": 1
+    }
+  ],
+  "outputs": [
+    {
+      "id": "0",
+      "label": "Image",
+      "kind": "image"
+    }
+  ]
+}

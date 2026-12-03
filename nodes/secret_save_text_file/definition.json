@@ -1,0 +1,49 @@
+{
+  "name": "Enregistrer un fichier texte",
+  "group": "Fichiers",
+  "class": "SaveTextFile",
+  "method": "save_text",
+  "module": "nodes.secret_save_text_file.implementation",
+  "inputs": {
+    "required": {
+      "text": [
+        "STRING",
+        {
+          "forceInput": true,
+          "multiline": true
+        }
+      ],
+      "filename": [
+        "STRING",
+        {
+          "default": "Orion_Data"
+        }
+      ],
+      "sub_folder": [
+        "STRING",
+        {
+          "default": "Orion_Outputs"
+        }
+      ],
+      "extension": [
+        "STRING",
+        {
+          "default": "txt"
+        }
+      ],
+      "write_mode": [
+        [
+          "Increment (Auto)",
+          "Overwrite (Replace)"
+        ]
+      ]
+    }
+  },
+  "returns": [],
+  "labels": [
+    "Résultat"
+  ],
+  "writes": true,
+  "run_target": true,
+  "volatile": false
+}

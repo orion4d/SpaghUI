@@ -1,0 +1,123 @@
+{
+  "name": "Recadrer",
+  "category": "Dimensions",
+  "group": "Recadrage",
+  "inputs": [
+    {
+      "id": "0",
+      "label": "Image",
+      "optional": false,
+      "connectable": true,
+      "default": null,
+      "kind": "image",
+      "channels": null,
+      "acceptsColor": false
+    },
+    {
+      "id": "1",
+      "label": "Crop Mode",
+      "optional": false,
+      "connectable": false,
+      "default": 0,
+      "kind": "select",
+      "options": [
+        [
+          0,
+          "Border"
+        ],
+        [
+          1,
+          "Edges"
+        ],
+        [
+          2,
+          "Offsets"
+        ]
+      ]
+    },
+    {
+      "id": "2",
+      "label": "Amount",
+      "optional": false,
+      "connectable": true,
+      "default": 0,
+      "kind": "number",
+      "minimum": 0,
+      "maximum": null,
+      "step": 1
+    },
+    {
+      "id": "4",
+      "label": "Left",
+      "optional": false,
+      "connectable": true,
+      "default": 0,
+      "kind": "number",
+      "minimum": 0,
+      "maximum": null,
+      "step": 1
+    },
+    {
+      "id": "3",
+      "label": "Top",
+      "optional": false,
+      "connectable": true,
+      "default": 0,
+      "kind": "number",
+      "minimum": 0,
+      "maximum": null,
+      "step": 1
+    },
+    {
+      "id": "6",
+      "label": "Right",
+      "optional": false,
+      "connectable": true,
+      "default": 0,
+      "kind": "number",
+      "minimum": 0,
+      "maximum": null,
+      "step": 1
+    },
+    {
+      "id": "5",
+      "label": "Bottom",
+      "optional": false,
+      "connectable": true,
+      "default": 0,
+      "kind": "number",
+      "minimum": 0,
+      "maximum": null,
+      "step": 1
+    },
+    {
+      "id": "8",
+      "label": "Width",
+      "optional": false,
+      "connectable": true,
+      "default": 100,
+      "kind": "number",
+      "minimum": 1,
+      "maximum": null,
+      "step": 1
+    },
+    {
+      "id": "7",
+      "label": "Height",
+      "optional": false,
+      "connectable": true,
+      "default": 100,
+      "kind": "number",
+      "minimum": 1,
+      "maximum": null,
+      "step": 1
+    }
+  ],
+  "outputs": [
+    {
+      "id": "0",
+      "label": "Image",
+      "kind": "image"
+    }
+  ]
+}

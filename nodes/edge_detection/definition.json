@@ -1,0 +1,125 @@
+{
+  "name": "Détecter les contours",
+  "category": "Filtres",
+  "group": "Autres",
+  "inputs": [
+    {
+      "id": "0",
+      "label": "Image",
+      "optional": false,
+      "connectable": true,
+      "default": null,
+      "kind": "image",
+      "channels": null,
+      "acceptsColor": false
+    },
+    {
+      "id": "1",
+      "label": "Amount",
+      "optional": false,
+      "connectable": true,
+      "default": 1,
+      "kind": "number",
+      "minimum": 0,
+      "maximum": 10,
+      "step": 0.01
+    },
+    {
+      "id": "2",
+      "label": "Algorithm",
+      "optional": false,
+      "connectable": false,
+      "default": 1,
+      "kind": "select",
+      "options": [
+        [
+          1,
+          "Sobel"
+        ],
+        [
+          2,
+          "Scharr"
+        ],
+        [
+          3,
+          "Gradient"
+        ],
+        [
+          4,
+          "Differential"
+        ],
+        [
+          5,
+          "Roberts"
+        ],
+        [
+          6,
+          "Prewitt Compass"
+        ],
+        [
+          7,
+          "Laplacian"
+        ],
+        [
+          8,
+          "Laplacian Denoise"
+        ],
+        [
+          9,
+          "Difference Of Gaussian"
+        ]
+      ]
+    },
+    {
+      "id": "3",
+      "label": "Gradient Component",
+      "optional": false,
+      "connectable": false,
+      "default": 1,
+      "kind": "select",
+      "options": [
+        [
+          1,
+          "Magnitude"
+        ],
+        [
+          2,
+          "X"
+        ],
+        [
+          3,
+          "Y"
+        ]
+      ]
+    },
+    {
+      "id": "4",
+      "label": "Radius 1",
+      "optional": false,
+      "connectable": true,
+      "default": 1,
+      "kind": "number",
+      "minimum": 0,
+      "maximum": 10,
+      "step": 0.001
+    },
+    {
+      "id": "5",
+      "label": "Radius 2",
+      "optional": false,
+      "connectable": true,
+      "default": 2,
+      "kind": "number",
+      "minimum": 0,
+      "maximum": 20,
+      "step": 0.001
+    }
+  ],
+  "outputs": [
+    {
+      "id": "0",
+      "label": "Image",
+      "kind": "image"
+    }
+  ]
+}

@@ -1,0 +1,552 @@
+# SpaghUI · 0.1.2
+
+SpaghUI is a standalone node editor for image processing. The
+JavaScript interface runs in your browser, and the Python server executes
+workflows locally. Curves can use a native Rust library. TensorRT is optional.
+
+## Download and install on Windows
+
+Download the ZIP from [Releases](https://github.com/orion4d/SpaghUI/releases).
+Extract it into a writable folder and install **Python 3.13 x64**.
+Run **installer_windows.bat** to create an isolated **.venv**, install the
+complete Python requirements, and check the installation. Then run
+**lancer_windows.bat**. The browser opens at the address printed in the console,
+normally http://127.0.0.1:8189.
+
+See [INSTALLATION.md](INSTALLATION.md) for manual commands, CPU/CUDA choices,
+optional TensorRT, and external applications. Model weights are separate;
+see [docs/MODELS.md](docs/MODELS.md). Python packages require an Internet
+connection during installation. Workflows run locally.
+
+The launcher uses **.venv** first, then an existing **venv**. Keep the server
+console open while using the app. It can reconnect to an already-running
+server from the same project. Startup errors are saved in data/logs/.
+If that port belongs to another installation or application, SpaghUI chooses
+a free port automatically and remembers it for this installation. Reopening
+the same installation reuses its own server. Use --port 8190 to request a
+specific port; an occupied explicit port produces a clear error.
+
+The Windows installer is the reference setup for this first public release.
+Linux/macOS users can create a virtual environment manually and use the
+appropriate PyTorch build; those platforms are not part of this release's
+installation validation.
+
+The repository and ZIP contain no environments, weights, personal lists,
+custom fonts, saved creations, imports, generated images or cached settings.
+The included workflows use neutral example images and prompts.
+
+Licence: [MIT](LICENSE), with [third-party notices](THIRD_PARTY_NOTICES.md).
+
+## Updates and version history
+
+**Settings > Updates** checks the Git origin for clones and published GitHub
+Releases for ZIP installations. Install the latest version, select an older tag
+or release, or restore a previous local installation, then restart from Settings.
+Queued/running calculations must finish first. Existing ZIP workflows and local
+user directories are kept. Open tabs are restored after restart, without passwords.
+
+With the virtual environment activated, manual updates use `git pull --ff-only`,
+then `python scripts/update_dependencies.py` if requirements changed. Stop the
+server first so Windows can replace loaded dependency files. See
+[docs/UPDATES.md](docs/UPDATES.md) for downgrade and return-to-latest commands.
+There is a single dependency file: **requirements.txt**, including pinned
+transitive versions and optional TensorRT declarations. **VERSION** identifies
+the published app version; Git installations also show their current commit.
+
+## Using the workflow editor
+
+- **＋** opens a blank workflow in a new tab. Drop a workflow JSON file on the
+  canvas or use **Open**. The **Workflows** panel lists saved JSON files in
+  the project. **×** closes a tab and prompts before discarding unsaved changes.
+- Drag a node from the **Nodes** panel, or use **＋ Add**, right-click, or
+  double-click the canvas to search. The left panel and **Properties** collapse
+  independently. Use **Settings** to control the grid, optional **Snap to grid**,
+  gauges, and console scrolling. Snapping follows the grid when moving nodes,
+  selections or groups, and preserves their internal spacing.
+- Drop a file onto **Load Image** or click the preview to browse. Right-click
+  the preview to copy the image or open it in another tab. The node also
+  outputs the filename, directory, metadata, grayscale alpha mask, width and height.
+  The native picker supplies the original directory. Browser uploads supply
+  the local import directory.
+- Drag an output port to an input port to connect them. Pull a cable from its
+  input onto the canvas to disconnect it, or onto another input to move it.
+  Right-clicking an input also disconnects it.
+- Drag a node's title to move it. Hold **Alt** while dragging to duplicate the
+  selection with its internal connections. Use the chevron to collapse a node,
+  drag its lower-right corner to resize it, and scroll to zoom. You can also
+  type a percentage from 20% to 225% in the canvas toolbar. With two or more
+  nodes selected, the alignment controls line up their edges or centers.
+- **Console** shows the same SpaghUI execution events as the launcher terminal,
+  including queued jobs, node timings, cached results, and errors.
+- **▶** runs connected workflow outputs. **Ⅱ** and **■** take effect after
+  the current node. **▶** also resumes a paused run. CPU and RAM usage comes
+  from the system. GPU and VRAM gauges use `nvidia-smi` when available.
+- **Preview Image** displays the result on the canvas. Scroll over a single
+  image or use **＋ / −** to zoom. Turn on **Hand tool** and drag to pan,
+  or hold **Shift** while dragging. Use **Fit** to reset the view. Zoom loads the cached original, including the selected
+  image in a batch. **Save Image** writes PNG, JPEG, WebP, or TIFF to
+  `data/outputs/`. Set **Subfolder** (for example `portraits/selected`) to organize
+  saved files. **Export PNG** in **Properties** downloads the image.
+- **Image Comparer** displays inputs A and B on the same node. Drag the divider
+  or switch to **Toggle** to alternate between images. **Swap A and B** reverses
+  their order. Enable **Match size** to align an original and its upscale in
+  the same frame while preserving their proportions. Scroll over the
+  comparison or use **＋ / −** to zoom both
+  full-resolution images together. Turn on **Hand tool** and drag to pan both
+  images together. Turn it off to drag the divider again. **Fit** resets the view.
+- **Generate 3D LUT** estimates a LUT from a pair of images and exports CUBE,
+  3DL, or CSP. **Apply 3D LUT** accepts a linked LUT or an imported CUBE file.
+- **ColorGrading** includes chainable **Color Pro** effects and the **Curves Pro**
+  editor. Select an effect to import or export its JSON settings from
+  **Properties**.
+- **Routing** includes **Boolean Switch**, **Execution Gate**, and **Dynamic
+  Splitter**. **FileIO** includes **Super Saver** for images, captions, and text
+  exports to `data/outputs/`.
+- **Format Text (f-string style)** fills `{0}` through `{4}` with linked values.
+  **Text Wrapper** surrounds a text with a preset pair or custom delimiters.
+- **Composition** includes grid and circular clones from one image or a folder.
+  Each clone node outputs the image and an alpha mask of the clones.
+- **Mosaic: Tile & Export** outputs an image sequence and an output folder.
+  Use **Run** to write tiles to `data/outputs/tiles/`. Connect the sequence to
+  **Mosaic: Assemble (Batch)**, with image processing in between as needed.
+  **Mosaic: Assemble (Folder)** accepts the folder directly or opens an existing
+  one. Choose **Filename regex** to position tiles named like `tiles_r00_c01.png`.
+- **Save** asks for a name, writes a JSON file into the project's `workflow/`
+  directory, and renames the tab. The file contains the graph, settings, and
+  image references. To move a project, copy `data/assets/` as well and configure
+  the model directory in the properties of an Upscale TensorRT node.
+
+## Local generative models and Ollama
+
+- [Local image models](nodes/image_models/README.md): FLUX.2 Klein 4B/9B,
+  Qwen Image 2.1, Z-Image, and MOSS-Image. Klein and Qwen support reference-image
+  editing. They all use separate loaders, text/VAE nodes and KSampler,
+  including img2img, with the loader memory controls. No ComfyUI server is required.
+- [Ollama](nodes/ollama_models/README.md): installed/running models, model
+  details, load/unload, pull, copy, delete, and text or vision generation.
+
+- [Ultimate SD Upscale](nodes/ultimate_sd_upscale/README.md): optional neural
+  pre-upscale, tiled img2img and seam repair using native diffusion components.
+
+These packs contain their own Python and web code. Move a pack folder outside
+`nodes/` and restart SpaghUI to disable it.
+
+## Local image processing
+
+The catalog covers filters, channels, PBR textures, adjustments, composition,
+dimensions, analysis, generation, and transformations for still images. Nodes
+run locally with Pillow, NumPy, OpenCV, or SciPy. Workflows pass images with
+8 bits per channel.
+
+**Convert Color Model** preserves the components in the workflow. **Automatic**
+detects the upstream model. Previews and PNG exports use RGB with optional
+alpha. Use TIFF to retain all four CMYK channels losslessly, or JPEG to compress
+them. Imported CMYK images retain their embedded ICC profile. RGB to CMYK uses a
+generic separation.
+
+To test multiple outputs, connect **Load Image → Separate RGBA Channels** and
+wire each channel into **Combine RGBA Channels**. Workflows saved before named
+outputs still load.
+
+## Utilities
+
+- Connect **Number Range → Math → Accumulate** to apply an operation to each
+  value, then calculate the sum, product, minimum, or maximum. A range can hold
+  up to 10,000 values. Text previews show up to 100 values. **Save Image** writes
+  one image per item when connected to a sequence.
+- **Condition** and **Switch** evaluate the selected branch. **Pass Through**
+  forwards a value. **Execution Number** increases on **Run**, while previews
+  use the current execution number.
+- **Random Number** outputs both the generated number and the seed used.
+  An unconnected seed on **Fixed** stays constant. On **Run**, **Random** picks
+  a different seed, and **Increment** or **Decrement** steps by one. The seed wraps
+  within 0–1,000,000. A linked seed overrides the mode and is clamped to that
+  range. Previewing an output uses the current seed.
+- **Text** and **Note** use full-width multiline editors. Resize the node for
+  more room. Turn on **Markdown preview** to see formatted notes while typing.
+- In **Text Pattern**, `{1}` inserts the first input. In regex nodes, `{0}`
+  means the entire match, `{1}` means the first group, and `{name}` refers to
+  a named group. Double braces appear literally.
+- **Directory** accepts a path typed or selected with **Browse…**.
+  **Copy to Clipboard** copies during a workflow run. On Linux it uses
+  `wl-copy` or `xclip`.
+
+## Secret Agent
+
+Secret Agent includes nodes for encoding, encryption, Morse and phonetics,
+visual codes, watermarking, audio, video, documents, files, visual archives,
+and text. Each node has a folder under `nodes/`. Adapted code is distributed
+under its [MIT license](nodes/SECRET_AGENT_LICENSE.txt).
+
+- Connect **Create Standard QR Code → Read Visual Code** to verify a code.
+  Use the reader's preview buttons to select an output.
+- **Load Audio** accepts WAV, FLAC, MP3, Ogg, AAC, AIFF and ALAC (including M4A
+  containers). Its player works as soon as the file is imported. **Listen
+  Audio** plays the audio produced by a workflow. AAC and ALAC decoding use
+  FFmpeg on PATH. **Save Audio** writes WAV, FLAC, or MP3. Imported files are
+  stored in `data/files/`, and playback WAV files are cached in `cache/audio/`.
+- Running a workflow publishes its exports to `data/outputs/`. For example, link
+  the path from **Export QR Sequence** to **Read QR Sequence**. To read a video
+  exported by a previous run, import the file.
+- **Embed Workflow JSON in PNG** writes a SpaghUI workflow to PNG metadata.
+  Drop the image onto the canvas to open the workflow. The reference
+  project's examples use a different workflow format.
+- Password fields are kept in memory. Enter passwords again after reopening a
+  saved workflow.
+- Video muxing requires `ffmpeg` and `ffprobe` on PATH. OCR uses Tesseract
+  and its installed language packs.
+
+## Enabling Rust curves
+
+Install Rust and run `nodes/curve/compiler_windows.bat`, then restart the app.
+On Windows, the Rust MSVC toolchain uses the C++ compiler and linker from Visual
+Studio Build Tools. The status bar shows **Curves · Rust** when the library
+loads. The node uses Pillow when the library is unavailable.
+
+On Linux:
+
+```sh
+rustc --edition 2021 --crate-type cdylib -O nodes/curve/curves.rs -o nodes/curve/libcurves.so
+```
+
+On macOS, use `nodes/curve/libcurves.dylib` as the output file. If you already
+built the library in `native/`, place it in `nodes/curve/`.
+
+## Using PyTorch upscale models (.pth)
+
+Use the [official PyTorch selector](https://pytorch.org/get-started/locally/)
+to install PyTorch and torchvision in the SpaghUI environment. Select
+Windows, Pip, Python, and a CUDA version supported by your graphics driver.
+If PyTorch and torchvision are already installed in that environment, install
+Spandrel.
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install spandrel
+.\.venv\Scripts\python.exe -c "import torch, spandrel; print('CUDA available:', torch.cuda.is_available())"
+```
+
+Restart SpaghUI and add **Upscale PyTorch**. Set the directory containing
+the `.pth` files, such as `F:\models\upscale_models`, select a model, and
+connect **Load Image → Upscale PyTorch → Preview Image**. Each model backend lists
+files directly inside its configured directory.
+
+Spandrel detects the architecture when it loads a model. The node supports
+RGB image-to-image models recognized by Spandrel, runs on CUDA when available,
+and processes tiles for architectures that support tiling. The processed export
+is limited to 24 megapixels.
+
+## Trying TensorRT on an RTX GPU
+
+In **Upscale TensorRT** properties, click **Browse…** or enter an absolute path
+under **Model directory**, then click **Apply**. The TensorRT directory is shared
+by TensorRT nodes, is independent of the PyTorch directory, and persists across
+restarts. The list includes `.engine`, `.plan`, and `.trt` files in that
+directory. Click **Refresh list** after adding files. **Default** restores the
+project's `models/` directory.
+
+Use an environment with CUDA-enabled PyTorch, NumPy, and TensorRT. Install a
+compatible build using the [PyTorch selector](https://pytorch.org/get-started/locally/)
+and the [NVIDIA pip guide](https://docs.nvidia.com/deeplearning/tensorrt/latest/installing-tensorrt/install-pip.html).
+These examples use `.venv`.
+
+Check CUDA from the same Python interpreter used by the server:
+
+```powershell
+.\.venv\Scripts\python.exe -c "import torch, tensorrt; print(torch.__version__, torch.version.cuda, torch.cuda.is_available(), tensorrt.__version__)"
+```
+
+Install ONNX to generate the demo model, then build the local engine:
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install onnx numpy
+.\.venv\Scripts\python.exe -m spaghui_app.build_engine models\demo.onnx models\demo.engine --demo
+```
+
+The demo performs 2× nearest-neighbor upscaling. Connect **Load Image →
+Dimensions → Upscale TensorRT → Preview Image**, set **Dimensions** to 256 × 256,
+select `demo.engine`, and run. The expected output is 512 × 512 pixels.
+If the ONNX file already exists, run the command without `--demo`. Select the
+default model directory if you configured another one.
+
+To use your own model, place a trusted `.engine`, `.plan`, or `.trt` file in the
+configured directory, or build an engine from ONNX:
+
+```powershell
+.\.venv\Scripts\python.exe -m spaghui_app.build_engine models\my_model.onnx models\my_model.engine
+```
+
+For a dynamic model with square inputs, add `--sizes 128 256 512` to set the
+minimum, optimal, and maximum sizes. Select the engine and size the
+**Dimensions** node accordingly. The node expects one NCHW RGB input and one
+output, batch size 1, FP16 or FP32, RGB values normalized to [0, 1], linear
+TensorRT format, and output dimensions known before inference. Alpha is resized
+separately. Models with different preprocessing, diffusion pipelines, and
+TensorRT for RTX require dedicated integration.
+
+TensorRT timings include preprocessing and transfers. The first run also
+includes engine loading. Pillow and Rust use 8-bit RGBA images on the CPU.
+Preview images are limited to 1,000 pixels on the longest side. Exports use the
+processed resolution.
+
+## Qwen Image 2.1 Turbo
+
+The Diffusion category includes a local text-to-image workflow for the Qwen
+Image 2.1 Turbo INT8 ConvRot checkpoint. Use SpaghUI's CUDA PyTorch
+environment on a BF16-capable NVIDIA GPU. Install the optional dependencies
+once in that environment.
+
+```powershell
+.\venv\Scripts\python.exe -m pip install -r requirements.txt
+```
+
+The runtime configurations and tokenizer are in `spaghui_app/diffusion/assets/qwen-image-2.1/`.
+The project's root `models/` directory holds model weights and inference engines.
+On Windows it can be a directory junction pointing to a model library on another
+drive. The runtime assets come from the [Qwen release](https://huggingface.co/Qwen/Qwen-Image-2.1-Turbo/tree/066a07d).
+
+**Load Diffusion Model**, **Load Text Encoder**, and **Load VAE** list the files
+in their respective folders under `models/`. Use **Browse** to select a checkpoint
+elsewhere. The bundled workflows look for these files by default.
+
+- `models/diffusion_models/qwen_image_2.1_turbo_int8_convrot.safetensors`
+- `models/text_encoders/qwen3vl_8b_int8_convrot.safetensors`
+- `models/vae/qwen_image_2.1_vae_bf16.safetensors`
+
+Drop `workflow/Qwen Image 2.1 Turbo - KSampler.json` onto the canvas and press
+**Run**. The workflow uses the separate diffusion model, text encoder, and VAE
+loaders. **KSampler** accepts compatible
+Qwen Image 2.1 ConvRot checkpoints, and offers Euler, Euler ancestral, Heun,
+and configurable steps, CFG, scheduler, and denoise. **Turbo** reproduces
+the original eight-step Euler preset at full denoise. **Beta**, **Normal**,
+and the other schedules are available for workflows using different settings.
+Connect negative conditioning when CFG differs from 1. The **Seed** node can
+fix the seed, randomize once, randomize on every queued job, or reuse the last
+queued seed. Pause and Stop are checked during denoising.
+
+For image-to-image, connect **Load Image → Qwen VAE Encode → KSampler → Qwen
+VAE Decode → Preview Image**. Connect **Load VAE** to both VAE nodes and set
+**Denoise** to a partial value such as 0.55. **Qwen VAE Encode** preserves
+the alpha channel in the input and center-crops each side to a multiple of
+32 pixels. The encoder weights are loaded on demand.
+
+**Resolution Calc** calculates width and height from 0.1–2.5 megapixels and
+a preset or custom aspect ratio. It also outputs a dimension label and an
+image showing the resulting proportions. Select divisibility by 32 or 64
+for **Qwen Empty Latent** or to resize an input before **Qwen VAE Encode**.
+
+### Krea 2 Turbo
+
+Use the same loaders, Qwen Text Encode, Qwen Empty Latent, KSampler and Qwen
+VAE Decode with the Krea 2 Turbo checkpoint set. SpaghUI selects the model
+family from the checkpoint structure.
+
+- `models/diffusion_models/Krea2_Turbo_convrot_int8mixed.safetensors`
+- `models/text_encoders/qwen3vl_4b_fp8_scaled.safetensors`
+- `models/vae/qwen_image_vae.safetensors`
+
+Set KSampler to **Euler**, **Simple**, **8 steps**, **CFG 1**, and
+**Denoise 1** for text-to-image. At CFG 1 only the positive prompt is evaluated.
+Qwen VAE Encode uses RGB and produces 16-channel latents with this VAE.
+Compatible Krea 2 LoRAs can be applied with **Model Only LoRA Stack**.
+
+### Model Only LoRA Stack
+
+Connect **Load Diffusion Model → Model Only LoRA Stack → KSampler**. The LoRA
+picker searches `models/loras/` and its subfolders. Use **Browse…** for a
+`.safetensors` file elsewhere.
+
+Each row has a strength from −1 to 2 and can be enabled, moved, or removed.
+Companion images and trigger TXT files share the LoRA filename stem. If no TXT
+provides triggers, the node looks for them in Safetensors metadata. The trigger
+field can override or clear the detected text. Connect **Triggers** to **Text
+Append** to include the words in the input of **Qwen Text Encode**.
+
+The runtime supports standard low-rank Safetensors adapters for Qwen Image 2.1
+and Krea 2, including Krea 2's original layer names and Diffusers PEFT names.
+It keeps the base checkpoint quantized and reuses the active adapter weights
+across runs while they fit in VRAM.
+
+The diffusion, text encoder and VAE loaders default to **Dynamic VRAM** in
+**Memory mode**. Set **VRAM budget (GiB)** to 0 to use the available GPU memory,
+or enter a smaller working-set target. With an automatic budget, components that fit load directly onto the GPU.
+Components that exceed the budget keep CPU backing for the packed weights
+and transfer layers to the GPU as they execute. LoRA factors follow their
+associated layers. Models that fit remain resident across denoising steps.
+Before a large VAE operation, inactive components release their GPU memory
+to leave room for intermediate image tensors.
+
+**Full GPU** loads the complete component onto the GPU. **RAM budget (GiB)**
+limits process RAM, with 0 using available system memory. Inactive components
+can be released to recover RAM. Text encoder weights are released after
+encoding, and a bounded RAM cache reuses unchanged prompt embeddings.
+
+Dynamic VRAM supports Qwen Image 2.1, Krea 2 and SeedVR2, including their VAE
+nodes. The console reports the resident weights for each component. Layers
+that are offloaded require transfers over PCIe. Shared tensors, an active
+layer and image activations must still fit on the GPU. Activation checks use
+estimates, and actual allocations depend on resolution and CUDA kernels.
+
+### SeedVR2 7B INT8 image upscaling
+
+Open `workflow/SeedVR2/SeedVR2 7B INT8 Image Upscale.json`, then drop an image
+onto **Load Image**. The workflow uses these local checkpoints.
+
+- `models/diffusion_models/seedvr2_7b_int8_convrot.safetensors`
+- `models/vae/seedvr2_ema_vae_fp16.safetensors`
+
+The workflow resizes the input to 400% with Lanczos and pads it to multiples of
+16. **SeedVR2 VAE Encode (Tiled)** supplies both **Apply SeedVR2 Conditioning**
+and **KSampler**. The sampler uses Euler, Simple, one step, CFG 1 and Denoise 1.
+**SeedVR2 VAE Decode (Tiled)** decodes the result. **Post-Process SeedVR2 Output**
+crops the padding, restores the reference alpha and offers Lab, Wavelet and
+AdaIN color correction. Image Comparer, Preview Image and Save Image receive
+the result. The VAE defaults are 512-pixel tiles and 128-pixel overlap. The
+SeedVR2 nodes operate on still images and each image in a batch independently.
+The image size limit is 40 megapixels.
+
+### Preview cache and job queue
+
+**Run** queues a snapshot of the workflow. Open **Queue** to see the active job,
+pending jobs, and recent history. The active job shows estimated overall
+progress and the current node. KSampler and the tiled SeedVR2 VAE also report
+progress within the node. Use **Completed** to filter the history and
+**View result** to inspect a completed job. You can send a pending job to the front or
+cancel it individually. **Clear pending** cancels waiting jobs. **Stop all**
+also stops the active job at its next interruptible point. **Clear history**
+removes completed and cancelled entries from the panel. Saved files and
+cached previews remain available. Set **Runs** to queue repeated copies. The
+**Seed** node controls whether each job uses a fixed or random seed.
+
+**Preview Image** keeps the latest image or batch in `cache/previews/`. Click a
+thumbnail to view that image and use the arrows to browse the batch. The PNG
+button exports the selected image in its original dimensions from the cache. **Auto
+Cached Preview** also exposes Image and Mask outputs. **Frozen cache** uses
+the stored image and mask and skips upstream processing. With **Live / cached
+fallback**, a disconnected image input falls back to the stored image. Paste
+an image or clear the entry from the node. The cached PNG from a workflow run
+keeps the workflow metadata.
+
+The `cache/` and `tmp/` folders are at the project root. Preview files persist
+between launches. `tmp/` holds intermediate files, including staged exports.
+Final exports are saved to `data/outputs/`.
+
+**Image Batch** loads the selected folder in ascending, descending, or random
+order. The count button shows how many supported image files are available,
+including subfolders when enabled. **Single image** loads one image by its
+1-based position in the selected order. **Listen Audio** plays a connected
+audio result in its node. Drag a
+saved workflow from **Workflows** onto the canvas to open it, or onto a folder
+or the parent arrow to move its file. The **Export** menu
+downloads the current workflow as JSON or captures the visible canvas as a
+PNG with the workflow embedded. Drag an image exported with workflow metadata
+onto the canvas to reopen its graph.
+
+## Source files
+
+- `app.py` launches SpaghUI.
+- `spaghui_app/` contains the server, shared Python code, diffusion runtime, and `web/` editor.
+- `nodes/<type>/` contains each node's definition, processing code, and assets.
+- `spaghui_app/build_engine.py` builds TensorRT engines from ONNX models.
+- `000-dev/` holds local development files and benchmarks and is ignored by Git.
+
+## Adding a node
+
+Create a directory directly under `nodes/`. Its name must be a valid Python
+identifier. Saved workflows use that identifier as the node type. Export a
+`NODE` definition from the package, for example in `nodes/invert/__init__.py`.
+
+```python
+from PIL import ImageOps
+
+from nodes import Node
+
+
+def process(params, image):
+    result = ImageOps.invert(image.convert("RGB"))
+    result.putalpha(image.getchannel("A"))
+    return result
+
+
+NODE = Node("Invert Colors", "◒", "Image", process)
+```
+
+By default, a node takes an RGBA image and returns one. The `ports` declaration
+matches the argument order of `process` after `params`. Use `NumberField` in
+`fields` for numeric settings, and read them with `NODE.number(params, "key")`.
+The definition supplies both the field displayed on the node and server-side
+validation. Restart the server and reload the browser to load the new node.
+
+### Custom node controls
+
+Put the optional browser module in `nodes/<type>/web/index.js`. SpaghUI loads
+it with the node. Distribute the entire `nodes/<type>/` folder. Modules can use
+relative imports and load their own CSS or images from that `web/` folder, for
+example with `new URL("./style.css", import.meta.url)`.
+
+This example adds a control for a Boolean field named `enabled` declared in
+`NODE.fields`.
+
+```js
+export const replaceFields = true;
+
+export function render(container, { params, isConnected, setParam }) {
+  const label = document.createElement("label");
+  const toggle = document.createElement("input");
+  toggle.type = "checkbox";
+  toggle.checked = params.enabled;
+  toggle.disabled = isConnected("enabled");
+  toggle.addEventListener("change", () => setParam("enabled", toggle.checked));
+  label.append(toggle, " Enabled");
+  container.append(label);
+}
+```
+
+By default custom controls appear alongside the standard fields.
+`replaceFields = true` hides the standard fields and keeps the connection
+ports. SpaghUI calls `render` again when it redraws the node. The `params`
+argument is a snapshot of its current field values. Use `setParam` with a
+declared field and a JSON value to update the workflow and record an undo
+step. A linked field takes its value from the upstream node.
+
+### Autonomous node packs
+
+A folder may export a `NODES` dictionary instead of a single `NODE`. Its keys
+are stable node type identifiers; its values are `Node` definitions:
+
+```python
+NODES = {
+    "MyImageTool": Node("My Image Tool", "*", "My Pack", process),
+    "MyOtherTool": Node("My Other Tool", "*", "My Pack", other_process),
+}
+WEB_MODULES = {"MyImageTool": "image-tool.js", "MyOtherTool": "other-tool.js"}
+```
+
+Keep browser modules and their relative assets in the pack's `web/` directory.
+Without a `WEB_MODULES` entry, the default module is `web/index.js`.
+Export an optional `ROUTES` object from `node_extensions.Routes` for local HTTP
+handlers. Routes are registered only for installed packs. The shared helper
+supports GET/POST decorators, JSON requests and JSON/file responses without
+requiring ComfyUI's server or aiohttp.
+
+A custom `render(container, context)` also receives `type`, the qualified
+`nodeId`, `webURL`, `getEditorState()` and `setParams(changes)`. Use the last
+method to commit multiple fields as one undo step from an external editor.
+Updates remain associated with the owning node after a redraw or tab change,
+and connected fields keep their upstream value. `getEditorState()` reads cached
+input images and package UI metadata without re-running the graph. These
+snapshots are stored under the root `cache/node-editors/` directory.
+
+A `Node.prepare_queue(params)` callback may return changes to declared fields
+when a job is queued. SpaghUI keeps the changes in that job's workflow snapshot
+and returns them to the editor. Use it for controls such as prompt list seeds.
+
+The bundled packs are:
+
+- `nodes/orion4d_metaprompt/`: MetaPrompt, MetaPrompt Ollama, Image To Prompt Ollama.
+- `nodes/orion4d_textmakerpro/`: TextMakerPro with its full editor and effects.
+- `nodes/orion4d_layer_manager/`: Layer Manager, Interactive Crop, Paste Cropped
+  Image, Fill / Gradient Generator and Drop Shadow.
+
+To disable a pack, move its whole folder outside `nodes/` or remove it, restart
+SpaghUI and reload the browser. Its nodes, web assets and routes disappear
+together. Keep user presets and rendered images if they are still needed.

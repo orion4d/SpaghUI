@@ -1,0 +1,40 @@
+{
+  "name": "Image vers Base64",
+  "group": "Encodage",
+  "class": "ImageToBase64",
+  "method": "encode_image",
+  "module": "nodes.secret_image_to_base64.implementation",
+  "inputs": {
+    "required": {
+      "image": [
+        "IMAGE"
+      ],
+      "format": [
+        [
+          "PNG",
+          "JPEG"
+        ],
+        {
+          "default": "PNG"
+        }
+      ],
+      "quality": [
+        "INT",
+        {
+          "default": 90,
+          "min": 1,
+          "max": 100
+        }
+      ]
+    }
+  },
+  "returns": [
+    "STRING"
+  ],
+  "labels": [
+    "base64_string"
+  ],
+  "writes": false,
+  "run_target": false,
+  "volatile": false
+}

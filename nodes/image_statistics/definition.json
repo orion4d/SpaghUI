@@ -1,0 +1,52 @@
+{
+  "name": "Statistiques d’image",
+  "category": "Analyse",
+  "group": "Autres",
+  "inputs": [
+    {
+      "id": "0",
+      "label": "Image",
+      "optional": false,
+      "connectable": true,
+      "default": null,
+      "kind": "image",
+      "channels": [
+        1
+      ],
+      "acceptsColor": false
+    },
+    {
+      "id": "1",
+      "label": "Percentile",
+      "optional": false,
+      "connectable": true,
+      "default": 50,
+      "kind": "number",
+      "minimum": 0,
+      "maximum": 100,
+      "step": 0.01
+    }
+  ],
+  "outputs": [
+    {
+      "id": "0",
+      "label": "Minimum",
+      "kind": "number"
+    },
+    {
+      "id": "1",
+      "label": "Maximum",
+      "kind": "number"
+    },
+    {
+      "id": "2",
+      "label": "Arithmetic Mean",
+      "kind": "number"
+    },
+    {
+      "id": "3",
+      "label": "Percentile",
+      "kind": "number"
+    }
+  ]
+}

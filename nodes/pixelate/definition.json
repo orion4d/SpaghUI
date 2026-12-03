@@ -1,0 +1,46 @@
+{
+  "name": "Pixéliser",
+  "category": "Filtres",
+  "group": "Autres",
+  "inputs": [
+    {
+      "id": "0",
+      "label": "Image",
+      "optional": false,
+      "connectable": true,
+      "default": null,
+      "kind": "image",
+      "channels": null,
+      "acceptsColor": false
+    },
+    {
+      "id": "1",
+      "label": "Size X",
+      "optional": false,
+      "connectable": true,
+      "default": 10,
+      "kind": "number",
+      "minimum": 1,
+      "maximum": 1024,
+      "step": 1
+    },
+    {
+      "id": "2",
+      "label": "Size Y",
+      "optional": false,
+      "connectable": true,
+      "default": 10,
+      "kind": "number",
+      "minimum": 1,
+      "maximum": 1024,
+      "step": 1
+    }
+  ],
+  "outputs": [
+    {
+      "id": "0",
+      "label": "Image",
+      "kind": "image"
+    }
+  ]
+}

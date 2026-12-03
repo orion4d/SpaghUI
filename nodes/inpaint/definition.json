@@ -1,0 +1,68 @@
+{
+  "name": "Retouche par masque",
+  "category": "Composition",
+  "group": "Autres",
+  "inputs": [
+    {
+      "id": "0",
+      "label": "Image",
+      "optional": false,
+      "connectable": true,
+      "default": null,
+      "kind": "image",
+      "channels": [
+        1,
+        3
+      ],
+      "acceptsColor": false
+    },
+    {
+      "id": "1",
+      "label": "Mask",
+      "optional": false,
+      "connectable": true,
+      "default": null,
+      "kind": "image",
+      "channels": [
+        1
+      ],
+      "acceptsColor": false
+    },
+    {
+      "id": "2",
+      "label": "Inpaint Algorithm",
+      "optional": false,
+      "connectable": false,
+      "default": 0,
+      "kind": "select",
+      "options": [
+        [
+          0,
+          "Navier Stokes"
+        ],
+        [
+          1,
+          "Telea"
+        ]
+      ]
+    },
+    {
+      "id": "3",
+      "label": "Search Radius",
+      "optional": false,
+      "connectable": true,
+      "default": 1,
+      "kind": "number",
+      "minimum": 0,
+      "maximum": null,
+      "step": 0.1
+    }
+  ],
+  "outputs": [
+    {
+      "id": "0",
+      "label": "Image",
+      "kind": "image"
+    }
+  ]
+}

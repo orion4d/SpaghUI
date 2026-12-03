@@ -1,0 +1,143 @@
+{
+  "name": "Créer un coffre visuel",
+  "group": "Tatouage",
+  "class": "OrionSuperStegoEmbed",
+  "method": "execute",
+  "module": "nodes.secret_orion_super_stego_embed.implementation",
+  "inputs": {
+    "required": {
+      "cover_image": [
+        "IMAGE"
+      ],
+      "passphrase": [
+        "STRING",
+        {
+          "default": "",
+          "multiline": false,
+          "password": true
+        }
+      ],
+      "mode": [
+        [
+          "High Capacity (2 bits)",
+          "Safe (1 bit)"
+        ]
+      ],
+      "hidden_img_format": [
+        [
+          "JPEG (Small)",
+          "PNG (Lossless)"
+        ]
+      ],
+      "jpeg_quality": [
+        "INT",
+        {
+          "default": 80,
+          "min": 10,
+          "max": 95
+        }
+      ],
+      "filename_prefix": [
+        "STRING",
+        {
+          "default": "SuperStego_Vault"
+        }
+      ]
+    },
+    "optional": {
+      "text_1": [
+        "STRING",
+        {
+          "multiline": true,
+          "forceInput": true
+        }
+      ],
+      "text_2": [
+        "STRING",
+        {
+          "multiline": true,
+          "forceInput": true
+        }
+      ],
+      "text_3": [
+        "STRING",
+        {
+          "multiline": true,
+          "forceInput": true
+        }
+      ],
+      "text_4": [
+        "STRING",
+        {
+          "multiline": true,
+          "forceInput": true
+        }
+      ],
+      "text_5": [
+        "STRING",
+        {
+          "multiline": true,
+          "forceInput": true
+        }
+      ],
+      "text_6": [
+        "STRING",
+        {
+          "multiline": true,
+          "forceInput": true
+        }
+      ],
+      "text_7": [
+        "STRING",
+        {
+          "multiline": true,
+          "forceInput": true
+        }
+      ],
+      "text_8": [
+        "STRING",
+        {
+          "multiline": true,
+          "forceInput": true
+        }
+      ],
+      "text_9": [
+        "STRING",
+        {
+          "multiline": true,
+          "forceInput": true
+        }
+      ],
+      "text_10": [
+        "STRING",
+        {
+          "multiline": true,
+          "forceInput": true
+        }
+      ],
+      "image_1": [
+        "IMAGE"
+      ],
+      "image_2": [
+        "IMAGE"
+      ],
+      "image_3": [
+        "IMAGE"
+      ],
+      "image_4": [
+        "IMAGE"
+      ]
+    }
+  },
+  "returns": [
+    "IMAGE",
+    "STRING"
+  ],
+  "labels": [
+    "stego_image",
+    "report"
+  ],
+  "writes": true,
+  "run_target": false,
+  "volatile": false
+}

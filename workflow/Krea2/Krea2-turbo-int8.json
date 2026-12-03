@@ -1,0 +1,339 @@
+{
+  "version": 1,
+  "nodes": [
+    {
+      "id": "5a20a642-084d-4609-856d-c612ac9a1b83",
+      "type": "qwen_text_encode",
+      "x": 663,
+      "y": 260,
+      "width": 338,
+      "height": 234,
+      "params": {
+        "prompt": "Landscape photograph of mountains and a lake at sunrise, soft natural light, fine details."
+      },
+      "inputs": {
+        "models": {
+          "node": "f86f3b14-ae1a-4163-b719-6655c12ca05c",
+          "port": "ddaeeb69-a21a-44bf-81b4-91397b5c02ac"
+        }
+      }
+    },
+    {
+      "id": "e940178d-a248-459b-a0d8-a231e04a4c6c",
+      "type": "seed",
+      "x": 1064,
+      "y": 678,
+      "params": {
+        "seed": 415623,
+        "seed_mode": "random"
+      },
+      "inputs": {}
+    },
+    {
+      "id": "708da659-a037-42cc-8e33-ed7935c22d73",
+      "type": "ksampler",
+      "x": 1068,
+      "y": 254,
+      "params": {
+        "seed": 415620,
+        "steps": 8,
+        "cfg": 1,
+        "sampler_name": "euler",
+        "scheduler": "simple",
+        "denoise": 1
+      },
+      "inputs": {
+        "model": "62375b12-358e-40f3-8d0f-607be52361b4",
+        "positive": "5a20a642-084d-4609-856d-c612ac9a1b83",
+        "negative": "29edaa52-f9e2-4284-a655-3923c67de90a",
+        "latent": {
+          "node": "01dc8c69-f0cf-4f6b-831c-888aa7c0c336",
+          "port": "9b29a897-6d9e-4dfa-a59e-0578a63b1eeb"
+        },
+        "seed": "e940178d-a248-459b-a0d8-a231e04a4c6c"
+      }
+    },
+    {
+      "id": "bd401543-683c-4adc-9687-f3140490be2c",
+      "type": "qwen_vae_decode",
+      "x": 1068,
+      "y": 196,
+      "collapsed": true,
+      "params": {},
+      "inputs": {
+        "models": {
+          "node": "f86f3b14-ae1a-4163-b719-6655c12ca05c",
+          "port": "9a4890f5-7e74-4153-bfa1-cbe9b95b4bbd"
+        },
+        "latent": "708da659-a037-42cc-8e33-ed7935c22d73"
+      }
+    },
+    {
+      "id": "29edaa52-f9e2-4284-a655-3923c67de90a",
+      "type": "qwen_text_encode",
+      "x": 671,
+      "y": 570,
+      "width": 325,
+      "height": 229,
+      "collapsed": true,
+      "params": {
+        "prompt": ""
+      },
+      "inputs": {
+        "models": {
+          "node": "f86f3b14-ae1a-4163-b719-6655c12ca05c",
+          "port": "ddaeeb69-a21a-44bf-81b4-91397b5c02ac"
+        }
+      }
+    },
+    {
+      "id": "1246b2af-14ab-49fb-a6d3-4e615be6580b",
+      "type": "output",
+      "x": 1378,
+      "y": 430,
+      "width": 495,
+      "previewHeight": 528,
+      "params": {},
+      "inputs": {
+        "image": "bd401543-683c-4adc-9687-f3140490be2c"
+      }
+    },
+    {
+      "id": "62375b12-358e-40f3-8d0f-607be52361b4",
+      "type": "model_only_lora_stack",
+      "x": 672,
+      "y": -75,
+      "params": {
+        "stack": "{\"stack_enabled\":true,\"rows\":[]}"
+      },
+      "inputs": {
+        "model": {
+          "node": "f86f3b14-ae1a-4163-b719-6655c12ca05c",
+          "port": "740c7b85-f463-42f5-8f94-2fb70b505dd9"
+        }
+      }
+    },
+    {
+      "id": "b95db33b-557a-4e91-8f04-f17721c12866",
+      "type": "save_image",
+      "x": 1378,
+      "y": 127,
+      "params": {
+        "prefix": "",
+        "filename": "orion4d",
+        "subfolder": "",
+        "naming": "random",
+        "format": "PNG",
+        "quality": 92
+      },
+      "inputs": {
+        "image": "bd401543-683c-4adc-9687-f3140490be2c"
+      }
+    },
+    {
+      "id": "f86f3b14-ae1a-4163-b719-6655c12ca05c",
+      "type": "cluster",
+      "x": 139,
+      "y": 209,
+      "width": 393,
+      "height": 320,
+      "params": {
+        "title": "Cluster"
+      },
+      "inputs": {},
+      "graph": {
+        "version": 1,
+        "nodes": [
+          {
+            "id": "b772c836-41c1-4a4d-a4a7-79dcb4bf697d",
+            "type": "load_diffusion_model",
+            "x": 97,
+            "y": 68,
+            "width": 315,
+            "exposedFields": [
+              "path"
+            ],
+            "params": {
+              "path": "Krea2_Turbo_convrot_int8mixed.safetensors",
+              "vram_budget": 0,
+              "ram_budget": 0,
+              "memory_mode": "dynamic"
+            },
+            "inputs": {}
+          },
+          {
+            "id": "e9e4b3df-1ade-4e5d-bd84-be905d270407",
+            "type": "load_text_encoder",
+            "x": 97,
+            "y": 329,
+            "width": 315,
+            "exposedFields": [
+              "path"
+            ],
+            "params": {
+              "path": "qwen3vl_4b_fp8_scaled.safetensors",
+              "vram_budget": 0,
+              "ram_budget": 0,
+              "memory_mode": "dynamic"
+            },
+            "inputs": {}
+          },
+          {
+            "id": "a0e09ac3-3611-472b-b28a-e103a6930b56",
+            "type": "load_vae",
+            "x": 97,
+            "y": 593,
+            "width": 315,
+            "exposedFields": [
+              "path"
+            ],
+            "params": {
+              "path": "qwen_image_vae.safetensors",
+              "vram_budget": 0,
+              "ram_budget": 0,
+              "memory_mode": "dynamic"
+            },
+            "inputs": {}
+          },
+          {
+            "id": "ddaeeb69-a21a-44bf-81b4-91397b5c02ac",
+            "type": "cluster_output",
+            "x": 456,
+            "y": 68,
+            "params": {
+              "name": "Output",
+              "kind": "text_encoder"
+            },
+            "inputs": {
+              "value": "e9e4b3df-1ade-4e5d-bd84-be905d270407"
+            }
+          },
+          {
+            "id": "9a4890f5-7e74-4153-bfa1-cbe9b95b4bbd",
+            "type": "cluster_output",
+            "x": 456,
+            "y": 208,
+            "params": {
+              "name": "Output",
+              "kind": "vae"
+            },
+            "inputs": {
+              "value": "a0e09ac3-3611-472b-b28a-e103a6930b56"
+            }
+          },
+          {
+            "id": "740c7b85-f463-42f5-8f94-2fb70b505dd9",
+            "type": "cluster_output",
+            "x": 456,
+            "y": 348,
+            "params": {
+              "name": "Output",
+              "kind": "diffusion_model"
+            },
+            "inputs": {
+              "value": "b772c836-41c1-4a4d-a4a7-79dcb4bf697d"
+            }
+          }
+        ],
+        "groups": []
+      },
+      "values": {}
+    },
+    {
+      "id": "01dc8c69-f0cf-4f6b-831c-888aa7c0c336",
+      "type": "cluster",
+      "x": 673,
+      "y": 625,
+      "params": {
+        "title": "Cluster"
+      },
+      "inputs": {},
+      "graph": {
+        "version": 1,
+        "nodes": [
+          {
+            "id": "f74b4dae-3a43-4f97-862b-9658a38a3914",
+            "type": "qwen_empty_latent",
+            "x": 687,
+            "y": 581,
+            "params": {
+              "width": 1024,
+              "height": 1024
+            },
+            "inputs": {
+              "width": {
+                "node": "799a15cc-34f7-4eee-a31b-979fc7d94659",
+                "port": "out_width"
+              },
+              "height": {
+                "node": "799a15cc-34f7-4eee-a31b-979fc7d94659",
+                "port": "out_height"
+              }
+            }
+          },
+          {
+            "id": "799a15cc-34f7-4eee-a31b-979fc7d94659",
+            "type": "resolution_calc",
+            "x": 614,
+            "y": 766,
+            "exposedFields": [
+              "megapixels",
+              "aspect_ratio",
+              "divisible_by",
+              "custom_ratio",
+              "custom_aspect_ratio"
+            ],
+            "params": {
+              "megapixels": "2.0",
+              "aspect_ratio": "3:4",
+              "divisible_by": 64,
+              "custom_ratio": false,
+              "custom_aspect_ratio": "1:1"
+            },
+            "inputs": {}
+          },
+          {
+            "id": "9b29a897-6d9e-4dfa-a59e-0578a63b1eeb",
+            "type": "cluster_output",
+            "x": 998,
+            "y": 581,
+            "params": {
+              "name": "Output",
+              "kind": "latent"
+            },
+            "inputs": {
+              "value": "f74b4dae-3a43-4f97-862b-9658a38a3914"
+            }
+          },
+          {
+            "id": "1d093d4d-a968-470d-9fd3-bf1a5a3728a5",
+            "type": "cluster_output",
+            "x": 998,
+            "y": 721,
+            "params": {
+              "name": "Output",
+              "kind": "text"
+            },
+            "inputs": {
+              "value": {
+                "node": "799a15cc-34f7-4eee-a31b-979fc7d94659",
+                "port": "out_resolution"
+              }
+            }
+          }
+        ],
+        "groups": []
+      },
+      "values": {}
+    },
+    {
+      "id": "4f43dd53-5e05-4d11-8dc3-c8b1dfd23ef8",
+      "type": "show_text",
+      "x": 453,
+      "y": -410,
+      "params": {},
+      "inputs": {}
+    }
+  ],
+  "groups": []
+}

@@ -1,0 +1,57 @@
+{
+  "name": "Flou de surface",
+  "category": "Filtres",
+  "group": "Flous",
+  "inputs": [
+    {
+      "id": "0",
+      "label": "Image",
+      "optional": false,
+      "connectable": true,
+      "default": null,
+      "kind": "image",
+      "channels": null,
+      "acceptsColor": false
+    },
+    {
+      "id": "1",
+      "label": "Radius",
+      "optional": false,
+      "connectable": true,
+      "default": 4,
+      "kind": "number",
+      "minimum": 0,
+      "maximum": 100,
+      "step": 1
+    },
+    {
+      "id": "2",
+      "label": "Color Sigma",
+      "optional": false,
+      "connectable": true,
+      "default": 25,
+      "kind": "number",
+      "minimum": 0,
+      "maximum": 1000,
+      "step": 1
+    },
+    {
+      "id": "3",
+      "label": "Space Sigma",
+      "optional": false,
+      "connectable": true,
+      "default": 25,
+      "kind": "number",
+      "minimum": 0,
+      "maximum": 1000,
+      "step": 1
+    }
+  ],
+  "outputs": [
+    {
+      "id": "0",
+      "label": "Image",
+      "kind": "image"
+    }
+  ]
+}

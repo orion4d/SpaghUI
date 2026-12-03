@@ -1,0 +1,46 @@
+{
+  "name": "Contours de Canny",
+  "category": "Filtres",
+  "group": "Autres",
+  "inputs": [
+    {
+      "id": "0",
+      "label": "Image",
+      "optional": false,
+      "connectable": true,
+      "default": null,
+      "kind": "image",
+      "channels": null,
+      "acceptsColor": false
+    },
+    {
+      "id": "1",
+      "label": "Lower Threshold",
+      "optional": false,
+      "connectable": true,
+      "default": 100,
+      "kind": "number",
+      "minimum": 0,
+      "maximum": null,
+      "step": 1
+    },
+    {
+      "id": "2",
+      "label": "Upper Threshold",
+      "optional": false,
+      "connectable": true,
+      "default": 300,
+      "kind": "number",
+      "minimum": 0,
+      "maximum": null,
+      "step": 1
+    }
+  ],
+  "outputs": [
+    {
+      "id": "0",
+      "label": "Image",
+      "kind": "image"
+    }
+  ]
+}

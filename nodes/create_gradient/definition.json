@@ -1,0 +1,155 @@
+{
+  "name": "Créer un dégradé",
+  "category": "Génération",
+  "group": "Création",
+  "inputs": [
+    {
+      "id": "0",
+      "label": "Width",
+      "optional": false,
+      "connectable": true,
+      "default": 64,
+      "kind": "number",
+      "minimum": 1,
+      "maximum": null,
+      "step": 1
+    },
+    {
+      "id": "1",
+      "label": "Height",
+      "optional": false,
+      "connectable": true,
+      "default": 64,
+      "kind": "number",
+      "minimum": 1,
+      "maximum": null,
+      "step": 1
+    },
+    {
+      "id": "9",
+      "label": "Color 1",
+      "optional": false,
+      "connectable": true,
+      "default": {
+        "kind": "grayscale",
+        "values": [
+          0
+        ]
+      },
+      "kind": "color"
+    },
+    {
+      "id": "10",
+      "label": "Color 2",
+      "optional": false,
+      "connectable": true,
+      "default": {
+        "kind": "grayscale",
+        "values": [
+          1.0
+        ]
+      },
+      "kind": "color"
+    },
+    {
+      "id": "2",
+      "label": "Reverse",
+      "optional": false,
+      "connectable": false,
+      "default": false,
+      "kind": "boolean"
+    },
+    {
+      "id": "3",
+      "label": "Gradient Style",
+      "optional": false,
+      "connectable": false,
+      "default": "Horizontal",
+      "kind": "select",
+      "options": [
+        [
+          "Horizontal",
+          "Horizontal"
+        ],
+        [
+          "Vertical",
+          "Vertical"
+        ],
+        [
+          "Diagonal",
+          "Diagonal"
+        ],
+        [
+          "Radial",
+          "Radial"
+        ],
+        [
+          "Conic",
+          "Conic"
+        ]
+      ]
+    },
+    {
+      "id": "4",
+      "label": "Angle",
+      "optional": false,
+      "connectable": true,
+      "default": 45,
+      "kind": "number",
+      "minimum": 0,
+      "maximum": 360,
+      "step": 1
+    },
+    {
+      "id": "5",
+      "label": "Width",
+      "optional": false,
+      "connectable": true,
+      "default": 100,
+      "kind": "number",
+      "minimum": 0,
+      "maximum": null,
+      "step": 1
+    },
+    {
+      "id": "6",
+      "label": "Inner Radius",
+      "optional": false,
+      "connectable": true,
+      "default": 0,
+      "kind": "number",
+      "minimum": 0,
+      "maximum": 100,
+      "step": 1
+    },
+    {
+      "id": "7",
+      "label": "Outer Radius",
+      "optional": false,
+      "connectable": true,
+      "default": 100,
+      "kind": "number",
+      "minimum": 0,
+      "maximum": 100,
+      "step": 1
+    },
+    {
+      "id": "8",
+      "label": "Rotation",
+      "optional": false,
+      "connectable": true,
+      "default": 0,
+      "kind": "number",
+      "minimum": 0,
+      "maximum": 360,
+      "step": 1
+    }
+  ],
+  "outputs": [
+    {
+      "id": "0",
+      "label": "Image",
+      "kind": "image"
+    }
+  ]
+}

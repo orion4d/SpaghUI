@@ -1,0 +1,81 @@
+{
+  "name": "Données vers vidéo pixel",
+  "group": "Vidéo",
+  "class": "OrionPixelVideoEncoder",
+  "method": "encode_video_save",
+  "module": "nodes.secret_orion_pixel_video_encoder.implementation",
+  "inputs": {
+    "required": {
+      "text": [
+        "STRING",
+        {
+          "multiline": true,
+          "forceInput": true
+        }
+      ],
+      "filename_prefix": [
+        "STRING",
+        {
+          "default": "Mission_Data"
+        }
+      ],
+      "sub_folder": [
+        "STRING",
+        {
+          "default": "Pixel_Video_Out"
+        }
+      ],
+      "export_mode": [
+        [
+          "Video File (.avi Lossless)",
+          "Image Sequence (.png)"
+        ],
+        {
+          "default": "Video File (.avi Lossless)"
+        }
+      ],
+      "width": [
+        "INT",
+        {
+          "default": 640,
+          "min": 64,
+          "max": 8192
+        }
+      ],
+      "height": [
+        "INT",
+        {
+          "default": 480,
+          "min": 64,
+          "max": 8192
+        }
+      ],
+      "fps": [
+        "INT",
+        {
+          "default": 24,
+          "min": 1,
+          "max": 60
+        }
+      ],
+      "compression": [
+        [
+          "brut_ascii",
+          "huffman",
+          "alphabet"
+        ]
+      ]
+    }
+  },
+  "returns": [
+    "STRING",
+    "STRING"
+  ],
+  "labels": [
+    "saved_path",
+    "stats"
+  ],
+  "writes": true,
+  "run_target": true,
+  "volatile": false
+}

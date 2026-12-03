@@ -1,0 +1,9 @@
+{
+  "source": "https://huggingface.co/OpenMOSS-Team/MOSS-Image-SFT/resolve/main/pipeline_moss_image.py",
+  "original_sha256": "1dac1aca9feb1bfdfc727a401e4b67d61a505d3190706d1b7d2d784f88678b31",
+  "license": "Apache-2.0; see LICENSE-MOSS",
+  "adaptations": [
+    "Step callback for SpaghUI progress and cancellation.",
+    "Floating activation dtype selection for packed quantized projections."
+  ]
+}

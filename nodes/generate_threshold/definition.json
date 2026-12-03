@@ -1,0 +1,42 @@
+{
+  "name": "Calculer un seuil",
+  "category": "Réglages",
+  "group": "Seuillage",
+  "inputs": [
+    {
+      "id": "0",
+      "label": "Image",
+      "optional": false,
+      "connectable": true,
+      "default": null,
+      "kind": "image",
+      "channels": null,
+      "acceptsColor": false
+    },
+    {
+      "id": "1",
+      "label": "Method",
+      "optional": false,
+      "connectable": false,
+      "default": 0,
+      "kind": "select",
+      "options": [
+        [
+          0,
+          "Otsu's Method"
+        ],
+        [
+          1,
+          "Triangle Method"
+        ]
+      ]
+    }
+  ],
+  "outputs": [
+    {
+      "id": "0",
+      "label": "Threshold",
+      "kind": "number"
+    }
+  ]
+}

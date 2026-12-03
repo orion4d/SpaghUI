@@ -1,0 +1,26 @@
+{
+  "name": "Décoder le Base64",
+  "group": "Encodage",
+  "class": "DecodeBase64",
+  "method": "decode",
+  "module": "nodes.secret_decode_base64.implementation",
+  "inputs": {
+    "required": {
+      "text_b64": [
+        "STRING",
+        {
+          "multiline": true
+        }
+      ]
+    }
+  },
+  "returns": [
+    "STRING"
+  ],
+  "labels": [
+    "decoded_text"
+  ],
+  "writes": false,
+  "run_target": false,
+  "volatile": false
+}

@@ -1,0 +1,66 @@
+{
+  "name": "Enregistrer l’audio",
+  "group": "Audio",
+  "class": "SaveAudioAdvanced",
+  "method": "save_audio_v5",
+  "module": "nodes.secret_save_audio_advanced.implementation",
+  "inputs": {
+    "required": {
+      "audio": [
+        "AUDIO"
+      ],
+      "filename_prefix": [
+        "STRING",
+        {
+          "default": "mission_secrete"
+        }
+      ],
+      "sub_folder": [
+        "STRING",
+        {
+          "default": "audio_outputs"
+        }
+      ],
+      "format": [
+        [
+          "WAV (Lossless)",
+          "FLAC (Lossless)",
+          "MP3 (Lossy)"
+        ],
+        {
+          "default": "WAV (Lossless)"
+        }
+      ]
+    },
+    "optional": {
+      "add_timestamp": [
+        [
+          "Disabled",
+          "Date_Time",
+          "Unix_Epoch"
+        ],
+        {
+          "default": "Disabled"
+        }
+      ],
+      "mp3_bitrate": [
+        [
+          "320k",
+          "256k",
+          "192k",
+          "128k"
+        ],
+        {
+          "default": "320k"
+        }
+      ]
+    }
+  },
+  "returns": [],
+  "labels": [
+    "Résultat"
+  ],
+  "writes": true,
+  "run_target": true,
+  "volatile": false
+}

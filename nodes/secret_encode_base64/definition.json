@@ -1,0 +1,26 @@
+{
+  "name": "Encoder en Base64",
+  "group": "Encodage",
+  "class": "EncodeBase64",
+  "method": "encode",
+  "module": "nodes.secret_encode_base64.implementation",
+  "inputs": {
+    "required": {
+      "text": [
+        "STRING",
+        {
+          "multiline": true
+        }
+      ]
+    }
+  },
+  "returns": [
+    "STRING"
+  ],
+  "labels": [
+    "encoded_b64"
+  ],
+  "writes": false,
+  "run_target": false,
+  "volatile": false
+}

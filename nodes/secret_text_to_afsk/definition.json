@@ -1,0 +1,55 @@
+{
+  "name": "Texte vers modem AFSK",
+  "group": "Audio",
+  "class": "TextToAFSK",
+  "method": "encode_afsk",
+  "module": "nodes.secret_text_to_afsk.implementation",
+  "inputs": {
+    "required": {
+      "text": [
+        "STRING",
+        {
+          "multiline": true,
+          "default": "Orion4D Data Stream"
+        }
+      ],
+      "baud_rate": [
+        [
+          "300 (Ultra Robust)",
+          "600 (Balanced)",
+          "1200 (Fast)",
+          "2400 (Turbo)",
+          "4800 (Experimental)"
+        ],
+        {
+          "default": "300 (Ultra Robust)"
+        }
+      ],
+      "sample_rate": [
+        "INT",
+        {
+          "default": 44100,
+          "min": 8000,
+          "max": 48000
+        }
+      ],
+      "volume": [
+        "FLOAT",
+        {
+          "default": 0.8,
+          "min": 0.1,
+          "max": 1.0
+        }
+      ]
+    }
+  },
+  "returns": [
+    "AUDIO"
+  ],
+  "labels": [
+    "modem_audio"
+  ],
+  "writes": false,
+  "run_target": false,
+  "volatile": false
+}

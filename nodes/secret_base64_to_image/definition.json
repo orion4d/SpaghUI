@@ -1,0 +1,27 @@
+{
+  "name": "Base64 vers image",
+  "group": "Encodage",
+  "class": "Base64ToImage",
+  "method": "decode_image",
+  "module": "nodes.secret_base64_to_image.implementation",
+  "inputs": {
+    "required": {
+      "base64_string": [
+        "STRING",
+        {
+          "multiline": true,
+          "default": ""
+        }
+      ]
+    }
+  },
+  "returns": [
+    "IMAGE"
+  ],
+  "labels": [
+    "image"
+  ],
+  "writes": false,
+  "run_target": false,
+  "volatile": false
+}

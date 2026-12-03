@@ -1,0 +1,50 @@
+{
+  "name": "Retourner",
+  "category": "Transformation",
+  "group": "Transformations",
+  "inputs": [
+    {
+      "id": "0",
+      "label": "Image",
+      "optional": false,
+      "connectable": true,
+      "default": null,
+      "kind": "image",
+      "channels": null,
+      "acceptsColor": false
+    },
+    {
+      "id": "1",
+      "label": "Flip Axis",
+      "optional": false,
+      "connectable": false,
+      "default": 1,
+      "kind": "select",
+      "options": [
+        [
+          1,
+          "Horizontal"
+        ],
+        [
+          0,
+          "Vertical"
+        ],
+        [
+          -1,
+          "Both"
+        ],
+        [
+          2,
+          "None"
+        ]
+      ]
+    }
+  ],
+  "outputs": [
+    {
+      "id": "0",
+      "label": "Image",
+      "kind": "image"
+    }
+  ]
+}

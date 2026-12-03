@@ -1,0 +1,65 @@
+{
+  "name": "Encoder les flux de pixels",
+  "group": "Archives visuelles",
+  "class": "PixelMillefeuilleEncoder",
+  "method": "encode",
+  "module": "nodes.secret_pixel_millefeuille_encoder.implementation",
+  "inputs": {
+    "required": {
+      "flux_1_red": [
+        "STRING",
+        {
+          "multiline": true,
+          "default": ""
+        }
+      ],
+      "flux_2_green": [
+        "STRING",
+        {
+          "multiline": true,
+          "default": ""
+        }
+      ],
+      "flux_3_blue_main": [
+        "STRING",
+        {
+          "multiline": true,
+          "default": ""
+        }
+      ],
+      "flux_4_blue_meta": [
+        "STRING",
+        {
+          "multiline": true,
+          "default": ""
+        }
+      ],
+      "width": [
+        "INT",
+        {
+          "default": 1024,
+          "min": 64,
+          "max": 8192
+        }
+      ],
+      "compression": [
+        [
+          "alphabet",
+          "huffman",
+          "brut_ascii"
+        ]
+      ]
+    }
+  },
+  "returns": [
+    "IMAGE",
+    "STRING"
+  ],
+  "labels": [
+    "image",
+    "info"
+  ],
+  "writes": false,
+  "run_target": false,
+  "volatile": false
+}

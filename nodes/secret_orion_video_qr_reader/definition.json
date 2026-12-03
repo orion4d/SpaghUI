@@ -1,0 +1,29 @@
+{
+  "name": "Lire une séquence QR",
+  "group": "Vidéo",
+  "class": "OrionVideoQRReader",
+  "method": "read_source",
+  "module": "nodes.secret_orion_video_qr_reader.implementation",
+  "inputs": {
+    "required": {
+      "input_path": [
+        "STRING",
+        {
+          "default": "QR_video/Saison1",
+          "multiline": false
+        }
+      ]
+    }
+  },
+  "returns": [
+    "STRING",
+    "STRING"
+  ],
+  "labels": [
+    "Reconstructed_Text",
+    "Status_Report"
+  ],
+  "writes": false,
+  "run_target": false,
+  "volatile": false
+}

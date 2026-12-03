@@ -1,0 +1,68 @@
+{
+  "name": "Érosion",
+  "category": "Filtres",
+  "group": "Autres",
+  "inputs": [
+    {
+      "id": "0",
+      "label": "Image",
+      "optional": false,
+      "connectable": true,
+      "default": null,
+      "kind": "image",
+      "channels": null,
+      "acceptsColor": false
+    },
+    {
+      "id": "1",
+      "label": "Morph Shape",
+      "optional": false,
+      "connectable": false,
+      "default": 0,
+      "kind": "select",
+      "options": [
+        [
+          0,
+          "Square"
+        ],
+        [
+          2,
+          "Circle"
+        ],
+        [
+          1,
+          "Cross"
+        ]
+      ]
+    },
+    {
+      "id": "2",
+      "label": "Radius",
+      "optional": false,
+      "connectable": true,
+      "default": 1,
+      "kind": "number",
+      "minimum": 0,
+      "maximum": 1000,
+      "step": 1
+    },
+    {
+      "id": "3",
+      "label": "Iterations",
+      "optional": false,
+      "connectable": true,
+      "default": 1,
+      "kind": "number",
+      "minimum": 0,
+      "maximum": 1000,
+      "step": 1
+    }
+  ],
+  "outputs": [
+    {
+      "id": "0",
+      "label": "Image",
+      "kind": "image"
+    }
+  ]
+}

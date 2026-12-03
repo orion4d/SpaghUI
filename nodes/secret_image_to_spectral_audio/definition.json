@@ -1,0 +1,56 @@
+{
+  "name": "Image vers audio spectral",
+  "group": "Audio",
+  "class": "ImageToSpectralAudio",
+  "method": "convert_img_to_audio",
+  "module": "nodes.secret_image_to_spectral_audio.implementation",
+  "inputs": {
+    "required": {
+      "image": [
+        "IMAGE"
+      ],
+      "duration_seconds": [
+        "FLOAT",
+        {
+          "default": 5.0,
+          "min": 1.0,
+          "max": 30.0,
+          "step": 0.5
+        }
+      ],
+      "sample_rate": [
+        "INT",
+        {
+          "default": 44100,
+          "min": 22050,
+          "max": 96000
+        }
+      ],
+      "min_freq": [
+        "INT",
+        {
+          "default": 200,
+          "min": 20,
+          "max": 1000
+        }
+      ],
+      "max_freq": [
+        "INT",
+        {
+          "default": 20000,
+          "min": 5000,
+          "max": 48000
+        }
+      ]
+    }
+  },
+  "returns": [
+    "AUDIO"
+  ],
+  "labels": [
+    "spectral_audio"
+  ],
+  "writes": false,
+  "run_target": false,
+  "volatile": true
+}

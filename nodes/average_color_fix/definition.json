@@ -1,0 +1,51 @@
+{
+  "name": "Corriger la couleur moyenne",
+  "category": "Filtres",
+  "group": "Correction",
+  "inputs": [
+    {
+      "id": "0",
+      "label": "Image",
+      "optional": false,
+      "connectable": true,
+      "default": null,
+      "kind": "image",
+      "channels": [
+        3,
+        4
+      ],
+      "acceptsColor": false
+    },
+    {
+      "id": "1",
+      "label": "Reference Image",
+      "optional": false,
+      "connectable": true,
+      "default": null,
+      "kind": "image",
+      "channels": [
+        3,
+        4
+      ],
+      "acceptsColor": false
+    },
+    {
+      "id": "2",
+      "label": "Reference Image Scale Factor",
+      "optional": false,
+      "connectable": true,
+      "default": 12.5,
+      "kind": "number",
+      "minimum": 0,
+      "maximum": 100.0,
+      "step": 0.0001
+    }
+  ],
+  "outputs": [
+    {
+      "id": "0",
+      "label": "Image",
+      "kind": "image"
+    }
+  ]
+}

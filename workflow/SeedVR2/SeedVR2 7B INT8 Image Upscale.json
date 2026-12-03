@@ -1,0 +1,239 @@
+{
+  "version": 1,
+  "nodes": [
+    {
+      "id": "image",
+      "type": "source",
+      "x": -615,
+      "y": 234,
+      "width": 305,
+      "previewHeight": 281,
+      "params": {
+        "asset": "demo"
+      },
+      "inputs": {}
+    },
+    {
+      "id": "model",
+      "type": "load_diffusion_model",
+      "x": 336,
+      "y": -44,
+      "width": 305,
+      "params": {
+        "path": "seedvr2_7b_int8_convrot.safetensors",
+        "vram_budget": 0,
+        "ram_budget": 0,
+        "memory_mode": "dynamic"
+      },
+      "inputs": {}
+    },
+    {
+      "id": "vae",
+      "type": "load_vae",
+      "x": 336,
+      "y": 201,
+      "width": 305,
+      "params": {
+        "path": "seedvr2_ema_vae_fp16.safetensors",
+        "vram_budget": 0,
+        "ram_budget": 0,
+        "memory_mode": "dynamic"
+      },
+      "inputs": {}
+    },
+    {
+      "id": "resize",
+      "type": "resize_advanced",
+      "x": 352,
+      "y": 463,
+      "params": {
+        "in_1": 0,
+        "in_2": 200,
+        "in_3": 1,
+        "in_4": 1,
+        "in_5": 1,
+        "in_6": false
+      },
+      "inputs": {
+        "in_0": {
+          "node": "2b06d05d-4373-4030-b936-89d74b2a6961",
+          "port": "out_value"
+        }
+      }
+    },
+    {
+      "id": "prepare",
+      "type": "seedvr2_preprocess",
+      "x": 710,
+      "y": 187,
+      "width": 270,
+      "height": 76,
+      "params": {},
+      "inputs": {
+        "image": "resize"
+      }
+    },
+    {
+      "id": "encode",
+      "type": "seedvr2_vae_encode",
+      "x": 710,
+      "y": -57,
+      "params": {
+        "tile": 512,
+        "overlap": 128
+      },
+      "inputs": {
+        "vae": "vae",
+        "image": "prepare"
+      }
+    },
+    {
+      "id": "conditioning",
+      "type": "seedvr2_conditioning",
+      "x": 705,
+      "y": 317,
+      "width": 277,
+      "height": 129,
+      "params": {},
+      "inputs": {
+        "model": "model",
+        "latent": "encode"
+      }
+    },
+    {
+      "id": "sampler",
+      "type": "ksampler",
+      "x": 717,
+      "y": 513,
+      "params": {
+        "seed": 959948902156062,
+        "steps": 1,
+        "cfg": 1,
+        "sampler_name": "euler",
+        "scheduler": "simple",
+        "denoise": 1
+      },
+      "inputs": {
+        "model": "model",
+        "positive": {
+          "node": "conditioning",
+          "port": "positive"
+        },
+        "negative": {
+          "node": "conditioning",
+          "port": "negative"
+        },
+        "latent": "encode"
+      }
+    },
+    {
+      "id": "decode",
+      "type": "seedvr2_vae_decode",
+      "x": 1024,
+      "y": -100,
+      "params": {
+        "tile": 512,
+        "overlap": 128
+      },
+      "inputs": {
+        "vae": "vae",
+        "latent": "sampler"
+      }
+    },
+    {
+      "id": "finish",
+      "type": "seedvr2_postprocess",
+      "x": 1042,
+      "y": 149,
+      "params": {
+        "correction": "none"
+      },
+      "inputs": {
+        "image": "decode",
+        "reference": "resize"
+      }
+    },
+    {
+      "id": "preview",
+      "type": "output",
+      "x": 1315,
+      "y": -287,
+      "width": 379,
+      "previewHeight": 528,
+      "params": {},
+      "inputs": {
+        "image": "finish"
+      }
+    },
+    {
+      "id": "save",
+      "type": "save_image",
+      "x": 1362,
+      "y": 446,
+      "params": {
+        "prefix": "",
+        "filename": "orion4d",
+        "subfolder": "",
+        "naming": "random",
+        "format": "PNG",
+        "quality": 92
+      },
+      "inputs": {
+        "image": "finish"
+      }
+    },
+    {
+      "id": "compare",
+      "type": "image_comparer",
+      "x": 1780,
+      "y": -253,
+      "width": 887,
+      "previewHeight": 791,
+      "params": {},
+      "inputs": {
+        "image_a": {
+          "node": "2b06d05d-4373-4030-b936-89d74b2a6961",
+          "port": "out_value"
+        },
+        "image_b": "finish"
+      }
+    },
+    {
+      "id": "675e1bf7-c5a0-426b-bc84-c69c426897ac",
+      "type": "image_batch",
+      "x": -618,
+      "y": -113,
+      "params": {
+        "path": "",
+        "order": "ascending",
+        "include_subfolders": false,
+        "selection": "batch",
+        "image_number": 1
+      },
+      "inputs": {}
+    },
+    {
+      "id": "2b06d05d-4373-4030-b936-89d74b2a6961",
+      "type": "boolean_switch",
+      "x": -274,
+      "y": 252,
+      "params": {
+        "toggle": true
+      },
+      "inputs": {
+        "road_a": "675e1bf7-c5a0-426b-bc84-c69c426897ac",
+        "road_b": "image"
+      }
+    }
+  ],
+  "groups": [
+    {
+      "id": "7ebcc9f3-86d1-4fd5-b545-d8f01eaf6e0f",
+      "x": 6,
+      "y": -404,
+      "width": 2687,
+      "height": 1348,
+      "title": "Example"
+    }
+  ]
+}

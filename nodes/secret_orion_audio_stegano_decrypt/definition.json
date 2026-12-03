@@ -1,0 +1,23 @@
+{
+  "name": "Lire un tatouage audio PCM",
+  "group": "Tatouage",
+  "class": "OrionAudioSteganoDecrypt",
+  "method": "extract_text",
+  "module": "nodes.secret_orion_audio_stegano_decrypt.implementation",
+  "inputs": {
+    "required": {
+      "audio": [
+        "AUDIO"
+      ]
+    }
+  },
+  "returns": [
+    "STRING"
+  ],
+  "labels": [
+    "extracted_text"
+  ],
+  "writes": false,
+  "run_target": false,
+  "volatile": false
+}

@@ -1,0 +1,297 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>TextMakerPro</title>
+<style>
+    :root {
+        color-scheme: dark;
+        --bg: #111318;
+        --panel: #191c23;
+        --panel-2: #222631;
+        --line: rgba(255,255,255,.12);
+        --text: #eef1f6;
+        --muted: #aab0bd;
+        --accent: #72a7ff;
+        --danger: #ff7373;
+        --shadow: 0 18px 60px rgba(0,0,0,.35);
+    }
+    * { box-sizing: border-box; }
+    html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; }
+    body {
+        background: var(--bg);
+        color: var(--text);
+        font: 13px/1.4 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    button, input, select, textarea { font: inherit; }
+    button {
+        border: 1px solid var(--line);
+        color: var(--text);
+        background: var(--panel-2);
+        border-radius: 9px;
+        padding: 7px 10px;
+        cursor: pointer;
+        user-select: none;
+    }
+    button:hover { border-color: rgba(255,255,255,.25); background: #2b3040; }
+    button.primary { background: #2e66d0; border-color: rgba(255,255,255,.18); }
+    button.primary:hover { background: #3a74e4; }
+    button.danger { color: #fff; background: #8b2b37; }
+    button.icon { width: 38px; padding: 7px 0; text-align: center; }
+    button.fx-button { min-width: 58px; padding: 7px 10px; text-align: center; font-weight: 700; }
+    button.active { border-color: var(--accent); box-shadow: inset 0 0 0 1px rgba(114,167,255,.65); background: #273b63; }
+    button:disabled { opacity: .45; cursor: not-allowed; }
+    label { display: grid; gap: 5px; color: var(--muted); }
+    input, select, textarea {
+        width: 100%;
+        color: var(--text);
+        background: #101218;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 7px 8px;
+        outline: none;
+    }
+    input[type="checkbox"] { width: auto; accent-color: var(--accent); }
+    input[type="color"] { height: 34px; padding: 2px; }
+    textarea { resize: vertical; min-height: 84px; }
+    .app {
+        height: 100%;
+        display: grid;
+        grid-template-columns: 372px minmax(420px, 1fr) 0;
+        grid-template-rows: auto 1fr;
+    }
+    .app.fx-open { grid-template-columns: 372px minmax(420px, 1fr) 330px; }
+    .topbar {
+        grid-column: 1 / -1;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 12px 14px;
+        background: #151820;
+        border-bottom: 1px solid var(--line);
+        min-width: 0;
+        overflow-x: auto;
+        overflow-y: hidden;
+    }
+    .brand { font-weight: 750; letter-spacing: .2px; margin-right: 10px; white-space: nowrap; }
+    .toolbar-group { display: flex; align-items: center; gap: 7px; padding-right: 12px; border-right: 1px solid var(--line); flex: 0 0 auto; }
+    .toolbar-field { width: 92px; }
+    .toolbar-field.small { width: 76px; }
+    .toolbar-check { display: flex; align-items: center; gap: 6px; color: var(--muted); white-space: nowrap; }
+    .toolbar-readout { display: grid; gap: 3px; min-width: 128px; color: var(--muted); }
+    .toolbar-readout strong { color: var(--text); font-size: 14px; }
+    .toolbar-readout span { font-size: 11px; }
+    .left {
+        background: var(--panel);
+        overflow: auto;
+        border-right: 1px solid var(--line);
+    }
+    .right {
+        display: none;
+        background: var(--panel);
+        overflow: auto;
+        border-left: 1px solid var(--line);
+    }
+    .app.fx-open .right { display: block; }
+    .fx-field { display: grid; gap: 5px; margin-bottom: 10px; }
+    .fx-info { color: var(--muted); font-size: 12px; margin: 0 0 12px; }
+    .manual-fx-code { min-height: 260px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace; font-size: 12px; line-height: 1.35; tab-size: 2; white-space: pre; }
+    .manual-fx-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+    .manual-fx-actions .wide { grid-column: 1 / -1; }
+    .section { padding: 13px; border-bottom: 1px solid var(--line); }
+    .section h2 {
+        margin: 0 0 10px;
+        font-size: 12px;
+        text-transform: uppercase;
+        letter-spacing: .08em;
+        color: var(--muted);
+    }
+    .layer-list { display: grid; gap: 7px; }
+    .layer-item {
+        display: grid;
+        grid-template-columns: auto auto auto 1fr auto;
+        align-items: center;
+        gap: 8px;
+        padding: 9px;
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        background: #13161d;
+        cursor: pointer;
+        user-select: none;
+    }
+    .layer-item.active { border-color: var(--accent); box-shadow: inset 0 0 0 1px rgba(114,167,255,.35); }
+    .layer-item.selected:not(.active) { border-color: rgba(114,167,255,.55); }
+    .layer-item.solo { box-shadow: inset 0 0 0 1px rgba(255,214,102,.5); }
+    .layer-item.locked { opacity: .82; }
+    .layer-item.clipped { margin-left: 18px; border-left-color: #66d28f; }
+    .layer-item.dragging { opacity: .55; }
+    .layer-item.drag-over-before { box-shadow: 0 -3px 0 var(--accent), inset 0 0 0 1px rgba(114,167,255,.35); }
+    .layer-item.drag-over-after { box-shadow: 0 3px 0 var(--accent), inset 0 0 0 1px rgba(114,167,255,.35); }
+    .layer-item.drag-mask-target { border-color: #66d28f; box-shadow: inset 0 0 0 2px rgba(102,210,143,.65); }
+    .layer-name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+    .layer-meta { color: var(--muted); font-size: 11px; }
+    .visibility { width: 24px; text-align: center; opacity: .9; }
+    .layer-visibility, .layer-solo, .layer-lock { width: 26px; height: 26px; padding: 0; border-radius: 7px; font-size: 11px; display: grid; place-items: center; }
+    .layer-solo { color: #ffd666; }
+    .layer-lock { color: #8fd3ff; }
+    .stage {
+        position: relative;
+        overflow: auto;
+        display: grid;
+        place-items: center;
+        padding: 30px;
+        background: radial-gradient(circle at top, #222633, #0d0f14 60%);
+    }
+    .canvas-shell {
+        position: relative;
+        width: fit-content;
+        height: fit-content;
+        padding: 18px;
+        border-radius: 16px;
+        background: rgba(0,0,0,.22);
+        box-shadow: var(--shadow);
+    }
+    .canvas-stack {
+        position: relative;
+        display: block;
+        overflow: visible;
+        background-color: #f5f5f5;
+        background-image:
+            linear-gradient(45deg, #d8d8d8 25%, transparent 25%),
+            linear-gradient(-45deg, #d8d8d8 25%, transparent 25%),
+            linear-gradient(45deg, transparent 75%, #d8d8d8 75%),
+            linear-gradient(-45deg, transparent 75%, #d8d8d8 75%);
+        background-size: 24px 24px;
+        background-position: 0 0, 0 12px, 12px -12px, -12px 0px;
+    }
+    .canvas-stack canvas {
+        position: absolute;
+        inset: 0;
+        display: block;
+        width: 100%;
+        height: 100%;
+    }
+    #canvas { z-index: 1; }
+    #overlay { z-index: 2; }
+    .field-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
+    .field-grid.three { grid-template-columns: 1fr 1fr 1fr; }
+    .field-row { display: grid; gap: 9px; margin-bottom: 10px; }
+    .inline { display: flex; align-items: center; gap: 8px; }
+    .muted { color: var(--muted); }
+    .hint { color: var(--muted); font-size: 12px; margin: 8px 0 0; }
+    .empty { color: var(--muted); padding: 20px 4px; text-align: center; }
+    .footer-actions { display: flex; gap: 8px; margin-left: auto; flex: 0 0 auto; }
+    .kbd { color: #d6d9df; border: 1px solid var(--line); border-radius: 6px; padding: 1px 5px; background: #101218; }
+    .zoom-readout { min-width: 54px; text-align: center; color: var(--muted); }
+</style>
+</head>
+<body>
+<div class="app">
+    <header class="topbar">
+        <div class="brand">TextMakerPro</div>
+        <div class="toolbar-group">
+            <div class="toolbar-readout"><strong id="canvasSizeLabel">1024 × 1024</strong><span>canvas size from node</span></div>
+            <label class="toolbar-check"><input id="transparentBackground" type="checkbox" /> Transparent</label>
+            <label class="toolbar-field small">BG<input id="backgroundHex" type="color" /></label>
+        </div>
+        <div class="toolbar-group">
+            <button id="undoAction" class="icon" title="Undo — Ctrl+Z" disabled>↶</button>
+            <button id="redoAction" class="icon" title="Redo — Ctrl+Shift+Z" disabled>↷</button>
+        </div>
+        <div class="toolbar-group">
+            <button id="toolTransform" class="icon active" title="Transform tool: drag layer to move, corner handles to scale from center, round handle to rotate">⛶</button>
+            <button id="toolZoom" class="icon" title="Zoom tool — Z. Alt-click zooms out">🔍</button>
+            <button id="toolHand" class="icon" title="Hand tool — hold Space">✋</button>
+            <button id="toolFX" class="fx-button" title="Open FX palette">✨ FX</button>
+            <span id="zoomReadout" class="zoom-readout">100%</span>
+            <button id="zoomReset" title="Reset zoom">100%</button>
+            <button id="zoomFit" title="Fit canvas">Fit</button>
+        </div>
+        <div class="toolbar-group">
+            <button id="addText" class="primary">+ Text layer</button>
+            <button id="addShape">+ Shape layer</button>
+            <button id="addImage">+ Pixel layer</button>
+            <button id="duplicateLayer">Duplicate</button>
+            <button id="deleteLayer" class="danger">Delete</button>
+        </div>
+        <div class="toolbar-group">
+            <button id="layerUp" class="icon" title="Move layer up">↑</button>
+            <button id="layerDown" class="icon" title="Move layer down">↓</button>
+            <button id="centerLayer">Center in canvas</button>
+        </div>
+        <div class="toolbar-group">
+            <button id="mergeSelected" title="Merge selected layers into one pixel layer — Ctrl+Shift+M">Merge selected</button>
+            <button id="flattenAll" title="Flatten all visible layers into one pixel layer — Ctrl+Alt+M">Flatten all</button>
+            <button id="quickExportPng" title="Quick export visible result as PNG — Ctrl+Shift+E">Quick PNG export</button>
+        </div>
+        <div class="footer-actions">
+            <button id="cancel">Cancel</button>
+            <button id="apply" class="primary">Apply to node</button>
+        </div>
+    </header>
+
+    <aside class="left">
+        <div class="section">
+            <h2>Layers</h2>
+            <div id="layerList" class="layer-list"></div>
+        </div>
+        <div class="section">
+            <h2>Layer settings</h2>
+            <div id="propertyPanel"></div>
+        </div>
+        <div class="section">
+            <h2>Shortcuts</h2>
+            <p class="hint"><span class="kbd">Ctrl+Z</span> undo · <span class="kbd">Ctrl+Shift+Z</span> redo · <span class="kbd">Transform</span> drag a layer to move, corners to scale from center, round handle to rotate · <span class="kbd">Mouse wheel</span> zoom in/out · <span class="kbd">Z</span> zoom tool · <span class="kbd">Alt</span> zoom out · <span class="kbd">Space</span> hand tool · <span class="kbd">Del</span> delete · <span class="kbd">Ctrl+D</span> duplicate · <span class="kbd">Shift-click</span> multi-select · <span class="kbd">🔒</span> lock/unlock layer · <span class="kbd">S</span> solo/mute in layer row · <span class="kbd">🔒</span> lock layer, canvas clicks pass through locked layers · <span class="kbd">Merge selected</span> rasterizes selected layers · <span class="kbd">Flatten all</span> rasterizes the full document · <span class="kbd">Ctrl+Shift+M</span> merge selected · <span class="kbd">Ctrl+Alt+M</span> flatten all · <span class="kbd">Ctrl+Shift+E</span> quick PNG export · <span class="kbd">Arrows</span> move 1 px · <span class="kbd">Shift+Arrows</span> move 10 px</p>
+        </div>
+    </aside>
+
+    <main id="stage" class="stage">
+        <div class="canvas-shell">
+            <div id="canvasStack" class="canvas-stack">
+                <canvas id="canvas"></canvas>
+                <canvas id="overlay"></canvas>
+            </div>
+        </div>
+    </main>
+
+    <aside id="fxPanel" class="right">
+        <div class="section">
+            <h2>FX</h2>
+            <p id="fxInfo" class="fx-info">FX are stored per layer. Use a saved FX or switch to a manual JavaScript script.</p>
+            <div class="field-row">
+                <label>Saved FX
+                    <select id="fxSelector">
+                        <option value="">No FX</option>
+                    </select>
+                </label>
+                <button id="refreshFX" type="button">Refresh FX folder</button>
+                <button id="deleteSavedFX" type="button">Delete selected saved FX</button>
+            </div>
+            <p class="hint">Saved FX modules are loaded from <span class="kbd">web/fx</span>. Manual scripts can be tested here, then saved as .js files in that folder.</p>
+        </div>
+        <div class="section">
+            <h2>Manual JS FX</h2>
+            <label class="inline"><input id="manualFXEnabled" type="checkbox" /> Use manual JS instead of saved FX</label>
+            <label>Script filename
+                <input id="manualFXName" type="text" value="fx-manual-script.js" />
+            </label>
+            <label>Script code
+                <textarea id="manualFXCode" class="manual-fx-code" spellcheck="false"></textarea>
+            </label>
+            <div class="manual-fx-actions">
+                <button id="testManualFX" type="button">Test / Apply manual JS</button>
+                <button id="saveManualFX" type="button">Save as FX file</button>
+            </div>
+            <p class="hint">A manual script must export <span class="kbd">apply(context, layer, fxSettings, api)</span>. Optional exports: <span class="kbd">info</span>, <span class="kbd">configSchema</span>, <span class="kbd">measure()</span>.</p>
+        </div>
+        <div class="section">
+            <h2>FX settings</h2>
+            <div id="fxControls"></div>
+        </div>
+    </aside>
+</div>
+
+<script type="module" src="./app-editor.js?v=22"></script>
+</body>
+</html>

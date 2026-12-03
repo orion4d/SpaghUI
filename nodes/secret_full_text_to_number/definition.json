@@ -1,0 +1,39 @@
+{
+  "name": "Lettres vers nombre",
+  "group": "Morse et phonétique",
+  "class": "FullTextToNumber",
+  "method": "convert_back_to_number",
+  "module": "nodes.secret_full_text_to_number.implementation",
+  "inputs": {
+    "required": {
+      "full_text": [
+        "STRING",
+        {
+          "multiline": true,
+          "forceInput": true,
+          "default": "un million deux"
+        }
+      ],
+      "language": [
+        [
+          "Français",
+          "English"
+        ],
+        {
+          "default": "Français"
+        }
+      ]
+    }
+  },
+  "returns": [
+    "STRING",
+    "STRING"
+  ],
+  "labels": [
+    "number_string",
+    "log_status"
+  ],
+  "writes": false,
+  "run_target": false,
+  "volatile": false
+}

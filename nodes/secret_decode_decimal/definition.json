@@ -1,0 +1,27 @@
+{
+  "name": "Décimal vers texte",
+  "group": "Encodage",
+  "class": "DecodeDecimal",
+  "method": "decode",
+  "module": "nodes.secret_decode_decimal.implementation",
+  "inputs": {
+    "required": {
+      "decimal_str": [
+        "STRING",
+        {
+          "multiline": true,
+          "default": "67 111 109 102 121 85 73"
+        }
+      ]
+    }
+  },
+  "returns": [
+    "STRING"
+  ],
+  "labels": [
+    "decoded_text"
+  ],
+  "writes": false,
+  "run_target": false,
+  "volatile": false
+}

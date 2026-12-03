@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SpaghUI</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/metanodes.js" defer></script>
+  <script src="/clusters.js" defer></script>
+  <script src="/groups.js" defer></script>
+  <script src="/anaglyph-presets.js" defer></script>
+  <script src="/updates.js" defer></script>
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <header class="toolbar">
+    <img class="brand" src="/logonode.svg" width="109" height="42" alt="SpaghUI Node Engine">
+    <div class="actions">
+      <button id="open" disabled>Open</button><button id="save" disabled>Save</button>
+      <button id="export-workflow" type="button" popovertarget="workflow-export" disabled>Export</button>
+    </div>
+    <div class="run-actions">
+      <div class="transport" aria-label="Run controls">
+        <button id="run" class="transport-run" title="Run or resume" aria-label="Run or resume" disabled>▶</button>
+        <button id="pause" class="transport-pause" title="Pause" aria-label="Pause" disabled>Ⅱ</button>
+        <button id="stop" class="transport-stop" title="Stop run" aria-label="Stop run" disabled>■</button>
+      </div>
+      <button id="queue-toggle" type="button" popovertarget="job-queue" disabled>Queue <span id="queue-count">0</span><span id="queue-progress-summary" hidden></span></button>
+    </div>
+    <div class="resource-gauges" aria-label="System usage">
+      <div class="gauge" id="usage-cpu"><b>–</b><span>CPU</span></div>
+      <div class="gauge" id="usage-ram"><b>–</b><span>RAM</span></div>
+      <div class="gauge" id="usage-gpu"><b>–</b><span>GPU</span></div>
+      <div class="gauge" id="usage-vram"><b>–</b><span>VRAM</span></div>
+    </div>
+    <input id="open-file" type="file" accept=".json,.png,.jpg,.jpeg,.webp,.tif,.tiff,application/json" hidden>
+  </header>
+  <div id="workflow-export" popover aria-label="Export workflow">
+    <button id="export-workflow-json" type="button">Workflow JSON</button>
+    <button id="export-workflow-png" type="button">Canvas PNG</button>
+  </div>
+  <section id="job-queue" popover aria-labelledby="queue-title">
+    <header class="queue-heading"><h2 id="queue-title">Job Queue</h2>
+      <button id="queue-add" type="button">Queue workflow</button>
+      <button id="queue-clear" type="button">Clear pending</button>
+    </header>
+    <div class="queue-filters" aria-label="Queue filters">
+      <button id="queue-all" type="button" aria-pressed="true">All</button>
+      <button id="queue-completed" type="button" aria-pressed="false">Completed</button>
+      <button id="queue-history-clear" type="button">Clear history</button>
+      <button id="queue-stop-all" type="button">Stop all</button>
+    </div>
+    <div class="queue-filters" aria-label="Batch options">
+      <label>Runs <input id="queue-batch" type="number" min="1" max="64" step="1" value="1" required></label>
+    </div>
+    <div id="queue-jobs" aria-label="Jobs"></div>
+  </section>
+  <nav class="workflows" aria-label="Open workflows">
+    <div id="workflow-tabs" role="tablist" aria-label="Workflows"></div>
+    <button id="new-workflow" type="button" title="New workflow" aria-label="New workflow" disabled>＋</button>
+  </nav>
+  <main>
+    <nav id="panel-rail" class="panel-rail" aria-label="SpaghUI panels"></nav>
+    <aside class="library" id="left-panel" aria-labelledby="panel-heading">
+      <header class="library-heading">
+        <h2 id="panel-heading">Nodes</h2>
+        <div class="library-heading-actions">
+          <button id="toggle-categories" class="node-icon-button" type="button" title="Collapse all categories" aria-label="Collapse all categories" aria-controls="palette" aria-expanded="true" disabled>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3l6 6 6-6M6 21l6-6 6 6"/></svg>
+          </button>
+          <button id="toggle-library" type="button" title="Close panel" aria-label="Close panel">×</button>
+        </div>
+      </header>
+      <section id="library-content" class="panel-content">
+        <div class="node-search-controls library-node-search">
+          <input id="library-search" type="search" maxlength="512" placeholder="Search nodes..." aria-label="Search nodes" aria-describedby="library-search-status" disabled>
+          <div class="node-search-modes" role="group" aria-label="Node search mode">
+            <button type="button" data-node-search-mode="contains" aria-pressed="true" title="Find all words in names, categories or identifiers" disabled>Contains</button>
+            <button type="button" data-node-search-mode="prefix" aria-pressed="false" title="Match the beginning of a node name" disabled>Starts with</button>
+            <button type="button" data-node-search-mode="regex" aria-pressed="false" title="Regular expression, case-insensitive by default; /pattern/flags is supported" disabled>Regex</button>
+          </div>
+          <p id="library-search-status" class="node-search-status" role="status" aria-live="polite" hidden></p>
+        </div>
+        <div id="palette"></div>
+      </section>
+      <section id="workflows-content" class="panel-content" hidden>
+        <div class="panel-search">
+          <input id="workflow-search" type="search" placeholder="Search workflows…" aria-label="Search workflows">
+          <button id="refresh-workflows" type="button" title="Refresh workflows" aria-label="Refresh workflows">↻</button>
+        </div>
+        <div class="workflow-folder-tools">
+          <button id="workflow-folder-up" type="button" aria-label="Parent folder" title="Drop a workflow here to move it to the parent folder">↑</button>
+          <span id="workflow-folder">workflow/</span>
+          <button id="workflow-folder-add" type="button">＋ Folder</button>
+        </div>
+        <div id="saved-workflows" aria-label="Saved workflows"></div>
+      </section>
+      <section id="console-content" class="panel-content" hidden>
+        <div id="console-output" role="region" aria-label="Execution log" tabindex="0"></div>
+      </section>
+      <section id="settings-content" class="panel-content" hidden>
+        <div class="panel-settings">
+          <h3>Display</h3>
+          <label><input type="checkbox" id="setting-grid" checked> Show canvas grid</label>
+          <label><input type="checkbox" id="setting-snap-grid"> Snap to grid</label>
+          <label><input type="checkbox" id="setting-resources" checked> Show resource gauges</label>
+          <h3>Console</h3>
+          <label><input type="checkbox" id="setting-follow" checked> Follow new log entries</label>
+          <h3>Updates</h3>
+          <p id="updates-version">Version…</p>
+          <p id="updates-source" class="hint"></p>
+          <button type="button" id="updates-check">Check for updates</button>
+          <label class="updates-target-label" for="updates-target">Version</label>
+          <select id="updates-target" disabled aria-label="Version to install"></select>
+          <button type="button" id="updates-apply" disabled>Install selected version</button>
+          <button type="button" id="updates-restart" hidden>Restart SpaghUI</button>
+          <p id="updates-message" class="hint" role="status" aria-live="polite"></p>
+          <details id="updates-log-details" hidden><summary>Update log</summary><pre id="updates-log"></pre></details>
+          <p class="hint">Open workflows are restored after restart. Password fields must be re-entered.</p>
+        </div>
+      </section>
+    </aside>
+    <section class="workspace" aria-label="Node graph">
+      <header class="section-heading">
+        <div class="graph-heading">
+          <div id="alignment" role="group" aria-label="Align selected nodes"></div>
+          <nav id="graph-path" aria-label="Cluster path" hidden></nav>
+        </div>
+        <div class="graph-actions">
+          <button id="cluster-in" type="button" hidden>＋ Input</button>
+          <button id="cluster-out" type="button" hidden>＋ Output</button>
+          <button id="add-node" type="button" aria-haspopup="dialog" disabled>＋ Add</button>
+          <button id="fit">Fit View</button>
+          <input id="zoom" type="text" inputmode="decimal" aria-label="Canvas zoom percentage" title="Enter a zoom from 20% to 225%" value="100%" maxlength="10" autocomplete="off" spellcheck="false">
+        </div>
+      </header>
+      <div id="board">
+        <div id="world"><div id="groups"></div><svg id="wires" aria-hidden="true"></svg><div id="nodes"></div></div>
+        <div id="marquee" aria-hidden="true" hidden></div>
+      </div>
+    </section>
+    <aside class="side">
+      <header class="side-heading">
+        <h2>Properties</h2>
+        <button id="toggle-properties" type="button" aria-label="Collapse properties" aria-controls="side-content" aria-expanded="true">›</button>
+      </header>
+      <div id="side-content">
+        <section class="inspector" aria-label="Node settings">
+          <div id="properties"></div>
+        </section>
+        <section class="viewer">
+          <div class="preview-title"><h2>Preview</h2><span id="size"></span></div>
+          <div class="preview-frame">
+            <span id="preview-placeholder">Run the workflow to see the output.</span>
+            <img id="preview" alt="Rendered node output" hidden>
+            <audio id="preview-audio" controls preload="metadata" hidden></audio>
+            <pre id="preview-value" hidden></pre>
+          </div>
+        </section>
+        <section class="metrics"><h2>Execution</h2><div id="timings"></div></section>
+      </div>
+    </aside>
+  </main>
+  <section id="node-menu" class="node-menu" role="dialog" aria-label="Add node" hidden>
+    <div class="node-search-controls">
+      <input id="node-search" type="search" maxlength="512" placeholder="Search nodes..." aria-label="Search nodes" aria-describedby="node-search-status">
+          <div class="node-search-modes" role="group" aria-label="Node search mode">
+            <button type="button" data-node-search-mode="contains" aria-pressed="true" title="Find all words in names, categories or identifiers" disabled>Contains</button>
+            <button type="button" data-node-search-mode="prefix" aria-pressed="false" title="Match the beginning of a node name" disabled>Starts with</button>
+            <button type="button" data-node-search-mode="regex" aria-pressed="false" title="Regular expression, case-insensitive by default; /pattern/flags is supported" disabled>Regex</button>
+          </div>
+      <p id="node-search-status" class="node-search-status" role="status" aria-live="polite" hidden></p>
+    </div>
+    <div id="node-matches"></div>
+  </section>
+  <dialog id="save-dialog" aria-labelledby="save-title">
+    <form id="save-form">
+      <h2 id="save-title">Save Workflow</h2>
+      <label for="workflow-name">Workflow name</label>
+      <input id="workflow-name" type="text" maxlength="125" autocomplete="off" required>
+      <label for="workflow-destination">Folder relative to workflow/</label>
+      <input id="workflow-destination" type="text" maxlength="1000" autocomplete="off" placeholder="Workflow root">
+      <p id="save-feedback" class="hint" role="status">Destination · workflow/</p>
+      <div class="dialog-actions">
+        <button id="save-cancel" type="button">Cancel</button>
+        <button id="save-confirm" type="submit">Save</button>
+      </div>
+    </form>
+  </dialog>
+  <input id="image-file" type="file" accept="image/*" hidden>
+  <footer class="status-bar"><span id="message" role="status" aria-live="polite"></span></footer>
+</body>
+</html>

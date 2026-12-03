@@ -1,0 +1,31 @@
+{
+  "name": "OFDM vers texte",
+  "group": "Audio",
+  "class": "OFDMToText",
+  "method": "decode",
+  "module": "nodes.secret_ofdm_to_text.implementation",
+  "inputs": {
+    "required": {
+      "audio": [
+        "AUDIO"
+      ],
+      "fec_strength": [
+        "INT",
+        {
+          "default": 16
+        }
+      ]
+    }
+  },
+  "returns": [
+    "STRING",
+    "STRING"
+  ],
+  "labels": [
+    "decoded_text",
+    "status"
+  ],
+  "writes": false,
+  "run_target": false,
+  "volatile": false
+}

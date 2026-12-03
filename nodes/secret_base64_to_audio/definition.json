@@ -1,0 +1,27 @@
+{
+  "name": "Base64 vers audio",
+  "group": "Audio",
+  "class": "Base64ToAudio",
+  "method": "decode_audio",
+  "module": "nodes.secret_base64_to_audio.implementation",
+  "inputs": {
+    "required": {
+      "base64_string": [
+        "STRING",
+        {
+          "multiline": true,
+          "forceInput": true
+        }
+      ]
+    }
+  },
+  "returns": [
+    "AUDIO"
+  ],
+  "labels": [
+    "audio"
+  ],
+  "writes": false,
+  "run_target": false,
+  "volatile": false
+}
