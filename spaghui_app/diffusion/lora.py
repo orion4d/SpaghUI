@@ -10,7 +10,7 @@ from safetensors import SafetensorError, safe_open
 from torch import bfloat16, nn
 from torch.nn import functional as F
 
-from .convrot import ConvRotEmbedding, ConvRotLinear
+from .convrot import ConvRotEmbedding, ConvRotLinear, ConvRotW4A4Linear
 from .krea2_weights import ScaledLinear
 
 
@@ -37,7 +37,7 @@ class Patch:
 def projections(model):
     targets = {}
     for name, module in model.named_modules():
-        if not isinstance(module, (nn.Linear, ConvRotLinear, ScaledLinear)) or isinstance(module, ConvRotEmbedding):
+        if not isinstance(module, (nn.Linear, ConvRotLinear, ConvRotW4A4Linear, ScaledLinear)) or isinstance(module, ConvRotEmbedding):
             continue
         targets[name] = Projection(module, 0, module.out_features)
         if name.endswith(".img_mlp.gate_up"):
