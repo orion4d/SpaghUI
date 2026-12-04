@@ -4178,6 +4178,8 @@ const dockPanels = {
   console: ["Console", "console-content", "M4 4h16v16H4zm3 5 3 3-3 3m6 0h4"],
   settings: ["Settings", "settings-content", "M5 4v16m7-16v16m7-16v16M3 8h4m3 7h4m3-5h4"],
 };
+const dockPanelKey = "spaghui.dock-panel";
+const propertiesOpenKey = "spaghui.properties-open";
 let dockPanel = "nodes";
 let savedWorkflows = [];
 let workflowFolders = [];
@@ -4186,7 +4188,7 @@ let workflowListing = 0;
 let consoleCursor = 0;
 let consoleLoading = false;
 
-function setDockPanel(panel) {
+function setDockPanel(panel, remember = true, refresh = true) {
   const width = board.clientWidth;
   const height = board.clientHeight;
   const main = document.querySelector("main");
@@ -4199,15 +4201,22 @@ function setDockPanel(panel) {
   for (const [key, [title, content]] of Object.entries(dockPanels)) {
     const open = panel === key;
     byId(content).hidden = !open;
-    byId(`panel-${key}`).setAttribute("aria-expanded", String(open));
+    byId(`panel-${key}`)?.setAttribute("aria-expanded", String(open));
     if (open) byId("panel-heading").textContent = title;
   }
   view.x += (board.clientWidth - width) / 2;
   view.y += (board.clientHeight - height) / 2;
   setTransform();
-  if (panel === "workflows") refreshSavedWorkflows();
-  if (panel === "console") refreshConsole();
-  if (panel === "settings") window.SpaghUIUpdates?.refresh();
+  if (remember) {
+    try { localStorage.setItem(dockPanelKey, panel ?? "closed"); } catch {}
+  }
+  if (refresh) refreshDockPanel();
+}
+
+function refreshDockPanel() {
+  if (dockPanel === "workflows") refreshSavedWorkflows();
+  if (dockPanel === "console") refreshConsole();
+  if (dockPanel === "settings") window.SpaghUIUpdates?.refresh();
 }
 
 function parentWorkflowFolder() {
@@ -4395,48 +4404,162 @@ async function refreshConsole() {
   }
 }
 
-function saveUpdateSession() {
-  function cleanGraph(graph) {
-    const copy = structuredClone(graph);
-    for (const node of copy.nodes) {
-      const fields = definitions[node.type]?.fields ?? {};
-      for (const key of Object.keys(node.params ?? {})) {
-        if (fields[key]?.password) delete node.params[key];
-      }
-      if (node.graph) node.graph = cleanGraph(node.graph);
+const sessionKey = "spaghui.workflow-session";
+const restartSessionKey = "spaghui.restart-session";
+let sessionReady = false;
+let sessionRecovery = false;
+let lastSessionJSON = null;
+
+function cleanSessionGraph(graph) {
+  const copy = structuredClone(graph);
+  for (const node of copy.nodes) {
+    const fields = definitions[node.type]?.fields ?? {};
+    for (const key of Object.keys(node.params ?? {})) {
+      if (fields[key]?.password) delete node.params[key];
     }
-    return copy;
+    if (node.graph) node.graph = cleanSessionGraph(node.graph);
   }
-  const saved = { tabs: tabs.map(tab => ({ label: tab.label, graph: cleanGraph(workflow(tab)), saved: tab.saved })),
-    active: tabs.indexOf(activeTab) };
-  try { sessionStorage.setItem("spaghui.restart-session", JSON.stringify(saved)); }
+  return copy;
+}
+
+function sessionJSON() {
+  if (activeTab) storeCanvas(activeTab);
+  return JSON.stringify({
+    version: 1, tabNumber, active: tabs.indexOf(activeTab),
+    tabs: tabs.map(tab => {
+      const graph = workflow(tab);
+      const clean = cleanSessionGraph(graph);
+      const serialized = JSON.stringify(graph);
+      return { label: tab.label, graph: clean, saved: tab.saved,
+        dirty: serialized !== tab.snapshot,
+        path: tab.path, views: [...tab.views] };
+    }),
+  });
+}
+
+function sessionStatus(message, error = false) {
+  const status = byId("session-status");
+  status.textContent = message;
+  status.classList.toggle("error", error);
+}
+
+function persistSession() {
+  if (!sessionReady || sessionRecovery || !activeTab) return false;
+  try {
+    const raw = sessionJSON();
+    if (raw !== lastSessionJSON) {
+      localStorage.setItem(sessionKey, raw);
+      lastSessionJSON = raw;
+    }
+    if (byId("session-status").textContent !== "Open workflows are saved in this browser.")
+      sessionStatus("Open workflows are saved in this browser.");
+    return true;
+  } catch {
+    const message = "Session autosave failed. Browser storage may be full or unavailable. Export your workflows before leaving.";
+    if (byId("session-status").textContent !== message) notice(message, true);
+    sessionStatus(message, true);
+    return false;
+  }
+}
+
+function saveUpdateSession() {
+  if (sessionRecovery) throw new Error("Resolve the preserved session in Settings before restarting.");
+  // Keep the existing one-shot handoff for updates, including downgrades.
+  try { sessionStorage.setItem(restartSessionKey, sessionJSON()); }
   catch { throw new Error("Browser session storage is full. Export your workflows before restarting."); }
 }
 
-function restoreUpdateSession() {
-  const raw = sessionStorage.getItem("spaghui.restart-session");
-  if (!raw) return false;
+function validSessionView(value) {
+  return value && [value.x, value.y, value.scale].every(Number.isFinite) &&
+    value.scale >= .2 && value.scale <= 2.25;
+}
+
+function preserveFailedSession(raw) {
+  sessionRecovery = true;
+  const recovery = byId("session-recovery");
+  const link = element("a", "", "Download preserved workflow session");
+  const url = URL.createObjectURL(new Blob([raw], { type: "application/json" }));
+  link.href = url;
+  link.download = "SpaghUI-preserved-session.json";
+  recovery.replaceChildren(link, button("Replace preserved session", () => {
+    if (!window.confirm("Replace the preserved session with the current open workflows? Download it first if you need it.")) return;
+    sessionRecovery = false;
+    if (!persistSession()) { sessionRecovery = true; return; }
+    try { sessionStorage.removeItem(restartSessionKey); } catch {}
+    URL.revokeObjectURL(url);
+    recovery.replaceChildren();
+    recovery.hidden = true;
+  }));
+  recovery.hidden = false;
+  const message = "Could not restore the preserved session. Autosave is paused; recover or replace it in Settings.";
+  sessionStatus(message, true);
+  notice(message, true);
+}
+
+function restoreSession() {
+  let raw = null, restart = false;
+  // Storage may be disabled by the browser. Startup must still work.
+  try { raw = sessionStorage.getItem(restartSessionKey); restart = raw !== null; } catch {}
+  if (raw === null) {
+    try { raw = localStorage.getItem(sessionKey); } catch {}
+  }
+  if (raw === null) return false;
   try {
     const state = JSON.parse(raw);
-    if (!Array.isArray(state.tabs) || state.tabs.length > 32) throw new Error("Invalid saved session.");
-    for (const item of state.tabs) {
-      const tab = addTab(String(item.label || "Workflow"), restoreWorkflow(item.graph));
+    if ((state.version !== undefined && state.version !== 1) ||
+        !Array.isArray(state.tabs) || !state.tabs.length) throw new Error("Invalid saved session.");
+    // Validate every workflow before creating tabs, so a missing node cannot silently
+    // replace an intact saved session with only a subset of its workflows.
+    const restored = state.tabs.map(item => ({ item, graph: restoreWorkflow(item.graph) }));
+    for (const { item, graph } of restored) {
+      const tab = addTab(String(item.label || "Workflow"), graph);
       tab.saved = item.saved;
-      // Restored work stays marked as changed until explicitly saved.
-      tab.snapshot = "";
+      // Older restart snapshots did not preserve the dirty flag.
+      if (item.dirty !== false) tab.snapshot = "";
+      const savedViews = new Map((Array.isArray(item.views) ? item.views : []).filter(entry =>
+        Array.isArray(entry) && typeof entry[0] === "string" && validSessionView(entry[1]) &&
+        graphAt(graph, entry[0] ? entry[0].split("/") : [])));
+      tab.views = savedViews;
+      if (savedViews.has("")) {
+        view = { ...savedViews.get("") };
+        setTransform();
+        drawWires();
+      }
+      if (Array.isArray(item.path) && item.path.every(id => typeof id === "string") &&
+          item.path.length && graphAt(graph, item.path)) openCanvas(item.path);
+      storeCanvas(tab);
+      const numbered = /^Workflow (\d+)$/.exec(tab.label);
+      if (numbered) tabNumber = Math.max(tabNumber, Number(numbered[1]));
     }
+    if (Number.isSafeInteger(state.tabNumber) && state.tabNumber >= 0) tabNumber = Math.max(tabNumber, state.tabNumber);
     if (tabs[state.active]) switchTab(tabs[state.active]);
-    sessionStorage.removeItem("spaghui.restart-session");
-    return tabs.length > 0;
+    // Only retire the update handoff after the durable copy succeeds.
+    sessionReady = true;
+    if (persistSession() && restart) {
+      try { sessionStorage.removeItem(restartSessionKey); } catch {}
+    }
+    return true;
   } catch {
-    const download = document.createElement("a");
-    download.textContent = "Download preserved workflow session";
-    download.href = URL.createObjectURL(new Blob([raw], { type: "application/json" }));
-    download.download = "SpaghUI-preserved-session.json";
-    byId("settings-content").append(download);
-    notice("Some preserved nodes are unavailable in this version. The saved session can be downloaded from Settings.", true);
+    preserveFailedSession(raw);
     return tabs.length > 0;
   }
+}
+
+function initializeSessionPersistence() {
+  if (!restoreSession()) addTab();
+  sessionReady = true;
+  persistSession();
+  // Capture changes even if a custom editor does not use recordChange(). Avoid
+  // redundant storage writes when the graph and viewport have not changed.
+  setInterval(() => { if (!document.hidden) persistSession(); }, 2000);
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) persistSession();
+  });
+  window.addEventListener("pagehide", () => {
+    // Native inputs normally commit on change/blur, including an edited prompt.
+    if (document.activeElement?.matches("[data-param]")) document.activeElement.blur();
+    persistSession();
+  });
 }
 
 function initializeSettings() {
@@ -4464,7 +4587,7 @@ function initializeSettings() {
   }
 }
 
-function setPropertiesOpen(open) {
+function setPropertiesOpen(open, remember = true) {
   const width = board.clientWidth;
   byId("side-content").hidden = !open;
   document.querySelector("main").classList.toggle("side-collapsed", !open);
@@ -4474,6 +4597,23 @@ function setPropertiesOpen(open) {
   toggle.textContent = open ? "›" : "‹";
   view.x += (board.clientWidth - width) / 2;
   setTransform();
+  if (remember) {
+    try { localStorage.setItem(propertiesOpenKey, String(open)); } catch {}
+  }
+}
+
+function initializePanelLayout(refresh = true) {
+  // Restore the layout before restoring workflow views, so their saved
+  // coordinates are not shifted by the panel setters during startup.
+  let panel, properties;
+  try {
+    panel = localStorage.getItem(dockPanelKey);
+    properties = localStorage.getItem(propertiesOpenKey);
+  } catch {}
+  if (panel === "closed") setDockPanel(null, false, refresh);
+  else if (Object.hasOwn(dockPanels, panel) && panel !== dockPanel) setDockPanel(panel, false, refresh);
+  if (properties === "false") setPropertiesOpen(false, false);
+  else if (properties === "true" && byId("side-content").hidden) setPropertiesOpen(true, false);
 }
 
 function closeNodeMenu() {
@@ -4637,6 +4777,10 @@ byId("open-file").onchange = async event => {
   }
 };
 async function initialize() {
+  // Apply the stored layout before showing the workspace or awaiting the catalog.
+  // Panel-specific requests still run at their original initialization stage.
+  try { initializePanelLayout(false); }
+  finally { document.querySelector("main").style.removeProperty("visibility"); }
   definitions = await (await request("/api/nodes")).json();
   const firstCategory = "Input and Output";
   const utilityGroups = ["Workflow", "Clipboard", "Values", "Math", "Conversions", "Text", "Colors",
@@ -4666,7 +4810,8 @@ async function initialize() {
   window.SpaghUIUpdates?.initialize({ saveSession: saveUpdateSession });
   initializeNodeSearch();
   updatePalette();
-  if (!restoreUpdateSession()) addTab();
+  refreshDockPanel();
+  initializeSessionPersistence();
   for (const id of ["open", "save", "export-workflow", "run", "library-search", "new-workflow", "add-node"]) {
     byId(id).disabled = false;
   }
