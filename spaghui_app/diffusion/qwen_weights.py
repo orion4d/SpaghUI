@@ -12,7 +12,7 @@ from safetensors import safe_open
 from torch import nn
 from torch.nn import functional as F
 
-from .convrot import ConvRotEmbedding, ConvRotLinear
+from .convrot import ConvRotEmbedding, ConvRotLinear, ConvRotW4A4Linear
 
 
 CONFIG = Path(__file__).resolve().parent / "assets" / "qwen-image-2.1"
@@ -55,7 +55,9 @@ def load_weights(model, checkpoint, keys, source_name, device, checkpoint_cb, *,
             continue
         loader = ConvRotEmbedding.from_checkpoint if isinstance(module, nn.Embedding) else linear_loader
         loaded = loader(checkpoint, source.removesuffix(".weight"))
-        if loaded.weight.shape != module.weight.shape:
+        shape = ((loaded.out_features, loaded.in_features)
+                 if isinstance(loaded, ConvRotW4A4Linear) else loaded.weight.shape)
+        if shape != module.weight.shape:
             raise ValueError(f"Shape mismatch for {source}.")
         model.set_submodule(name, loaded.to(device=device))
 

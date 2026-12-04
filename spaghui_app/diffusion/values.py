@@ -34,6 +34,9 @@ def checkpoint_family(path, signature, kind):
         if kind == "text_encoder" and "model.embed_tokens.weight" in keys:
             if checkpoint.get_slice("model.embed_tokens.weight").get_shape()[1] == 2560:
                 return "krea2"
+        if kind == "text_encoder" and "model.language_model.embed_tokens.weight" in keys:
+            if checkpoint.get_slice("model.language_model.embed_tokens.weight").get_shape() == [151936, 2560]:
+                return "krea2"
         if kind == "vae" and "decoder.conv1.weight" in keys:
             if checkpoint.get_slice("decoder.conv1.weight").get_shape()[1] == 16:
                 return "krea2"
