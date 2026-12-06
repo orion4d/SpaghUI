@@ -70,9 +70,9 @@ window.SpaghUIUpdates = (() => {
     }
   }
   async function restart() {
-    let accepted = false;
+    let accepted = false, sessionSaved = false;
     try {
-      hooks.saveSession();
+      hooks.saveSession(); sessionSaved = true;
       const previous = state;
       restarting = true; clearTimeout(timer);
       byId("updates-restart").disabled = true;
@@ -89,7 +89,7 @@ window.SpaghUIUpdates = (() => {
       }
       throw new Error("The new server is not ready. Relaunch lancer_windows.bat; your session is kept in this browser tab.");
     } catch (error) {
-      if (!accepted) sessionStorage.removeItem("spaghui.restart-session");
+      if (!accepted && sessionSaved) sessionStorage.removeItem("spaghui.restart-session");
       restarting = false;
       byId("updates-restart").disabled = false;
       byId("updates-message").textContent = error.message;

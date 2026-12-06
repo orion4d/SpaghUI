@@ -59,7 +59,7 @@
     <div id="workflow-tabs" role="tablist" aria-label="Workflows"></div>
     <button id="new-workflow" type="button" title="New workflow" aria-label="New workflow" disabled>＋</button>
   </nav>
-  <main>
+  <main style="visibility: hidden">
     <nav id="panel-rail" class="panel-rail" aria-label="SpaghUI panels"></nav>
     <aside class="library" id="left-panel" aria-labelledby="panel-heading">
       <header class="library-heading">
@@ -106,6 +106,10 @@
           <label><input type="checkbox" id="setting-resources" checked> Show resource gauges</label>
           <h3>Console</h3>
           <label><input type="checkbox" id="setting-follow" checked> Follow new log entries</label>
+          <h3>Workflow session</h3>
+          <p id="session-status" class="hint" role="status" aria-live="polite">Open workflows are saved in this browser.</p>
+          <p class="hint">Workflows, canvas views and cached previews are restored after refresh or restart. Password fields must be re-entered. Export important workflows for a permanent backup.</p>
+          <div id="session-recovery" hidden></div>
           <h3>Updates</h3>
           <p id="updates-version">Version…</p>
           <p id="updates-source" class="hint"></p>
