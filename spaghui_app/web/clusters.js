@@ -157,9 +157,20 @@ function nodeDefinition(node) {
   if (definition?.dynamicPortPattern) {
     const pattern = new RegExp(definition.dynamicPortPattern);
     const used = Object.keys(node.inputs ?? {}).map(key => key.match(pattern)).filter(Boolean);
-    const count = Math.max(1, ...used.map(match => Number(match[1]) + 1));
+    // Optional named groups allow independent growable socket families.
+    // Existing patterns still use the first capture and a single family.
+    const group = match => match.groups?.group ?? "";
+    const index = match => Number(match.groups?.index ?? match[1]);
+    const counts = new Map();
+    for (const match of used) {
+      const key = group(match);
+      counts.set(key, Math.max(counts.get(key) ?? 1, index(match) + 1));
+    }
     return { ...definition, name: node.title || definition.name,
-      ports: definition.ports.filter(([key]) => !pattern.test(key) || Number(key.match(pattern)[1]) <= count) };
+      ports: definition.ports.filter(([key]) => {
+        const match = key.match(pattern);
+        return !match || index(match) <= (counts.get(group(match)) ?? 1);
+      }) };
   }
   const editor = definition?.editor;
   if (editor === "dynamic-splitter") {

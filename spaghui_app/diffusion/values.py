@@ -19,9 +19,26 @@ MODEL_ROOT = PROJECT_ROOT / "models"
 
 @lru_cache(maxsize=32)
 def checkpoint_family(path, signature, kind):
-    from safetensors import safe_open
+    from contextlib import ExitStack
+    from safetensors import safe_open, SafetensorError
 
-    with safe_open(path, framework="pt", device="cpu") as checkpoint:
+    with ExitStack() as stack:
+        try:
+            checkpoint = stack.enter_context(safe_open(path, framework="pt", device="cpu"))
+        except SafetensorError:
+            # Keep strict behavior for every existing image backend. Only H3's
+            # validated read-only fallback may recognize a trailing-byte file.
+            if kind != "text_encoder":
+                raise
+            from .extensions import get_backend
+            backend = get_backend("minimax_h3")
+            if backend is None:
+                raise
+            from .minimax_h3.safetensors_io import open_h3_checkpoint
+            with open_h3_checkpoint(path) as reader:
+                if backend.matches(reader, set(reader.keys()), kind):
+                    return "minimax_h3"
+            raise
         keys = set(checkpoint.keys())
         if family := detect_family(checkpoint, keys, kind):
             return family
