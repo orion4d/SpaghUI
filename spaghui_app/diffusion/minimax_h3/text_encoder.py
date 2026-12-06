@@ -67,11 +67,7 @@ def projection(checkpoint, key, dtype):
             from .nvfp4 import H3NVFP4Linear
             return H3NVFP4Linear.from_checkpoint(checkpoint,key)
         if cfg['format']=='convrot_w4a4':
-            # Reuse the native SpaghUI kernel adapter shared with Krea 2.
-            try:
-                from ..convrot import ConvRotW4A4Linear
-            except ImportError as exc:
-                raise ValueError("W4A4 requires the previously validated SpaghUI ConvRot W4A4 adapter.") from exc
+            from .w4a4 import ConvRotW4A4Linear
             return ConvRotW4A4Linear.from_checkpoint(checkpoint,key)
     return load_projection(checkpoint,key,'cpu',dtype)
 
