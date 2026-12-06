@@ -5,7 +5,7 @@ from optional packages and does not require ComfyUI or an additional web server.
 """
 import asyncio
 from contextvars import ContextVar
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 import inspect
 import io
 import json
@@ -28,6 +28,7 @@ class Response:
     body: bytes = b""
     status: int = 200
     content_type: str = "application/octet-stream"
+    headers: dict = field(default_factory=dict)
 
 
 class web:
@@ -36,9 +37,10 @@ class web:
         return Response(json.dumps(data, ensure_ascii=False).encode(), status, "application/json; charset=utf-8")
 
     @staticmethod
-    def Response(*, body=None, text=None, status=200, content_type=None, **kwargs):
+    def Response(*, body=None, text=None, status=200, content_type=None, headers=None, **kwargs):
         return Response(body if body is not None else (text or "").encode(), status,
-                        content_type or ("text/plain; charset=utf-8" if text is not None else "application/octet-stream"))
+                        content_type or ("text/plain; charset=utf-8" if text is not None else "application/octet-stream"),
+                        dict(headers or {}))
 
     @staticmethod
     def FileResponse(path, **kwargs):
@@ -73,12 +75,13 @@ class Routes:
 
 
 class Request:
-    def __init__(self, address, body, match_info):
+    def __init__(self, address, body, match_info, headers=None):
         self.query = {key: values[0] for key, values in parse_qs(urlsplit(address).query).items()}
         from types import SimpleNamespace
         self.rel_url = SimpleNamespace(query=self.query)
         self.match_info = match_info
         self._body = body
+        self.headers = headers if headers is not None else {}
 
     async def json(self):
         return json.loads(self._body.decode("utf-8"))
@@ -102,12 +105,15 @@ def dispatch(handler, routes, method):
             if len(body) != length:
                 raise ValueError("Incomplete request body.")
         callback, info = found
-        result = callback(Request(handler.path, body, info))
+        result = callback(Request(handler.path, body, info, headers=handler.headers))
         if inspect.isawaitable(result):
             result = asyncio.run(result)
         if not isinstance(result, Response):
             raise TypeError("Node route must return a Response.")
-        handler.reply(result.status, result.content_type, result.body)
+        if result.headers:
+            handler.reply(result.status, result.content_type, result.body, result.headers)
+        else:
+            handler.reply(result.status, result.content_type, result.body)
     except (ValueError, OSError, RuntimeError, TypeError) as exc:
         handler.json(400, {"error": str(exc)})
     return True

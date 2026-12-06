@@ -19,9 +19,26 @@ MODEL_ROOT = PROJECT_ROOT / "models"
 
 @lru_cache(maxsize=32)
 def checkpoint_family(path, signature, kind):
-    from safetensors import safe_open
+    from contextlib import ExitStack
+    from safetensors import safe_open, SafetensorError
 
-    with safe_open(path, framework="pt", device="cpu") as checkpoint:
+    with ExitStack() as stack:
+        try:
+            checkpoint = stack.enter_context(safe_open(path, framework="pt", device="cpu"))
+        except SafetensorError:
+            # Keep strict behavior for every existing image backend. Only H3's
+            # validated read-only fallback may recognize a trailing-byte file.
+            if kind != "text_encoder":
+                raise
+            from .extensions import get_backend
+            backend = get_backend("minimax_h3")
+            if backend is None:
+                raise
+            from .minimax_h3.safetensors_io import open_h3_checkpoint
+            with open_h3_checkpoint(path) as reader:
+                if backend.matches(reader, set(reader.keys()), kind):
+                    return "minimax_h3"
+            raise
         keys = set(checkpoint.keys())
         if family := detect_family(checkpoint, keys, kind):
             return family
@@ -33,6 +50,9 @@ def checkpoint_family(path, signature, kind):
             return "krea2"
         if kind == "text_encoder" and "model.embed_tokens.weight" in keys:
             if checkpoint.get_slice("model.embed_tokens.weight").get_shape()[1] == 2560:
+                return "krea2"
+        if kind == "text_encoder" and "model.language_model.embed_tokens.weight" in keys:
+            if checkpoint.get_slice("model.language_model.embed_tokens.weight").get_shape() == [151936, 2560]:
                 return "krea2"
         if kind == "vae" and "decoder.conv1.weight" in keys:
             if checkpoint.get_slice("decoder.conv1.weight").get_shape()[1] == 16:
