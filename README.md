@@ -6,6 +6,34 @@ SpaghUI is a standalone node editor for image processing. The
 JavaScript interface runs in your browser, and the Python server executes
 workflows locally. TensorRT is optional.
 
+## New in V 0.1.3
+
+- **Native MiniMax H3 audiovisual generation** ([#3](https://github.com/orion4d/SpaghUI/pull/3)):
+  text-to-video with audio (T2VA), first/last-image conditioning (FL2VA),
+  and image, video and audio references (Ref2VA). Includes dedicated audiovisual
+  encoding/decoding nodes, a reusable **Build Video** node, and three example
+  workflows in [workflow/MiniMax H3](workflow/MiniMax%20H3).
+  Uses SpaghUI's existing KSampler, DynamicVRAM and LoRA support without a
+  ComfyUI server or a Diffusers pipeline. Model checkpoints are obtained
+  separately; video building requires FFmpeg, and video-file references also
+  require FFprobe on PATH. The current H3 sampler supports Euler / Simple
+  with denoise set to 1. NVFP4 support is implemented but has not been validated
+  on Blackwell hardware.
+- **Krea 2 ConvRot compatibility** ([#2](https://github.com/orion4d/SpaghUI/pull/2)):
+  support for Qwen3-VL 4B INT8 ConvRot text encoders and Krea 2 INT4
+  (`convrot_w4a4`) diffusion checkpoints, including mixed quantization.
+  INT4 weights remain packed, with integration into the existing LoRA
+  and DynamicVRAM mechanisms.
+- **Workflow session and panel persistence** ([#1](https://github.com/orion4d/SpaghUI/pull/1)):
+  open workflows, tabs, canvas views and panel layout are restored after
+  a page refresh or restart. Autosave preserves unsaved work in the browser,
+  with a recovery option if restoration fails. Passwords must be entered again;
+  export important workflows for a permanent backup.
+
+**Special thanks to [tritant](https://github.com/tritant)** for contributing
+the MiniMax H3 integration, Krea 2 ConvRot support, and session persistence
+improvements.
+
 ## Install on Windows
 
 The recommended installation uses **Git**, so the source can later be updated
