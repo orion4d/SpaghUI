@@ -1,4 +1,4 @@
-# Installer SpaghUI 0.1.2 — Windows x64
+# Installer SpaghUI 0.1.3 — Windows x64
 
 ## Installation conseillée : git clone
 
@@ -36,7 +36,7 @@ que le retour à un tag de version. Garder ce dossier pour les mises à jour sui
 ## Alternative : archive ZIP d'une version
 
 Lorsqu'une Release est publiée, télécharger son fichier
-**SpaghUI-0.1.2-Windows-x64.zip** depuis les
+**SpaghUI-0.1.3-Windows-x64.zip** depuis les
 [Releases](https://github.com/orion4d/SpaghUI/releases).
 Extraire entièrement l'archive dans un nouveau dossier accessible en écriture,
 puis lancer **installer_windows.bat** et, après réussite, **lancer_windows.bat**.

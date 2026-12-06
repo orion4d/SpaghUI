@@ -7,7 +7,7 @@ import zipfile
 ROOT_FILES = {"app.py", "VERSION", "requirements.txt", "README.md", "INSTALLATION.md", "LICENSE",
               "THIRD_PARTY_NOTICES.md", ".gitignore", ".gitattributes", "installer_windows.bat",
               "lancer_windows.bat", "venv-activate.bat", "MANIFEST.sha256"}
-ROOT_DIRS = {"spaghui_app", "nodes", "scripts", "docs", "licenses", "workflow", ".github"}
+ROOT_DIRS = {"spaghui_app", "nodes", "scripts", "docs", "licenses", "workflow", "lists", ".github"}
 PRIVATE_PARTS = {".git", ".venv", "venv", "models", "data", "cache", "tmp", "000-dev", "__pycache__"}
 PRIVATE_PREFIXES = ("nodes/orion4d_textmakerpro/rendered_images/", "nodes/orion4d_textmakerpro/text_creations/",
                     "nodes/orion4d_metaprompt/vision_inputs/", "nodes/orion4d_metaprompt/vision_presets/",
