@@ -1,7 +1,7 @@
 """Load Krea 2 components from the original mixed-quantization checkpoints."""
 
 from . import qwen_weights as common
-from .convrot import ConvRotLinear, quantization_config
+from .convrot import ConvRotLinear, ConvRotW4A4Linear, quantization_config
 
 torch = common.torch
 nn = common.nn
@@ -40,6 +40,8 @@ def load_linear(checkpoint, name):
     kind = config.get("format")
     if kind == "int8_tensorwise" and config.get("convrot", config.get("params", {}).get("convrot", False)):
         return ConvRotLinear.from_checkpoint(checkpoint, name)
+    if kind == "convrot_w4a4":
+        return ConvRotW4A4Linear.from_checkpoint(checkpoint, name)
     dtype = {"int8_tensorwise": torch.int8, "float8_e4m3fn": torch.float8_e4m3fn}.get(kind)
     if dtype is None:
         raise ValueError(f"Unsupported Krea 2 quantization for {name}: {kind}.")
@@ -67,7 +69,11 @@ def encode_prompt(path, tokenizer, prompt, device, check, *, load_model=None):
             model = Qwen3VLTextModel(config)
         model.rotary_emb = type(model.rotary_emb)(config=config, device=target)
         with safe_open(path, framework="pt", device="cpu") as checkpoint:
-            return common.load_weights(model, checkpoint, set(checkpoint.keys()), lambda name: "model." + name,
+            keys = set(checkpoint.keys())
+            prefix = "model."
+            if "model.embed_tokens.weight" not in keys and "model.language_model.embed_tokens.weight" in keys:
+                prefix = "model.language_model."
+            return common.load_weights(model, checkpoint, keys, lambda name: prefix + name,
                                        target, check, linear_loader=load_linear)
 
     model = load_model(load) if load_model is not None else load(device)
