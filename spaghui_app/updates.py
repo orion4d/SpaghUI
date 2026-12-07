@@ -464,8 +464,16 @@ class UpdateManager:
             self.operation = operation
             self._log("Stopping SpaghUI..." if operation == "stop" else "Restarting SpaghUI...")
 
-def restart_application(http, root):
+def restart_application(http, root, *, normal_mode=False):
     """The helper waits for this server's port to close before starting the new code."""
+    from .launcher import CONSOLE_SUPERVISED, CONSOLE_RESTART, CONSOLE_RESTART_NORMAL
+    if os.environ.get(CONSOLE_SUPERVISED) == "1":
+        http.console_restart_code = CONSOLE_RESTART_NORMAL if normal_mode else CONSOLE_RESTART
+        def stop_for_console():
+            time.sleep(.3)
+            http.shutdown()
+        threading.Thread(target=stop_for_console, daemon=True).start()
+        return
     port = http.server_port
     arguments = [sys.executable, "-X", "utf8", "-X", "faulthandler", "-B", "-u",
                  str(root / "app.py"), "--no-browser", "--port", str(port)]
@@ -493,7 +501,10 @@ def restart_application(http, root):
     logs = root / "data/logs"
     logs.mkdir(parents=True, exist_ok=True)
     with (logs / "restart.log").open("ab") as output:
-        subprocess.Popen([sys.executable, "-c", code], cwd=root, stdout=output, stderr=output,
+        environment = os.environ.copy()
+        if normal_mode:
+            environment.pop("SPAGHUI_SAFE_MODE", None)
+        subprocess.Popen([sys.executable, "-c", code], cwd=root, stdout=output, stderr=output, env=environment,
                          creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     def stop():
         time.sleep(.3)

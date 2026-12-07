@@ -36,8 +36,12 @@ from graph_values import ImageComparison, InactiveOutput, Lut3D, Series, check_t
 from local_nodes import _argument
 from media_files import MAX_UPLOAD, UPLOAD_ID, commit as commit_exports, decode_base64, exports, save_upload
 from media_files import save_upload_stream, temporary_exports
-from nodes import NODE_PACKAGES, discover, english_label
+from nodes import NODE_PACKAGES, Node, discover, english_label
 import node_extensions
+from spaghui_app.custom_nodes_manager import CustomNodesManager
+from spaghui_app.registry_browser import RegistryBrowser
+from spaghui_app.pack_installer import PackInstaller, list_versions, repo_parts
+from spaghui_app.pack_versions import ReleaseCache
 from nodes.cluster import TYPES as CLUSTER_TYPES
 from nodes.color import process as color_value
 from nodes.curve import curve_native
@@ -58,6 +62,11 @@ OUTPUTS = ROOT / "data" / "outputs"
 WORKFLOWS = ROOT / "workflow"
 TMP = ROOT / "tmp"
 CATALOG = discover()
+CUSTOM_NODES = CustomNodesManager(ROOT)
+REGISTRY_BROWSER = RegistryBrowser(ROOT)
+PACK_INSTALLER = PackInstaller(CUSTOM_NODES, REGISTRY_BROWSER)
+RELEASE_CACHE = ReleaseCache(ROOT, list_versions, lambda url: "https://github.com/" + "/".join(repo_parts(url)))
+CUSTOM_NODES.load(CATALOG, NODE_PACKAGES)
 MODEL_FORMATS = {kind: node.models for kind, node in CATALOG.items() if node.models}
 NODE_DESCRIPTIONS = {kind: node.describe() for kind, node in CATALOG.items()}
 NODE_WEB = {}
@@ -102,9 +111,10 @@ CACHE_LIMIT = 192 * 1024 * 1024
 CACHE = OrderedDict()
 CACHE_BYTES = 0
 RUNS = Runs()
+INSTALL_GATE = threading.Lock()
 def update_jobs_busy():
     state = RUNS.queue_status()
-    return bool(state["active"] or state["pending"])
+    return bool(state["active"] or state["pending"] or PACK_INSTALLER.status()["state"] == "running")
 UPDATES = UpdateManager(ROOT, is_busy=update_jobs_busy)
 RUN_ROUTE = re.compile(r"/api/runs/([a-f0-9]{32})(?:/(pause|resume|stop|result/((?:[a-zA-Z0-9_-]{1,48}/){0,8}[a-zA-Z0-9_-]{1,48})))?")
 AUDIO_PREVIEW_ROUTE = re.compile(rf"/api/audio/({UPLOAD_ID.pattern})/preview")
@@ -243,7 +253,7 @@ def cluster_widgets(children, entries, prefix):
     return matches
 
 
-def index_workflow(workflow):
+def index_workflow(workflow, *, allow_missing=False):
     indexed = {}
 
     def collect(graph, prefix="", owner=None, disabled=False):
@@ -275,7 +285,7 @@ def index_workflow(workflow):
                 raise ValueError("Invalid or duplicate node ID.")
             kind, mode = node_type(node), node.get("mode")
             params, links = node.get("params", {}), node.get("inputs", {})
-            if (not isinstance(kind, str) or kind not in CATALOG or mode not in (None, "mute", "bypass")
+            if (not isinstance(kind, str) or not IDENTIFIER.fullmatch(kind) or mode not in (None, "mute", "bypass")
                     or not isinstance(params, dict) or not isinstance(links, dict)):
                 raise ValueError("Invalid node or parameters.")
             node_id = prefix + short_id
@@ -283,7 +293,13 @@ def index_workflow(workflow):
             if kind not in CLUSTER_PORTS and mode is None and type(x) in (int, float) and type(y) in (int, float):
                 if any(left <= x < left + width and top <= y < top + height for left, top, width, height in regions):
                     mode = "bypass"
-            definition = CATALOG[kind]
+            definition = CATALOG.get(kind)
+            if definition is None:
+                if not allow_missing:
+                    raise ValueError(f"Node missing: {kind}. Install or enable its pack and restart SpaghUI.")
+                # Validation only: never registered in CATALOG or used for execution.
+                definition = Node(kind, "?", "Unavailable", None,
+                                  ports=tuple((key, key) for key in links), outputs=())
             qualified = {}
             for port, reference in links.items():
                 source, output = connection(reference)
@@ -1081,7 +1097,7 @@ def public_workflow(workflow, seeds=None, prefix=""):
     nodes = []
     for node in workflow["nodes"]:
         kind = node_type(node)
-        fields = NODE_DESCRIPTIONS[kind]["fields"]
+        fields = NODE_DESCRIPTIONS.get(kind, {}).get("fields", {})
         params = {key: value for key, value in node.get("params", {}).items() if not fields.get(key, {}).get("password")}
         node_id = prefix + node["id"]
         if seeds and node_id in seeds:
@@ -1112,8 +1128,12 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("X-Content-Type-Options", "nosniff")
         for key, value in (headers or {}).items():
             self.send_header(key, value)
-        self.end_headers()
-        self.wfile.write(body)
+        try:
+            self.end_headers()
+            self.wfile.write(body)
+        except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
+            # The browser can close a pending request during reload or restart.
+            self.close_connection = True
 
     def json(self, status, payload):
         self.reply(status, "application/json; charset=utf-8", json.dumps(payload).encode())
@@ -1171,6 +1191,24 @@ class Handler(BaseHTTPRequestHandler):
 
         address = urlsplit(self.path)
         path = address.path
+        if path == "/api/manager":
+            self.json(200, CUSTOM_NODES.status())
+            return
+        if path == "/api/manager/install":
+            self.json(200, PACK_INSTALLER.status())
+            return
+        if path == "/api/manager/versions":
+            try:
+                url = parse_qs(address.query).get("url", [""])[0]
+                self.json(200, RELEASE_CACHE.status(url, refresh=parse_qs(address.query).get("refresh") == ["1"]))
+            except Exception as exc:
+                self.json(400, {"error": str(exc)[:1000]})
+            return
+        if path == "/api/manager/registry":
+            data = REGISTRY_BROWSER.status(refresh=parse_qs(address.query).get("refresh") == ["1"])
+            data["spaghuiVersion"] = UPDATES.running_version
+            self.json(200, data)
+            return
         if path == "/api/updates":
             self.json(200, UPDATES.status())
             return
@@ -1230,7 +1268,7 @@ class Handler(BaseHTTPRequestHandler):
                     self.json(200, browse_workflows(WORKFLOWS, folder))
                 else:
                     result = read_workflow(folder_path(WORKFLOWS, folder), query["name"][0])
-                    validate_acyclic(index_workflow(result["workflow"]))
+                    validate_acyclic(index_workflow(result["workflow"], allow_missing=True))
                     self.json(200, {**result, "folder": folder})
             except FileNotFoundError:
                 self.json(404, {"error": "Workflow not found."})
@@ -1349,6 +1387,8 @@ class Handler(BaseHTTPRequestHandler):
             "/logonode.svg": ("logonode.svg", "image/svg+xml"),
             "/": ("index.html", "text/html; charset=utf-8"),
             "/app.js": ("app.js", "text/javascript; charset=utf-8"),
+            "/custom-nodes-manager.js": ("custom-nodes-manager.js", JS_MIME),
+            "/custom-nodes-manager.css": ("custom-nodes-manager.css", "text/css; charset=utf-8"),
             "/updates.js": ("updates.js", "text/javascript; charset=utf-8"),
             "/clusters.js": ("clusters.js", "text/javascript; charset=utf-8"),
             "/groups.js": ("groups.js", "text/javascript; charset=utf-8"),
@@ -1374,6 +1414,21 @@ class Handler(BaseHTTPRequestHandler):
             self.check_host()
             path = urlsplit(self.path).path
             length = int(self.headers.get("Content-Length", 0))
+            if path == "/api/manager/install":
+                if self.headers.get_content_type() != "application/json" or not 0 < length <= 16384:
+                    raise ValueError("Invalid install request.")
+                payload = json.loads(self.rfile.read(length))
+                with INSTALL_GATE:
+                    if update_jobs_busy():
+                        raise ValueError("Finish current workflows or installation before installing a pack.")
+                    job = PACK_INSTALLER.start(payload, UPDATES.running_version, CATALOG)
+                self.json(202, job)
+                return
+            if path == "/api/manager/configure":
+                if self.headers.get_content_type() != "application/json" or not 0 < length <= 16384:
+                    raise ValueError("Invalid manager request.")
+                self.json(200, CUSTOM_NODES.configure(json.loads(self.rfile.read(length))))
+                return
             if path in {"/api/updates/check", "/api/updates/apply", "/api/updates/restart", "/api/updates/stop"}:
                 if self.headers.get_content_type() != "application/json" or not 0 < length <= 16384:
                     raise ValueError("Invalid update request.")
@@ -1390,7 +1445,7 @@ class Handler(BaseHTTPRequestHandler):
                 elif path.endswith("/restart"):
                     UPDATES.prepare_restart()
                     try:
-                        restart_application(self.server, ROOT)
+                        restart_application(self.server, ROOT, normal_mode=payload.get("normalMode") is True)
                     except Exception:
                         with UPDATES.lock:
                             UPDATES.busy = False
@@ -1465,7 +1520,7 @@ class Handler(BaseHTTPRequestHandler):
                     raise ValueError("Image uploads are limited to 160 MiB.")
                 with Image.open(io.BytesIO(self.rfile.read(length)), formats=("PNG", "JPEG", "WEBP", "TIFF")) as image:
                     workflow = imaging.read_workflow(image)
-                validate_acyclic(index_workflow(workflow))
+                validate_acyclic(index_workflow(workflow, allow_missing=True))
                 self.json(200, {"workflow": workflow})
                 return
             if path in {"/api/models/directory", "/api/models/pick"}:
@@ -1578,7 +1633,7 @@ class Handler(BaseHTTPRequestHandler):
                 return
             if path in {"/api/workflows/export", "/api/workflows/export-image"}:
                 graph = request.get("workflow")
-                validate_acyclic(index_workflow(graph))
+                validate_acyclic(index_workflow(graph, allow_missing=True))
                 graph = public_workflow(graph)
                 if path.endswith("/export-image"):
                     raw = request.get("image")
@@ -1593,7 +1648,7 @@ class Handler(BaseHTTPRequestHandler):
                 return
             if path == "/api/workflows":
                 workflow = request.get("workflow")
-                validate_acyclic(index_workflow(workflow))
+                validate_acyclic(index_workflow(workflow, allow_missing=True))
                 try:
                     self.json(200, save_workflow(WORKFLOWS, request.get("folder", ""), request.get("name"),
                                                  public_workflow(workflow),
@@ -1654,8 +1709,11 @@ class Handler(BaseHTTPRequestHandler):
                              for node_id, node in indexed.items() if node["type"] == "seed"}
                     jobs.append({**request, "workflow": graph, "_queued_seeds": seeds,
                                  "_queued_parameters": parameters})
-                runs = RUNS.start_many([lambda task, job=job: execute_run(task, job) for job in jobs],
-                                       count=request.get("all") is True, label=label or "Workflow")
+                with INSTALL_GATE:
+                    if PACK_INSTALLER.status()["state"] == "running":
+                        raise ValueError("Wait for the custom node installation to finish before running a workflow.")
+                    runs = RUNS.start_many([lambda task, job=job: execute_run(task, job) for job in jobs],
+                                           count=request.get("all") is True, label=label or "Workflow")
                 submitted = [{**run.status(), "queuedSeeds": job["_queued_seeds"],
                               "queuedParams": job["_queued_parameters"]}
                              for run, job in zip(runs, jobs, strict=True)]
@@ -1700,6 +1758,7 @@ def main(argv=None):
     cli.add_argument("--no-browser", action="store_true")
     cli.add_argument("--stop-server", action="store_true", help="Stop this project server when idle, without loading nodes")
     cli.add_argument("--console", action="store_true", help="Follow logs when connecting to an existing server")
+    cli.add_argument("--safe-mode", action="store_true", help="Skip all community custom nodes for this start only")
     options = cli.parse_args(argv)
     enable_terminal()
     try:
@@ -1718,6 +1777,8 @@ def main(argv=None):
     except ValueError as exc:
         cli.error(str(exc))
     if running is not None:
+        if options.safe_mode:
+            cli.error("Stop the running SpaghUI server before launching with --safe-mode.")
         remember_server_port(running)
         address = f"http://127.0.0.1:{running}"
         log.info("SpaghUI is already running · %s · Reusing the existing server", address)
@@ -1743,3 +1804,4 @@ def main(argv=None):
             server.serve_forever()
         except KeyboardInterrupt:
             log.info("Server stopped")
+    return getattr(server, "console_restart_code", 0)

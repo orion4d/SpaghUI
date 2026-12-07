@@ -19,7 +19,7 @@ if not exist "%SPAGHUI_PYTHON%" (
     exit /b 1
 )
 
-"%SPAGHUI_PYTHON%" -X utf8 -X faulthandler -u -B app.py --console %*
+"%SPAGHUI_PYTHON%" -X utf8 -X faulthandler -u -B app.py --supervise-console --console %*
 set "SPAGHUI_EXIT=%ERRORLEVEL%"
 popd
 echo.
