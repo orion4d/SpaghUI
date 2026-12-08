@@ -20,7 +20,7 @@ from nodes import ModelFiles, Node
 from node_extensions import Routes
 
 from studio_log import history, log
-from spaghui_app.pack_versions import metadata, pending as pending_version, apply, check_pack_root, begin_trial, finish_trial, rollback
+from spaghui_app.pack_versions import metadata, pending as pending_version, apply, check_pack_root, begin_trial, finish_trial, rollback, transaction_lock
 
 
 def startup_format(message, level=logging.INFO):
@@ -140,6 +140,17 @@ class CustomNodesManager:
         self._write(config)
 
     def load(self, catalog, packages):
+        """Serialize deferred replacement through the end of startup imports."""
+        with self.lock:
+            try:
+                with transaction_lock(self):
+                    self._load_locked(catalog, packages)
+            except (OSError, ValueError) as exc:
+                self.config_error = str(exc)
+                self.startup_safe = True
+                startup_message(f"[Custom Nodes] [FAILED] Startup lock: {exc}", logging.WARNING)
+
+    def _load_locked(self, catalog, packages):
         """Append valid packs after built-ins. Never partially register a pack."""
         with self.lock:
             try:
@@ -222,7 +233,9 @@ class CustomNodesManager:
                         self.loaded[name] = sorted(definitions)
                         startup_result(prefix, f"[OK] ({time.perf_counter() - started:.2f}s, {len(definitions)} node(s))")
                         if item is not None:
-                            try: finish_trial(item)
+                            try:
+                                for recovery in finish_trial(item):
+                                    startup_message(f"[Custom Nodes] {name} ... [BACKUP] {recovery}")
                             except (OSError, ValueError) as exc:
                                 startup_message(f"[Custom Nodes] {name} ... [WARNING] Backup cleanup pending: {exc}", logging.WARNING)
                         break
@@ -302,7 +315,7 @@ class CustomNodesManager:
     def configure(self, payload):
         if not isinstance(payload, dict):
             raise ValueError("Invalid manager request.")
-        with self.lock:
+        with self.lock, transaction_lock(self):
             config = self._read()
             if (set(payload) == {"name", "enabled"} and isinstance(payload["name"], str)
                   and type(payload["enabled"]) is bool):

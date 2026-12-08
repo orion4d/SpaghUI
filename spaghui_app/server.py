@@ -1097,10 +1097,13 @@ def public_workflow(workflow, seeds=None, prefix=""):
     nodes = []
     for node in workflow["nodes"]:
         kind = node_type(node)
-        fields = NODE_DESCRIPTIONS.get(kind, {}).get("fields", {})
-        params = {key: value for key, value in node.get("params", {}).items() if not fields.get(key, {}).get("password")}
+        definition = NODE_DESCRIPTIONS.get(kind)
+        # An absent schema cannot certify any parameter as non-sensitive.
+        fields = definition.get("fields", {}) if definition is not None else {}
+        params = ({key: value for key, value in node.get("params", {}).items()
+                   if not fields.get(key, {}).get("password")} if definition is not None else {})
         node_id = prefix + node["id"]
-        if seeds and node_id in seeds:
+        if definition is not None and seeds and node_id in seeds:
             params["seed"] = seeds[node_id]
             if kind in {"seed", "random_number"}:
                 params["seed_mode"] = "fixed"

@@ -1,11 +1,15 @@
 """Local provenance and deferred pack replacement. No network at startup."""
+from contextlib import contextmanager
+import errno
 import json
+import os
 from pathlib import Path
 import re
 import shutil
 import tempfile
 import threading
 import time
+from uuid import uuid4
 
 
 def plain(path):
@@ -16,6 +20,52 @@ def check_pack_root(manager):
     for path in (manager.root.parent, manager.root):
         if not plain(path):
             raise ValueError('Unsafe custom nodes directory.')
+
+
+@contextmanager
+def transaction_lock(manager, timeout=120):
+    """One OS-owned lock per data directory; never unlink the lock file.
+
+    Cover the whole startup trial, including the import and validation, and
+    serialize other processes publishing pack/config changes. The OS releases
+    the lock when the owning process exits, including abnormal termination.
+    """
+    check_pack_root(manager)
+    directory = manager.root.parent
+    directory.mkdir(parents=True, exist_ok=True)
+    path = directory / 'custom_nodes.lock'
+    if not plain(path):
+        raise ValueError('Unsafe custom nodes lock path.')
+    with path.open('a+b') as handle:
+        handle.seek(0, os.SEEK_END)
+        if handle.tell() == 0:
+            handle.write(b'\0')
+            handle.flush()
+        deadline = time.monotonic() + timeout
+        while True:
+            try:
+                if os.name == 'nt':
+                    import msvcrt
+                    handle.seek(0)
+                    msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+                else:
+                    import fcntl
+                    fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+                break
+            except OSError as exc:
+                if exc.errno not in (errno.EACCES, errno.EAGAIN, errno.EDEADLK):
+                    raise
+                if time.monotonic() >= deadline:
+                    raise ValueError('Another process is updating or loading custom nodes; retry startup.') from exc
+                time.sleep(0.1)
+        try:
+            yield
+        finally:
+            if os.name == 'nt':
+                handle.seek(0)
+                msvcrt.locking(handle.fileno(), msvcrt.LK_UNLCK, 1)
+            else:
+                fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
 
 
 def safe_root(manager):
@@ -72,17 +122,31 @@ def queue(manager, name, folder, expected):
 
 
 def cleanup_backups(item):
-    """Remove only known transaction artifacts, never the active package."""
+    """Archive previous versions outside the transaction and discovery roots.
+
+    A successful import does not prove that the old directory contains only
+    distributed files. Retain the whole directory (including local edits) and
+    use an atomic rename, never overwrite a previous recovery copy.
+    """
+    archived = []
     for backup in [item/'previous', *item.glob('backup-*')]:
         if not plain(backup):
             raise ValueError('Unsafe backup path.')
         if backup.exists():
             if not backup.is_dir(): raise ValueError('Invalid backup directory.')
-            shutil.rmtree(backup)
+            root = item.parent.parent / 'custom_nodes_backups'
+            destination = root / item.name
+            if not all(plain(p) for p in (root, destination)):
+                raise ValueError('Unsafe recovery directory.')
+            destination.mkdir(parents=True, exist_ok=True)
+            recovery = destination / (time.strftime('%Y%m%d-%H%M%S') + '-' + uuid4().hex)
+            backup.rename(recovery)
+            archived.append(recovery)
     for marker in ('expected.json', 'loading', 'validated'):
         (item/marker).unlink(missing_ok=True)
     # Do not delete unexpected files in the transaction directory.
     if not any(item.iterdir()): item.rmdir()
+    return archived
 
 
 def trial(manager, name):
@@ -108,7 +172,7 @@ def finish_trial(item):
     # Record success before removing the rollback copy; cleanup can be retried.
     (item/'validated').touch(exist_ok=True)
     (item/'loading').unlink(missing_ok=True)
-    cleanup_backups(item)
+    return cleanup_backups(item)
 
 
 def rollback(manager, name, item):

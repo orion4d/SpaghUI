@@ -18,7 +18,7 @@ import zipfile
 
 from spaghui_app.registry_browser import NoRedirect, RESERVED, decode
 from studio_log import log
-from spaghui_app.pack_versions import metadata, pending, queue, check_pack_root
+from spaghui_app.pack_versions import metadata, pending, queue, check_pack_root, transaction_lock
 from packaging.requirements import Requirement
 from packaging.utils import canonicalize_name
 from packaging.version import Version
@@ -394,7 +394,7 @@ class PackInstaller:
                 meta = folder / '.spaghui-install.json'
                 meta.write_text(json.dumps({'repository':repo,'version':version,'commit':sha,'source':expected['source'] if expected else payload['source']}, indent=2)+'\n', encoding='utf-8')
                 self.update(stage='Installing pack…')
-                with m.lock:
+                with m.lock, transaction_lock(m):
                     if expected:
                         if name in m._read()['pendingUninstall']: raise ValueError('Pack is pending uninstall.')
                         queue(m, name, folder, expected)

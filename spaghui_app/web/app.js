@@ -37,7 +37,7 @@ let definitions = {};
 // Display-only schemas for unavailable types. Never add these to the real catalog.
 const missingDefinitions = new Map();
 const missingNode = node => Boolean(node && !Object.hasOwn(definitions, node.type));
-const missingMessage = "Node missing. Install or enable its pack and restart SpaghUI.";
+const missingMessage = "Node missing. Install or enable its pack and restart SpaghUI. Parameter values cannot be safely retained while unavailable.";
 function missingDefinition(node) {
   let def = missingDefinitions.get(node.type);
   if (!def) {
@@ -65,9 +65,7 @@ function rememberMissingPorts(data) {
       // Preserve cluster exposure aliases without inventing editable settings.
       for (const key of Array.isArray(node.exposedFields) ? node.exposedFields : []) {
         if (typeof key !== "string" || Object.hasOwn(def.fields, key)) continue;
-        const value = node.params?.[key];
-        const kind = typeof value === "number" ? "number" : typeof value === "boolean" ? "boolean" : "text";
-        def.fields[key] = { label: key, kind, default: value, hidden: true };
+        def.fields[key] = { label: key, kind: "text", default: "", hidden: true };
       }
     }
     for (const [key, value] of Object.entries(valid(node.inputs) ? node.inputs : {})) {
@@ -2748,7 +2746,8 @@ function restoreWorkflow(data, depth = 0) {
     if (!Object.hasOwn(definitions, type)) {
       // Keep the original payload, not a fake native node or guessed defaults.
       const result = structuredClone(node);
-      result.params ??= {};
+      // No trusted schema: never retain unclassified parameter values.
+      result.params = {};
       result.inputs ??= {};
       if (result.mode != null && !["mute", "bypass"].includes(result.mode)) throw new Error("Invalid node mode.");
       for (const value of Object.values(result.inputs)) {
@@ -3794,9 +3793,7 @@ document.addEventListener("copy", event => {
   const picked = nodes.filter(node => selection.has(node.id) || (frame && groupContainsAnchor(frame, node)));
   if (!picked.length && !frame) return;
   function copyNode(node) {
-    const fields = nodeDefinition(node).fields;
-    const params = Object.fromEntries(Object.entries(node.params).filter(([key]) => !fields[key]?.password));
-    const copy = { ...node, params };
+    const copy = { ...node, params: publicNodeParams(node) };
     if (node.type === "cluster") copy.graph = { ...node.graph, nodes: node.graph.nodes.map(copyNode) };
     return copy;
   }
@@ -4493,16 +4490,34 @@ let sessionReady = false;
 let sessionRecovery = false;
 let lastSessionJSON = null;
 
+function publicNodeParams(node) {
+  let type = node.type;
+  // Match restoreWorkflow's legacy resize migration before discarding params.
+  if (typeof type === "string" && type.startsWith("resize_") && !Object.hasOwn(definitions, type) &&
+      definitions.resize_advanced && node.params &&
+      Object.keys(definitions.resize_advanced.fields).every(key => Object.hasOwn(node.params, key))) {
+    type = "resize_advanced";
+  }
+  if (!Object.hasOwn(definitions, type)) return {};
+  const fields = definitions[type].fields ?? {};
+  return Object.fromEntries(Object.entries(node.params ?? {}).filter(([key]) => !fields[key]?.password));
+}
+
 function cleanSessionGraph(graph) {
   const copy = structuredClone(graph);
   for (const node of copy.nodes) {
-    const fields = definitions[node.type]?.fields ?? {};
-    for (const key of Object.keys(node.params ?? {})) {
-      if (fields[key]?.password) delete node.params[key];
-    }
+    node.params = publicNodeParams(node);
     if (node.graph) node.graph = cleanSessionGraph(node.graph);
   }
   return copy;
+}
+
+function cleanStoredSession(raw) {
+  // Sanitize legacy storage before restoration or exposing a recovery download.
+  const state = JSON.parse(raw);
+  if (!Array.isArray(state?.tabs)) throw new Error("Invalid saved session.");
+  for (const item of state.tabs) item.graph = cleanSessionGraph(item.graph);
+  return JSON.stringify(state);
 }
 
 function sessionJSON() {
@@ -4561,15 +4576,20 @@ function preserveFailedSession(raw) {
   sessionRecovery = true;
   const recovery = byId("session-recovery");
   const link = element("a", "", "Download preserved workflow session");
-  const url = URL.createObjectURL(new Blob([raw], { type: "application/json" }));
-  link.href = url;
-  link.download = "SpaghUI-preserved-session.json";
+  let url = null;
+  try {
+    url = URL.createObjectURL(new Blob([cleanStoredSession(raw)], { type: "application/json" }));
+    link.href = url;
+    link.download = "SpaghUI-preserved-session.json";
+  } catch {
+    link.textContent = "Invalid session; a safe recovery download is unavailable.";
+  }
   recovery.replaceChildren(link, button("Replace preserved session", () => {
     if (!window.confirm("Replace the preserved session with the current open workflows? Download it first if you need it.")) return;
     sessionRecovery = false;
     if (!persistSession()) { sessionRecovery = true; return; }
     try { sessionStorage.removeItem(restartSessionKey); } catch {}
-    URL.revokeObjectURL(url);
+    if (url) URL.revokeObjectURL(url);
     recovery.replaceChildren();
     recovery.hidden = true;
   }));
@@ -4581,10 +4601,26 @@ function preserveFailedSession(raw) {
 
 function restoreSession() {
   let raw = null, restart = false;
-  // Storage may be disabled by the browser. Startup must still work.
-  try { raw = sessionStorage.getItem(restartSessionKey); restart = raw !== null; } catch {}
-  if (raw === null) {
-    try { raw = localStorage.getItem(sessionKey); } catch {}
+  // Scrub both durable and restart copies, even when only one is selected.
+  // Malformed legacy data is not re-exported as an unfiltered recovery file.
+  for (const [storageName, key, handoff] of [["sessionStorage", restartSessionKey, true],
+      ["localStorage", sessionKey, false]]) {
+    try {
+      const storage = window[storageName];
+      const saved = storage.getItem(key);
+      if (saved === null) continue;
+      let clean;
+      try { clean = cleanStoredSession(saved); }
+      catch {
+        if (raw === null) { raw = saved; restart = handoff; }
+        continue;
+      }
+      if (raw === null) { raw = clean; restart = handoff; }
+      if (clean !== saved) {
+        try { storage.setItem(key, clean); }
+        catch { storage.removeItem(key); } // Never keep a known unsafe legacy copy.
+      }
+    } catch {} // Storage can be disabled or full.
   }
   if (raw === null) return false;
   try {
