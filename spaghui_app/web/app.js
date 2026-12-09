@@ -333,8 +333,49 @@ function snapshot(tab = activeTab) {
     selected: current ? selected : tab.selected, group: current ? selectedGroup : tab.selectedGroup, path: [...tab.path] };
 }
 
+// Opt-in for ordered, homogeneous indexed input lists. Fixed-index families
+// (including paired image/mask sockets) retain their existing behaviour.
+function compactDynamicInputs(graph, previous) {
+  const oldNodes = new Map((previous?.nodes ?? []).map(node => [node.id, node]));
+  for (const node of graph.nodes ?? []) {
+    const old = oldNodes.get(node.id);
+    if (node.graph) compactDynamicInputs(node.graph, old?.graph);
+    const def = Object.hasOwn(definitions, node.type) ? definitions[node.type] : null;
+    if (!def?.compactDynamicPorts || !def.dynamicPortPattern || !node.inputs) continue;
+    const pattern = new RegExp(def.dynamicPortPattern);
+    const family = def.ports.flatMap(([key]) => {
+      const match = key.match(pattern);
+      return match ? [{ key, match, index: Number(match.groups?.index ?? match[1]) }] : [];
+    });
+    // V1 deliberately supports only one contiguous, optional, homogeneous
+    // family, with no associated fields. Never guess how to move paired ports.
+    if (!family.length || family.some(({ match, index }, i) =>
+      match.groups?.group || index !== i + 1)) continue;
+    const keys = family.map(({ key }) => key);
+    const first = keys[0];
+    if (keys.some(key => !def.optionalPorts.includes(key) || Object.hasOwn(def.fields, key) ||
+      def.portTypes[key] !== def.portTypes[first] ||
+      JSON.stringify(def.acceptedPortTypes?.[key] ?? []) !== JSON.stringify(def.acceptedPortTypes?.[first] ?? []))) continue;
+    if (keys.every(key => JSON.stringify(old?.inputs?.[key]) === JSON.stringify(node.inputs[key]))) continue;
+    const connected = keys.filter(key => Object.hasOwn(node.inputs, key));
+    if (connected.every((key, i) => key === keys[i])) continue;
+    // A group exposure refers to a particular socket, not a list element.
+    // Keep its identity intact until a separate exposure policy is defined.
+    if ((graph.groups ?? []).some(group => (group.ports ?? []).some(port =>
+      port.direction === "in" && port.node === node.id && keys.includes(port.port)))) continue;
+    const values = connected.map(key => node.inputs[key]);
+    for (const key of keys) delete node.inputs[key];
+    values.forEach((value, i) => { node.inputs[keys[i]] = value; });
+  }
+}
+
 function recordChange(before, tab = activeTab) {
-  if (before.graph === JSON.stringify(workflow(tab))) return;
+  const graph = workflow(tab);
+  if (before.graph === JSON.stringify(graph)) return;
+  if (Object.values(definitions).some(def => def.compactDynamicPorts)) {
+    compactDynamicInputs(graph, JSON.parse(before.graph));
+  }
+  if (before.graph === JSON.stringify(graph)) return;
   tab.undo.push(before);
   if (tab.undo.length > 50) tab.undo.shift();
   tab.redo.length = 0;
