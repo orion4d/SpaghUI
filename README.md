@@ -1,10 +1,33 @@
-# SpaghUI · V 0.1.3
+# SpaghUI · V 0.1.4
 
 <img width="2536" height="1300" alt="image" src="https://github.com/user-attachments/assets/e92cda1c-8145-4840-b02e-17090445ad7e" />
 
 SpaghUI is a standalone node editor for image processing. The
 JavaScript interface runs in your browser, and the Python server executes
 workflows locally. TensorRT is optional.
+
+## New in V 0.1.4
+
+The **Custom Nodes Manager** lets you browse the community registry, resolve
+missing nodes in the current workflow, and install native SpaghUI packs from
+stable GitHub releases. Open **Custom Nodes Manager** in SpaghUI to enable,
+disable, uninstall, update or select a previous release of a pack. Restart
+SpaghUI to apply changes.
+
+Community packs live in `data/custom_nodes/`. The Manager caches the catalog for
+offline browsing and retains previous pack folders in
+`data/custom_nodes_backups/` after a successful update. If an updated pack fails
+to load, SpaghUI restores the previous version. To start without community packs,
+run `lancer_windows.bat --safe-mode`.
+
+When a node is unavailable, SpaghUI keeps its connections and the non-sensitive
+parameters identified by its last known field schema. If the schema is unknown,
+SpaghUI protects the original workflow from overwrite and offers a sanitized
+export.
+
+Thanks to tritant for the Manager and the independent community registry.
+[Manager contribution](https://github.com/orion4d/SpaghUI/pull/4) ·
+[Community Registry](https://github.com/tritant/SpaghUI-Registry)
 
 ## New in V 0.1.3
 
