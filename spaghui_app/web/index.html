@@ -11,11 +11,14 @@
   <script src="/anaglyph-presets.js" defer></script>
   <script src="/updates.js" defer></script>
   <script src="/app.js" defer></script>
+  <script src="/custom-nodes-manager.js" defer></script>
+  <link rel="stylesheet" href="/custom-nodes-manager.css">
 </head>
 <body>
   <header class="toolbar">
     <img class="brand" src="/logonode.svg" width="109" height="42" alt="SpaghUI Node Engine">
     <div class="actions">
+      <button id="custom-nodes-manager-open" type="button" aria-haspopup="dialog">Manager</button>
       <button id="open" disabled>Open</button><button id="save" disabled>Save</button>
       <button id="export-workflow" type="button" popovertarget="workflow-export" disabled>Export</button>
     </div>

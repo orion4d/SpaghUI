@@ -1,0 +1,100 @@
+#custom-nodes-manager {
+  width: min(860px, calc(100vw - 32px)); max-height: 85vh;
+  padding: 18px; color: inherit; background: var(--panel); border: 1px solid var(--line);
+  border-radius: 8px; overflow: auto;
+}
+#custom-nodes-manager::backdrop { background: #0d131fb3; }
+#custom-nodes-manager header, #custom-nodes-manager footer, #custom-nodes-manager .manager-controls {
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+}
+#custom-nodes-manager header h2 { margin: 0 auto 0 0; font-size: 18px; }
+#custom-nodes-manager footer { justify-content: flex-end; margin-top: 12px; }
+#custom-nodes-manager .manager-controls input { flex: 1; min-width: 150px; }
+#custom-nodes-manager .manager-hint { color: var(--muted); font-size: 12px; margin: 6px 0; overflow-wrap: anywhere; }
+#custom-nodes-manager .manager-packs { min-height: 130px; max-height: 45vh; overflow-y: auto; }
+#custom-nodes-manager .manager-pack { display: flex; align-items: flex-start; gap: 12px; padding: 12px 0; border-top: 1px solid var(--line); }
+#custom-nodes-manager .manager-pack > div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+#custom-nodes-manager [data-packs] > .manager-pack { align-items: center; }
+#custom-nodes-manager [data-packs] > .manager-pack > button { flex: 0 0 auto; white-space: nowrap; }
+#custom-nodes-manager .manager-error { color: #f0a5ac; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* Display-only nodes: keep the original graph visible when its pack is absent. */
+#custom-nodes-manager .manager-pack[data-failed="true"] strong { color: #ff858e; }
+.node[data-missing="true"] {
+  --node-accent: #ed666f; border-color: #ed666f; background: #472b34;
+}
+.node[data-missing="true"] .node-title {
+  border-bottom-color: #ed666f; background: #7a303b; color: #fff0f1;
+}
+.node[data-missing="true"].selected { outline: 1px solid #ff9aa1; }
+.manager-missing-hint { color: #ffb1b8; font-size: 12px; margin: 6px; overflow-wrap: anywhere; }
+
+#custom-nodes-manager .manager-uninstall:not(:disabled) { color: #ff858e; }
+
+#custom-nodes-manager .manager-tabs { display: flex; gap: 6px; margin: 12px 0 8px; border-bottom: 1px solid var(--line); padding-bottom: 8px; }
+#custom-nodes-manager .manager-tabs button[aria-pressed="true"] { border-color: var(--accent); background: #34475c; }
+#custom-nodes-manager .manager-tabs button[aria-pressed="false"] { background: transparent; color: var(--muted); }
+#custom-nodes-manager [hidden] { display: none !important; }
+#custom-nodes-manager .manager-description { margin: 6px 0; overflow-wrap: anywhere; }
+#custom-nodes-manager .manager-registry-links { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 6px 16px; font-size: 12px; }
+#custom-nodes-manager .manager-registry-links a { color: var(--accent); }
+#custom-nodes-manager .manager-node-list { min-width: 130px; max-width: 100%; color: var(--muted); }
+#custom-nodes-manager .manager-node-list summary { cursor: pointer; }
+#custom-nodes-manager .manager-node-list ul { margin: 6px 0; padding-left: 18px; }
+#custom-nodes-manager .manager-version-warning { color: #e6c987; font-size: 12px; margin: 6px 0; }
+#custom-nodes-manager [data-registry-error]:empty { display: none; }
+#custom-nodes-manager .manager-install-toolbar { margin: 8px 0; }
+#custom-nodes-manager .manager-url-panel { padding: 10px; border: 1px solid var(--line); border-radius: 4px; margin-bottom: 10px; }
+#custom-nodes-manager .manager-url-panel label { display: block; margin: 6px 0; font-size: 12px; }
+#custom-nodes-manager .manager-url-panel input:not([type="checkbox"]) { display: block; width: 100%; margin-top: 4px; box-sizing: border-box; }
+#custom-nodes-manager [data-install-error]:empty { display: none; }
+#custom-nodes-manager [data-install-error] { max-height: 150px; overflow: auto; }
+
+#custom-nodes-manager .manager-progress { border: 1px solid var(--line); border-radius: 5px; padding: 10px 12px; margin: 8px 0; }
+#custom-nodes-manager .manager-progress strong { font-size: 13px; overflow-wrap: anywhere; }
+#custom-nodes-manager .manager-progress progress { display: block; width: 100%; height: 7px; margin: 8px 0; accent-color: var(--accent); }
+#custom-nodes-manager .manager-progress ol { list-style: none; padding: 0; margin: 6px 0 0; font-size: 12px; color: var(--muted); }
+#custom-nodes-manager .manager-progress li { margin: 3px 0; }
+#custom-nodes-manager .manager-progress li::before { display: inline-block; width: 1.5em; content: "·"; }
+#custom-nodes-manager .manager-progress li[data-state="done"]::before { content: "✓"; color: #9ae5c5; }
+#custom-nodes-manager .manager-progress li[data-state="running"]::before { content: "…"; color: var(--accent); }
+#custom-nodes-manager .manager-progress li[data-state="failed"]::before { content: "×"; color: #ff858e; }
+#custom-nodes-manager .manager-progress[data-state="failed"] strong { color: #ff858e; }
+#custom-nodes-manager .manager-progress[data-state="done"] strong { color: #9ae5c5; }
+#custom-nodes-manager [data-restart-status] { flex: 1; }
+#custom-nodes-manager [data-restart]:not(:disabled) { border-color: var(--accent); }
+
+/* Release selection directly on each Registry card. */
+#custom-nodes-manager .manager-registry-pack { align-items: center; }
+#custom-nodes-manager .manager-registry-pack > .manager-registry-actions { flex: 0 0 380px; min-width: 0; max-width: 100%; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+#custom-nodes-manager .manager-registry-version-row { display: flex; flex-wrap: nowrap; justify-content: flex-end; gap: 6px; align-items: center; width: 100%; }
+#custom-nodes-manager .manager-registry-version-row select { box-sizing: border-box; flex: 1 1 230px; min-width: 0; max-width: 100%; }
+#custom-nodes-manager .manager-registry-version-row button { flex: 0 0 auto; white-space: nowrap; }
+#custom-nodes-manager .manager-registry-actions > .manager-hint { margin: 0; text-align: right; }
+#custom-nodes-manager .manager-registry-actions > .manager-hint:empty { display: none; }
+@media (max-width: 620px) {
+  #custom-nodes-manager .manager-registry-pack { flex-wrap: wrap; }
+  #custom-nodes-manager .manager-registry-pack > .manager-registry-actions { flex: 1 1 100%; align-items: flex-start; }
+  #custom-nodes-manager .manager-registry-version-row { justify-content: flex-start; }
+  #custom-nodes-manager .manager-registry-actions > .manager-hint { text-align: left; }
+}
+
+/* Only stack controls when the available viewport is genuinely narrow. */
+@media (max-width: 440px) {
+  #custom-nodes-manager .manager-registry-version-row { flex-wrap: wrap; }
+  #custom-nodes-manager .manager-registry-version-row select { flex-basis: 100%; }
+  #custom-nodes-manager [data-packs] > .manager-pack { flex-wrap: wrap; }
+  #custom-nodes-manager [data-packs] > .manager-pack > div { flex-basis: 100%; }
+}
+
+/* Shared update indication in Installed and Registry. */
+#custom-nodes-manager .manager-update-available { color: #efb65c; font-size: 12px; font-weight: 600; margin: 6px 0; overflow-wrap: anywhere; }
+#custom-nodes-manager .manager-update-available:empty { display: none; }
+#custom-nodes-manager .manager-update-count { display: inline-block; margin-left: 6px; padding: 1px 5px; border-radius: 9px; background: #65481f; color: #ffcf83; font-size: 11px; font-weight: 600; line-height: 1.3; }
+
+/* Missing view reuses the Registry cards and version controls. */
+#custom-nodes-manager .manager-missing-count { display: inline-block; margin-left: 6px; padding: 1px 5px; border-radius: 9px; background: #66303a; color: #ffb1b8; font-size: 11px; font-weight: 600; }
+#custom-nodes-manager .manager-missing-types { color: #ff858e; font-size: 12px; font-weight: 600; margin: 6px 0; overflow-wrap: anywhere; }
+#custom-nodes-manager .manager-missing-unresolved { border-top: 1px solid var(--line); padding: 12px 0; overflow-wrap: anywhere; }
+#custom-nodes-manager .manager-missing-unresolved strong { color: #ff858e; }
+#custom-nodes-manager .manager-missing-unresolved ul { margin: 6px 0; padding-left: 18px; }

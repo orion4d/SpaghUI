@@ -34,6 +34,55 @@ let tabNumber = 0;
 let menuPosition;
 let menuWire = null;
 let definitions = {};
+let knownSchemas = {};
+// Display-only schemas for unavailable types. Never add these to the real catalog.
+const missingDefinitions = new Map();
+const missingNode = node => Boolean(node && !Object.hasOwn(definitions, node.type));
+const missingMessage = "Node missing. Install or enable its pack and restart SpaghUI.";
+const unknownSchemaMessage = "Unknown node schema: original workflow protected. Export a sanitized copy, then close this tab and reopen the original after enabling the pack.";
+function missingDefinition(node) {
+  let def = missingDefinitions.get(node.type);
+  if (!def) {
+    def = { name: node.type, category: "Unavailable", description: missingMessage + (Object.hasOwn(knownSchemas, node.type)
+        ? " Known non-sensitive parameters are retained." : " " + unknownSchemaMessage),
+      missing: true, fields: Object.create(null), ports: [], outputs: [],
+      portTypes: Object.create(null), outputTypes: Object.create(null), optionalPorts: [] };
+    missingDefinitions.set(node.type, def);
+  }
+  return def;
+}
+function rememberMissingPorts(data) {
+  // Old workflows do not carry a schema; recover only information actually saved.
+  const valid = value => value && typeof value === "object" && !Array.isArray(value);
+  const byId = new Map(data.nodes.filter(valid).map(node => [node.id, node]));
+  const add = (node, key, out) => {
+    if (!missingNode(node) || typeof node.type !== "string" || typeof key !== "string" || !key) return;
+    const def = missingDefinition(node);
+    const ports = out ? def.outputs : def.ports;
+    if (!ports.some(([port]) => port === key)) ports.push([key, key]);
+    (out ? def.outputTypes : def.portTypes)[key] = "any";
+  };
+  for (const node of byId.values()) {
+    if (missingNode(node) && typeof node.type === "string") {
+      const def = missingDefinition(node);
+      // Preserve cluster exposure aliases without inventing editable settings.
+      for (const key of Array.isArray(node.exposedFields) ? node.exposedFields : []) {
+        if (typeof key !== "string" || Object.hasOwn(def.fields, key)) continue;
+        def.fields[key] = { label: key, kind: "text", default: "", hidden: true };
+      }
+    }
+    for (const [key, value] of Object.entries(valid(node.inputs) ? node.inputs : {})) {
+      add(node, key, false);
+      const source = connection(value);
+      add(byId.get(source?.node), source?.port, true);
+    }
+  }
+  for (const group of Array.isArray(data.groups) ? data.groups : []) {
+    for (const port of Array.isArray(group?.ports) ? group.ports : []) {
+      if (port && ["in", "out"].includes(port.direction)) add(byId.get(port.node), port.port, port.direction === "out");
+    }
+  }
+}
 let catalog = [];
 let nodes = [];
 let groups = [];
@@ -207,7 +256,8 @@ function renderTabs() {
     const item = button(tab.label, () => switchTab(tab), "workflow-tab");
     item.setAttribute("role", "tab");
     item.setAttribute("aria-selected", String(tab === activeTab));
-    item.title = tab.label;
+    item.title = tab.protectedOriginal || hasUnknownSchema(workflow(tab))
+      ? `${tab.label} · ${unknownSchemaMessage}` : tab.label;
     const close = button("×", () => closeTab(tab), "tab-close");
     close.setAttribute("aria-label", `Close ${tab.label}`);
     close.title = close.getAttribute("aria-label");
@@ -410,6 +460,10 @@ function primitiveMode(node, port) {
 
 function link(from, node, port) {
   const source = nodeById(from.node);
+  if (missingNode(source) || missingNode(node)) {
+    notice(missingMessage, true);
+    return false;
+  }
   if (!compatible(source, from.port, node, port)) {
     notice("These ports accept different types.", true);
     return false;
@@ -522,7 +576,7 @@ function previewButton(node, key, name) {
   const label = name ? `Preview ${name} · ${nodeDefinition(node).name}` : "Preview this node";
   preview.setAttribute("aria-label", label);
   preview.title = label;
-  preview.disabled = nodeMode(node) === "mute";
+  preview.disabled = missingNode(node) || nodeMode(node) === "mute";
   return preview;
 }
 
@@ -531,7 +585,7 @@ function nodeActivation(node) {
   const inGroup = nodeInBypassedGroup(node);
   const label = inGroup ? "Controlled by the group" : active ? "Disable node" : "Enable node";
   const control = eyeButton(active, label, () => changeNodeModes([node], active ? "bypass" : null), "node-activation");
-  control.disabled = inGroup;
+  control.disabled = inGroup || missingNode(node);
   return control;
 }
 
@@ -1804,6 +1858,7 @@ function visibleNodeFields(node, def) {
 
 function renderFields(host, body) {
   const hostDef = nodeDefinition(host);
+  if (hostDef.missing) return;
   if (hostDef.editor === "dynamic-splitter") {
     body.append(renderSplitterControls(host));
     return;
@@ -1815,7 +1870,7 @@ function renderFields(host, body) {
   const fields = visibleNodeFields(host, hostDef)
     .filter(([key]) => hostDef.editor !== "checkpoint" || key !== "path")
     .map(([key, spec]) => ({ target: host, key, spec, label: spec.label }));
-  if (host.type === "cluster") fields.push(...exposedClusterFields(host));
+  if (host.type === "cluster") fields.push(...[...exposedClusterFields(host)].filter(field => !missingNode(field.target)));
   if (!fields.length) return;
   const labels = new Map();
   for (const { label } of fields) labels.set(label, (labels.get(label) ?? 0) + 1);
@@ -2210,6 +2265,7 @@ function renderGraph() {
     card.dataset.category = def.category;
     if (mode) card.dataset.mode = mode;
     if (def.editor) card.dataset.editor = def.editor;
+    if (def.missing) card.dataset.missing = "true";
     setBoxPosition(card, node.x, node.y);
     card.classList.toggle("collapsed", Boolean(node.collapsed));
     if (!node.collapsed) setNodeSize(card, node);
@@ -2223,7 +2279,7 @@ function renderGraph() {
     }, "node-fold");
     fold.setAttribute("aria-label", node.collapsed ? "Expand node" : "Collapse node");
     fold.setAttribute("aria-expanded", String(!node.collapsed));
-    const caption = element("span", "node-caption", def.name);
+    const caption = element("span", "node-caption", def.missing ? `${def.name} · Node missing` : def.name);
     title.append(fold, nodeActivation(node), caption);
     if (def.editor === "preview") title.append(renderPreviewExport(node));
     caption.title = "Double-click to rename the node";
@@ -2264,9 +2320,10 @@ function renderGraph() {
       continue;
     }
     const body = element("div", "node-body");
+    if (def.missing) body.append(element("p", "manager-missing-hint", def.description));
     const extension = renderNodeWeb(node, def);
     for (const [key, name] of def.ports) {
-      if (extension?.replaceFields || !Object.hasOwn(def.fields, key)) body.append(renderPort(node, key, name));
+      if (def.missing || extension?.replaceFields || !Object.hasOwn(def.fields, key)) body.append(renderPort(node, key, name));
     }
     if (def.editor === "checkpoint") {
       const picker = renderCheckpointPicker(node);
@@ -2541,6 +2598,11 @@ function showProperties() {
   }
   const def = nodeDefinition(node);
   panel.append(element("strong", "", def.name));
+  if (def.missing) {
+    panel.append(element("p", "manager-missing-hint", def.description));
+    panel.append(button("Delete", removeSelected));
+    return;
+  }
   if (def.editor === "asset") {
     panel.append(element("p", "hint", summary(node)));
     panel.append(button("Import Image", () => pickImage(node)));
@@ -2669,21 +2731,38 @@ function restoreWorkflow(data, depth = 0) {
   if (data?.version !== 1 || !Array.isArray(data.nodes) || data.nodes.length > 100 || depth > maxClusterDepth) {
     throw new Error("Invalid workflow format.");
   }
+  rememberMissingPorts(data);
   const ids = new Set();
   const record = value => value !== null && typeof value === "object" && !Array.isArray(value);
   const restored = data.nodes.map(node => {
     let type = node?.type;
     if (typeof type === "string" && type.startsWith("resize_") && !Object.hasOwn(definitions, type) &&
-        node.params && Object.keys(definitions.resize_advanced.fields).every(key => Object.hasOwn(node.params, key))) {
+        definitions.resize_advanced && node.params && Object.keys(definitions.resize_advanced.fields).every(key => Object.hasOwn(node.params, key))) {
       type = "resize_advanced";
     }
     if (!record(node) || typeof node.id !== "string" || !/^[a-zA-Z0-9_-]{1,48}$/.test(node.id) || ids.has(node.id) ||
-        typeof type !== "string" || !Object.hasOwn(definitions, type) ||
+        typeof type !== "string" || !/^[a-zA-Z0-9_-]{1,48}$/.test(type) ||
         (node.params !== undefined && !record(node.params)) || (node.inputs !== undefined && !record(node.inputs)) ||
         !Number.isFinite(node.x) || !Number.isFinite(node.y)) {
       throw new Error("Invalid node in the workflow.");
     }
     ids.add(node.id);
+    if (!Object.hasOwn(definitions, type)) {
+      // Keep the original payload, not a fake native node or guessed defaults.
+      const result = structuredClone(node);
+      // Use only field declarations recorded by the server, not the placeholder UI.
+      result.params = publicNodeParams(node);
+      result.inputs ??= {};
+      if (result.mode != null && !["mute", "bypass"].includes(result.mode)) throw new Error("Invalid node mode.");
+      for (const value of Object.values(result.inputs)) {
+        if (value == null) continue;
+        const source = connection(value);
+        if (typeof source?.node !== "string" || typeof source.port !== "string") {
+          throw new Error("The workflow contains an invalid connection.");
+        }
+      }
+      return result;
+    }
     const result = newNode(type, node.x, node.y, node.id);
     if (definitions[type].editor === "asset" && !Object.hasOwn(node.params ?? {}, "asset")) result.params.asset = "demo";
     result.params = { ...result.params, ...node.params };
@@ -2732,6 +2811,7 @@ function restoreWorkflow(data, depth = 0) {
   const sources = new Map(restored.map(node => [node.id, node]));
   for (const node of restored) {
     for (const [port, value] of Object.entries(node.inputs)) {
+      if (value == null && missingNode(node)) continue;
       const { node: source, port: output } = connection(value);
       if (!compatible(sources.get(source), output, node, port)) {
         throw new Error("The workflow contains an invalid connection.");
@@ -2797,7 +2877,10 @@ function showWorkflow(data, label, version = null, folder = "") {
     restoreCachedPreviews(tab);
   } else tab = addTab(label, restored);
   if (version) tab.saved = { name: label.normalize("NFC"), version, folder };
-  notice(`Opened workflow ${label}.`);
+  tab.protectedOriginal = hasUnknownSchema(restored);
+  renderTabs();
+  if (tab.protectedOriginal) notice(unknownSchemaMessage, true);
+  else notice(`Opened workflow ${label}.`);
 }
 
 async function openWorkflowImage(file) {
@@ -2809,6 +2892,10 @@ async function openWorkflowImage(file) {
 }
 
 function openSaveDialog() {
+  if (activeTab.protectedOriginal || hasUnknownSchema(workflow())) {
+    notice(unknownSchemaMessage, true);
+    return;
+  }
   saveTab = activeTab;
   workflowName.value = saveTab.label;
   byId("workflow-destination").value = saveTab.saved?.folder ?? workflowFolder;
@@ -2830,6 +2917,10 @@ byId("save-form").addEventListener("submit", async event => {
   if (submit.disabled) return;
   const tab = saveTab;
   const graph = workflow(tab);
+  if (tab.protectedOriginal || hasUnknownSchema(graph)) {
+    byId("save-feedback").textContent = unknownSchemaMessage;
+    return;
+  }
   const snapshot = JSON.stringify(graph);
   const name = workflowName.value;
   const destination = byId("workflow-destination");
@@ -2840,7 +2931,7 @@ byId("save-form").addEventListener("submit", async event => {
   try {
     const response = await fetch("/api/workflows", {
       method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name, folder, workflow: graph, expected })
+      body: JSON.stringify({ name, folder, workflow: cleanSessionGraph(graph), expected })
     });
     const result = await response.json();
     if (response.status === 409) {
@@ -2949,7 +3040,8 @@ async function captureWorkflowCanvas() {
 
 async function exportWorkflow(png) {
   const tab = activeTab;
-  const graph = JSON.parse(JSON.stringify(workflow(tab)));
+  const graph = cleanSessionGraph(workflow(tab));
+  const sanitizedCopy = tab.protectedOriginal || hasUnknownSchema(graph);
   byId("workflow-export").hidePopover();
   const button = byId("export-workflow");
   button.disabled = true;
@@ -2958,8 +3050,8 @@ async function exportWorkflow(png) {
     const response = await request(`/api/workflows/export${png ? "-image" : ""}`, {
       method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ workflow: graph, image }),
     });
-    download(await response.blob(), `${tab.label.replace(/[<>:"/\\|?*]/g, "_")}.${png ? "png" : "json"}`);
-    notice(png ? "Canvas PNG exported." : "Workflow JSON exported.");
+    download(await response.blob(), `${tab.label.replace(/[<>:"/\\|?*]/g, "_")}${sanitizedCopy ? "-sanitized" : ""}.${png ? "png" : "json"}`);
+    notice(sanitizedCopy ? "Sanitized copy exported. Original unchanged." : png ? "Canvas PNG exported." : "Workflow JSON exported.");
   } catch (error) { notice(error.message, true); }
   finally { button.disabled = false; }
 }
@@ -3199,6 +3291,11 @@ function runEffects(status) {
 }
 
 async function render(target = null, save = false, output = undefined, batch = {}) {
+  const unavailable = [...graphNodes(workflow())].find(({ node }) => missingNode(node));
+  if (unavailable) {
+    notice(`${unavailable.node.type}: ${missingMessage}`, true);
+    return;
+  }
   const previewNode = target && nodeById(target);
   if (previewNode && nodeDefinition(previewNode).editor === "preview") {
     const tab = activeTab;
@@ -3712,9 +3809,7 @@ document.addEventListener("copy", event => {
   const picked = nodes.filter(node => selection.has(node.id) || (frame && groupContainsAnchor(frame, node)));
   if (!picked.length && !frame) return;
   function copyNode(node) {
-    const fields = definitions[node.type].fields;
-    const params = Object.fromEntries(Object.entries(node.params).filter(([key]) => !fields[key]?.password));
-    const copy = { ...node, params };
+    const copy = { ...node, params: publicNodeParams(node) };
     if (node.type === "cluster") copy.graph = { ...node.graph, nodes: node.graph.nodes.map(copyNode) };
     return copy;
   }
@@ -3740,6 +3835,7 @@ document.addEventListener("paste", event => {
     return;
   }
   try {
+    rememberMissingPorts(data);
     const restored = restoreWorkflow({
       version: 1, nodes: data.nodes.map(node => ({ ...node, inputs: {} })), groups: data.groups,
     }, activeTab.path.length);
@@ -4410,16 +4506,54 @@ let sessionReady = false;
 let sessionRecovery = false;
 let lastSessionJSON = null;
 
+function schemaType(node) {
+  let type = node.type;
+  // Match restoreWorkflow's legacy resize migration before discarding params.
+  if (typeof type === "string" && type.startsWith("resize_") && !Object.hasOwn(definitions, type) &&
+      definitions.resize_advanced && node.params &&
+      Object.keys(definitions.resize_advanced.fields).every(key => Object.hasOwn(node.params, key))) {
+    type = "resize_advanced";
+  }
+  return type;
+}
+
+function hasUnknownSchema(graph) {
+  return graph.nodes.some(node => {
+    const type = schemaType(node);
+    return (!Object.hasOwn(definitions, type) && !Object.hasOwn(knownSchemas, type)) ||
+      (type === "cluster" && hasUnknownSchema(node.graph));
+  });
+}
+
+function publicNodeParams(node) {
+  const type = schemaType(node);
+  if (Object.hasOwn(definitions, type)) {
+    const fields = definitions[type].fields ?? {};
+    return Object.fromEntries(Object.entries(node.params ?? {}).filter(([key]) => !fields[key]?.password));
+  }
+  const fields = Object.hasOwn(knownSchemas, type) ? knownSchemas[type] : {};
+  return Object.fromEntries(Object.entries(node.params ?? {}).filter(([key]) =>
+    Object.hasOwn(fields, key) && fields[key] === false));
+}
+
 function cleanSessionGraph(graph) {
   const copy = structuredClone(graph);
   for (const node of copy.nodes) {
-    const fields = definitions[node.type]?.fields ?? {};
-    for (const key of Object.keys(node.params ?? {})) {
-      if (fields[key]?.password) delete node.params[key];
-    }
+    node.params = publicNodeParams(node);
     if (node.graph) node.graph = cleanSessionGraph(node.graph);
   }
   return copy;
+}
+
+function cleanStoredSession(raw) {
+  // Sanitize legacy storage before restoration or exposing a recovery download.
+  const state = JSON.parse(raw);
+  if (!Array.isArray(state?.tabs)) throw new Error("Invalid saved session.");
+  for (const item of state.tabs) {
+    item.protectedOriginal = item.protectedOriginal === true || hasUnknownSchema(item.graph);
+    item.graph = cleanSessionGraph(item.graph);
+  }
+  return JSON.stringify(state);
 }
 
 function sessionJSON() {
@@ -4432,6 +4566,7 @@ function sessionJSON() {
       const serialized = JSON.stringify(graph);
       return { label: tab.label, graph: clean, saved: tab.saved,
         dirty: serialized !== tab.snapshot,
+        protectedOriginal: tab.protectedOriginal === true || hasUnknownSchema(graph),
         path: tab.path, views: [...tab.views] };
     }),
   });
@@ -4478,15 +4613,20 @@ function preserveFailedSession(raw) {
   sessionRecovery = true;
   const recovery = byId("session-recovery");
   const link = element("a", "", "Download preserved workflow session");
-  const url = URL.createObjectURL(new Blob([raw], { type: "application/json" }));
-  link.href = url;
-  link.download = "SpaghUI-preserved-session.json";
+  let url = null;
+  try {
+    url = URL.createObjectURL(new Blob([cleanStoredSession(raw)], { type: "application/json" }));
+    link.href = url;
+    link.download = "SpaghUI-preserved-session.json";
+  } catch {
+    link.textContent = "Invalid session; a safe recovery download is unavailable.";
+  }
   recovery.replaceChildren(link, button("Replace preserved session", () => {
     if (!window.confirm("Replace the preserved session with the current open workflows? Download it first if you need it.")) return;
     sessionRecovery = false;
     if (!persistSession()) { sessionRecovery = true; return; }
     try { sessionStorage.removeItem(restartSessionKey); } catch {}
-    URL.revokeObjectURL(url);
+    if (url) URL.revokeObjectURL(url);
     recovery.replaceChildren();
     recovery.hidden = true;
   }));
@@ -4498,10 +4638,26 @@ function preserveFailedSession(raw) {
 
 function restoreSession() {
   let raw = null, restart = false;
-  // Storage may be disabled by the browser. Startup must still work.
-  try { raw = sessionStorage.getItem(restartSessionKey); restart = raw !== null; } catch {}
-  if (raw === null) {
-    try { raw = localStorage.getItem(sessionKey); } catch {}
+  // Scrub both durable and restart copies, even when only one is selected.
+  // Malformed legacy data is not re-exported as an unfiltered recovery file.
+  for (const [storageName, key, handoff] of [["sessionStorage", restartSessionKey, true],
+      ["localStorage", sessionKey, false]]) {
+    try {
+      const storage = window[storageName];
+      const saved = storage.getItem(key);
+      if (saved === null) continue;
+      let clean;
+      try { clean = cleanStoredSession(saved); }
+      catch {
+        if (raw === null) { raw = saved; restart = handoff; }
+        continue;
+      }
+      if (raw === null) { raw = clean; restart = handoff; }
+      if (clean !== saved) {
+        try { storage.setItem(key, clean); }
+        catch { storage.removeItem(key); } // Never keep a known unsafe legacy copy.
+      }
+    } catch {} // Storage can be disabled or full.
   }
   if (raw === null) return false;
   try {
@@ -4514,6 +4670,7 @@ function restoreSession() {
     for (const { item, graph } of restored) {
       const tab = addTab(String(item.label || "Workflow"), graph);
       tab.saved = item.saved;
+      tab.protectedOriginal = item.protectedOriginal === true || hasUnknownSchema(graph);
       // Older restart snapshots did not preserve the dirty flag.
       if (item.dirty !== false) tab.snapshot = "";
       const savedViews = new Map((Array.isArray(item.views) ? item.views : []).filter(entry =>
@@ -4538,6 +4695,8 @@ function restoreSession() {
     if (persistSession() && restart) {
       try { sessionStorage.removeItem(restartSessionKey); } catch {}
     }
+    renderTabs();
+    if (tabs.some(tab => tab.protectedOriginal)) notice(unknownSchemaMessage, true);
     return true;
   } catch {
     preserveFailedSession(raw);
@@ -4782,6 +4941,8 @@ async function initialize() {
   try { initializePanelLayout(false); }
   finally { document.querySelector("main").style.removeProperty("visibility"); }
   definitions = await (await request("/api/nodes")).json();
+  try { knownSchemas = await (await request("/api/node-schemas")).json(); }
+  catch { knownSchemas = {}; } // Fail closed on older servers or unavailable cache.
   const firstCategory = "Input and Output";
   const utilityGroups = ["Workflow", "Clipboard", "Values", "Math", "Conversions", "Text", "Colors",
     "Random", "Directories"];

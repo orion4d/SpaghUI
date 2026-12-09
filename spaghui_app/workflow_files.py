@@ -124,7 +124,7 @@ def save_in(root, folder, name, workflow, expected=None):
     return {**result, "folder": folder, "path": "/".join(filter(None, ("workflow", folder, result["name"] + ".json")))}
 
 
-def manage(root, request):
+def manage(root, request, *, sanitize=None):
     action, folder = request.get("action"), request.get("folder", "")
     with LOCK:
         directory = folder_path(root, folder)
@@ -170,5 +170,7 @@ def manage(root, request):
         if action == "copy":
             workflow = read(directory, source.stem)["workflow"]
             workflow["cacheId"] = uuid4().hex
+            if sanitize is not None:
+                workflow = sanitize(workflow)
             return save_in(root, folder, name, workflow)
         raise ValueError("Unknown workflow action.")

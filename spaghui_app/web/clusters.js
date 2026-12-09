@@ -10,6 +10,7 @@ let clusterPortMenu = null;
 function* clusterWidgetMatches(cluster, entries) {
   const byId = new Map(entries.map(entry => [entry.id, entry]));
   for (const node of cluster.graph?.nodes ?? []) {
+    if (missingNode(node)) continue; // An unavailable node cannot supply a cluster widget.
     for (const [key, value] of Object.entries(node.inputs)) {
       const source = connection(value);
       const entry = byId.get(source?.node);
@@ -64,7 +65,7 @@ function clusterOwner() {
 function canExposeField(node, key, spec) {
   return spec && !spec.password && exposableFieldKinds.has(spec.kind ?? "number") &&
     !clusterPorts.has(node.type) &&
-    !customFieldEditors.has(definitions[node.type].editor) &&
+    !customFieldEditors.has(nodeDefinition(node).editor) &&
     !(node.type === "curves_pro" && key === "all_curves_json");
 }
 
@@ -153,7 +154,7 @@ function fieldExposureMenu(row, node, key, label) {
 }
 
 function nodeDefinition(node) {
-  const definition = definitions[node?.type];
+  const definition = node && (Object.hasOwn(definitions, node.type) ? definitions[node.type] : missingDefinition(node));
   if (definition?.dynamicPortPattern) {
     const pattern = new RegExp(definition.dynamicPortPattern);
     const used = Object.keys(node.inputs ?? {}).map(key => key.match(pattern)).filter(Boolean);
