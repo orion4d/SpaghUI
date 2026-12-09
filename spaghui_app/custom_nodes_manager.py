@@ -62,6 +62,8 @@ class CustomNodesManager:
         self.startup_safe = False
         self.forced_safe = os.environ.get("SPAGHUI_SAFE_MODE") == "1"
         self.config_error = ""
+        self.schema_path = self.root.parent / "custom_nodes_schemas.json"
+        self.known_schemas = {}
 
     def _read(self):
         try:
@@ -95,6 +97,59 @@ class CustomNodesManager:
             temp.replace(self.config)
         finally:
             temp.unlink(missing_ok=True)
+
+    def _read_schemas(self):
+        """Only trust locally recorded, validated field declarations, never workflow data."""
+        self.known_schemas = {}
+        try:
+            if self.schema_path.is_symlink() or is_junction(self.schema_path):
+                raise ValueError("Unsafe node schema cache path.")
+            data = json.loads(self.schema_path.read_text(encoding="utf-8"))
+            if (not isinstance(data, dict) or data.get("version") != 1
+                    or not isinstance(data.get("nodes"), dict)):
+                raise ValueError("Invalid node schema cache.")
+            for kind, fields in data["nodes"].items():
+                if (not IDENTIFIER.fullmatch(kind) or not isinstance(fields, dict)
+                        or any(type(flag) is not bool for flag in fields.values())):
+                    raise ValueError("Invalid cached field declaration.")
+            self.known_schemas = data["nodes"]
+        except FileNotFoundError:
+            pass
+        except (OSError, ValueError) as exc:
+            startup_message(f"[Custom Nodes] Schema cache unavailable: {exc}", logging.WARNING)
+
+    def _remember_schemas(self, schemas):
+        """Called under the startup transaction lock, after complete pack validation."""
+        updated = {**self.known_schemas, **schemas}
+        if updated == self.known_schemas:
+            return
+        temporary = None
+        try:
+            if self.schema_path.is_symlink() or is_junction(self.schema_path):
+                raise ValueError("Unsafe node schema cache path.")
+            with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=self.schema_path.parent,
+                                             prefix=".schemas-", suffix=".tmp", delete=False) as handle:
+                temporary = Path(handle.name)
+                json.dump({"version": 1, "nodes": updated}, handle, ensure_ascii=False)
+                handle.flush()
+                os.fsync(handle.fileno())
+            temporary.replace(self.schema_path)
+        except (OSError, ValueError) as exc:
+            # Do not keep trusting an older declaration after a schema changes.
+            self.known_schemas = {}
+            try:
+                self.schema_path.unlink(missing_ok=True)
+            except OSError:
+                pass
+            startup_message(f"[Custom Nodes] Could not persist node schemas: {exc}", logging.WARNING)
+        else:
+            self.known_schemas = updated
+        finally:
+            if temporary is not None:
+                try:
+                    temporary.unlink(missing_ok=True)
+                except OSError:
+                    pass
 
     def _folders(self):
         # Do not execute packages, follow symlinks, or recurse through arbitrary directories.
@@ -144,8 +199,10 @@ class CustomNodesManager:
         with self.lock:
             try:
                 with transaction_lock(self):
+                    self._read_schemas()
                     self._load_locked(catalog, packages)
             except (OSError, ValueError) as exc:
+                self.known_schemas = {}
                 self.config_error = str(exc)
                 self.startup_safe = True
                 startup_message(f"[Custom Nodes] [FAILED] Startup lock: {exc}", logging.WARNING)
@@ -216,6 +273,7 @@ class CustomNodesManager:
                         web = (folder / "web").resolve()
                         if not web.is_relative_to(folder.resolve()):
                             raise ValueError("Web directory must stay inside the pack.")
+                        schemas = {}
                         for kind, node in definitions.items():
                             if not isinstance(kind, str) or not IDENTIFIER.fullmatch(kind) or not isinstance(node, Node):
                                 raise ValueError(f"Invalid node definition: {kind!r}.")
@@ -225,9 +283,13 @@ class CustomNodesManager:
                             if not isinstance(entry, str) or not (web / entry).resolve().is_relative_to(web):
                                 raise ValueError(f"Invalid web entry for {kind}.")
                             # Validate descriptions before the server creates its global catalog.
-                            json.dumps(node.describe())
+                            description = node.describe()
+                            json.dumps(description)
+                            schemas[kind] = {key: field.get("password", False) is not False
+                                             for key, field in description["fields"].items()}
                             if node.models is not None and not isinstance(node.models, ModelFiles):
                                 raise ValueError(f"Invalid model files definition for {kind}.")
+                        self._remember_schemas(schemas)
                         catalog.update(definitions)
                         packages.update(dict.fromkeys(definitions, module))
                         self.loaded[name] = sorted(definitions)

@@ -51,6 +51,7 @@ from system_usage import hardware_summary, system_usage
 from spaghui_app.updates import UpdateManager, restart_application
 from sound_values import AUDIO_EXTENSIONS, Audio
 from workflow_files import NameConflict, browse as browse_workflows, folder_path, manage as manage_workflows
+from workflow_files import LOCK as WORKFLOW_LOCK, workflow_name
 from workflow_files import read as read_workflow, save_in as save_workflow
 
 ROOT = PROJECT_ROOT
@@ -1093,15 +1094,36 @@ def execute_run(run, payload):
         run.finish("failed", error="An internal error interrupted the run.")
 
 
+def unavailable_schema_types(workflow):
+    """Never infer a schema from an imported workflow or display-only placeholder."""
+    unknown = set()
+    for node in workflow["nodes"]:
+        kind = node_type(node)
+        if kind not in NODE_DESCRIPTIONS and kind not in CUSTOM_NODES.known_schemas:
+            unknown.add(kind)
+        if kind == "cluster":
+            unknown.update(unavailable_schema_types(node["graph"]))
+    return unknown
+
+
+UNKNOWN_SCHEMA_MESSAGE = ("Cannot save a workflow with an unavailable node whose field schema is unknown. "
+                          "Export a sanitized copy, then reopen the original after enabling the pack.")
+
+
 def public_workflow(workflow, seeds=None, prefix=""):
     nodes = []
     for node in workflow["nodes"]:
         kind = node_type(node)
         definition = NODE_DESCRIPTIONS.get(kind)
-        # An absent schema cannot certify any parameter as non-sensitive.
-        fields = definition.get("fields", {}) if definition is not None else {}
-        params = ({key: value for key, value in node.get("params", {}).items()
-                   if not fields.get(key, {}).get("password")} if definition is not None else {})
+        if definition is not None:
+            # Loaded editors may have additional native state (asset, engine, etc.).
+            fields = definition.get("fields", {})
+            params = {key: value for key, value in node.get("params", {}).items()
+                      if not fields.get(key, {}).get("password")}
+        else:
+            fields = CUSTOM_NODES.known_schemas.get(kind, {})
+            params = {key: value for key, value in node.get("params", {}).items()
+                      if fields.get(key) is False}
         node_id = prefix + node["id"]
         if definition is not None and seeds and node_id in seeds:
             params["seed"] = seeds[node_id]
@@ -1112,6 +1134,29 @@ def public_workflow(workflow, seeds=None, prefix=""):
             clean["graph"] = public_workflow(node["graph"], seeds, node_id + "/")
         nodes.append(clean)
     return {**workflow, "nodes": nodes}
+
+
+def sanitized_workflow_copy(workflow):
+    validate_acyclic(index_workflow(workflow, allow_missing=True))
+    return public_workflow(workflow)
+
+
+def save_public_workflow(folder, name, workflow, expected=None):
+    if unavailable_schema_types(workflow):
+        raise ValueError(UNKNOWN_SCHEMA_MESSAGE)
+    # Check the on-disk original as well as the submitted graph. Removing a missing
+    # node in the browser must not bypass protection of an irreplaceable original.
+    with WORKFLOW_LOCK:
+        directory = folder_path(WORKFLOWS, folder)
+        try:
+            original = read_workflow(directory, workflow_name(name))["workflow"]
+        except FileNotFoundError:
+            pass
+        else:
+            validate_acyclic(index_workflow(original, allow_missing=True))
+            if unavailable_schema_types(original):
+                raise ValueError(UNKNOWN_SCHEMA_MESSAGE)
+        return save_workflow(WORKFLOWS, folder, name, public_workflow(workflow), expected)
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -1277,6 +1322,9 @@ class Handler(BaseHTTPRequestHandler):
                 self.json(404, {"error": "Workflow not found."})
             except (OSError, ValueError, RuntimeError) as exc:
                 self.json(400, {"error": str(exc)})
+            return
+        if path == "/api/node-schemas":
+            self.json(200, CUSTOM_NODES.known_schemas)
             return
         if path == "/api/nodes":
             self.json(200, NODE_DESCRIPTIONS)
@@ -1630,7 +1678,7 @@ class Handler(BaseHTTPRequestHandler):
                 return
             if path == "/api/workflows/manage":
                 try:
-                    self.json(200, manage_workflows(WORKFLOWS, request))
+                    self.json(200, manage_workflows(WORKFLOWS, request, sanitize=sanitized_workflow_copy))
                 except (NameConflict, FileExistsError):
                     self.json(409, {"error": "An item already has that name."})
                 return
@@ -1653,9 +1701,8 @@ class Handler(BaseHTTPRequestHandler):
                 workflow = request.get("workflow")
                 validate_acyclic(index_workflow(workflow, allow_missing=True))
                 try:
-                    self.json(200, save_workflow(WORKFLOWS, request.get("folder", ""), request.get("name"),
-                                                 public_workflow(workflow),
-                                                 request.get("expected")))
+                    self.json(200, save_public_workflow(request.get("folder", ""), request.get("name"),
+                                                        workflow, request.get("expected")))
                 except NameConflict as conflict:
                     self.json(409, {"name": conflict.name, "version": conflict.version,
                                     "error": "A workflow with that name already exists."})

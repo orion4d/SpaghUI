@@ -34,14 +34,17 @@ let tabNumber = 0;
 let menuPosition;
 let menuWire = null;
 let definitions = {};
+let knownSchemas = {};
 // Display-only schemas for unavailable types. Never add these to the real catalog.
 const missingDefinitions = new Map();
 const missingNode = node => Boolean(node && !Object.hasOwn(definitions, node.type));
-const missingMessage = "Node missing. Install or enable its pack and restart SpaghUI. Parameter values cannot be safely retained while unavailable.";
+const missingMessage = "Node missing. Install or enable its pack and restart SpaghUI.";
+const unknownSchemaMessage = "Unknown node schema: original workflow protected. Export a sanitized copy, then close this tab and reopen the original after enabling the pack.";
 function missingDefinition(node) {
   let def = missingDefinitions.get(node.type);
   if (!def) {
-    def = { name: node.type, category: "Unavailable", description: missingMessage,
+    def = { name: node.type, category: "Unavailable", description: missingMessage + (Object.hasOwn(knownSchemas, node.type)
+        ? " Known non-sensitive parameters are retained." : " " + unknownSchemaMessage),
       missing: true, fields: Object.create(null), ports: [], outputs: [],
       portTypes: Object.create(null), outputTypes: Object.create(null), optionalPorts: [] };
     missingDefinitions.set(node.type, def);
@@ -253,7 +256,8 @@ function renderTabs() {
     const item = button(tab.label, () => switchTab(tab), "workflow-tab");
     item.setAttribute("role", "tab");
     item.setAttribute("aria-selected", String(tab === activeTab));
-    item.title = tab.label;
+    item.title = tab.protectedOriginal || hasUnknownSchema(workflow(tab))
+      ? `${tab.label} · ${unknownSchemaMessage}` : tab.label;
     const close = button("×", () => closeTab(tab), "tab-close");
     close.setAttribute("aria-label", `Close ${tab.label}`);
     close.title = close.getAttribute("aria-label");
@@ -2316,7 +2320,7 @@ function renderGraph() {
       continue;
     }
     const body = element("div", "node-body");
-    if (def.missing) body.append(element("p", "manager-missing-hint", missingMessage));
+    if (def.missing) body.append(element("p", "manager-missing-hint", def.description));
     const extension = renderNodeWeb(node, def);
     for (const [key, name] of def.ports) {
       if (def.missing || extension?.replaceFields || !Object.hasOwn(def.fields, key)) body.append(renderPort(node, key, name));
@@ -2595,7 +2599,7 @@ function showProperties() {
   const def = nodeDefinition(node);
   panel.append(element("strong", "", def.name));
   if (def.missing) {
-    panel.append(element("p", "manager-missing-hint", missingMessage));
+    panel.append(element("p", "manager-missing-hint", def.description));
     panel.append(button("Delete", removeSelected));
     return;
   }
@@ -2733,7 +2737,7 @@ function restoreWorkflow(data, depth = 0) {
   const restored = data.nodes.map(node => {
     let type = node?.type;
     if (typeof type === "string" && type.startsWith("resize_") && !Object.hasOwn(definitions, type) &&
-        node.params && Object.keys(definitions.resize_advanced.fields).every(key => Object.hasOwn(node.params, key))) {
+        definitions.resize_advanced && node.params && Object.keys(definitions.resize_advanced.fields).every(key => Object.hasOwn(node.params, key))) {
       type = "resize_advanced";
     }
     if (!record(node) || typeof node.id !== "string" || !/^[a-zA-Z0-9_-]{1,48}$/.test(node.id) || ids.has(node.id) ||
@@ -2746,8 +2750,8 @@ function restoreWorkflow(data, depth = 0) {
     if (!Object.hasOwn(definitions, type)) {
       // Keep the original payload, not a fake native node or guessed defaults.
       const result = structuredClone(node);
-      // No trusted schema: never retain unclassified parameter values.
-      result.params = {};
+      // Use only field declarations recorded by the server, not the placeholder UI.
+      result.params = publicNodeParams(node);
       result.inputs ??= {};
       if (result.mode != null && !["mute", "bypass"].includes(result.mode)) throw new Error("Invalid node mode.");
       for (const value of Object.values(result.inputs)) {
@@ -2873,7 +2877,10 @@ function showWorkflow(data, label, version = null, folder = "") {
     restoreCachedPreviews(tab);
   } else tab = addTab(label, restored);
   if (version) tab.saved = { name: label.normalize("NFC"), version, folder };
-  notice(`Opened workflow ${label}.`);
+  tab.protectedOriginal = hasUnknownSchema(restored);
+  renderTabs();
+  if (tab.protectedOriginal) notice(unknownSchemaMessage, true);
+  else notice(`Opened workflow ${label}.`);
 }
 
 async function openWorkflowImage(file) {
@@ -2885,6 +2892,10 @@ async function openWorkflowImage(file) {
 }
 
 function openSaveDialog() {
+  if (activeTab.protectedOriginal || hasUnknownSchema(workflow())) {
+    notice(unknownSchemaMessage, true);
+    return;
+  }
   saveTab = activeTab;
   workflowName.value = saveTab.label;
   byId("workflow-destination").value = saveTab.saved?.folder ?? workflowFolder;
@@ -2906,6 +2917,10 @@ byId("save-form").addEventListener("submit", async event => {
   if (submit.disabled) return;
   const tab = saveTab;
   const graph = workflow(tab);
+  if (tab.protectedOriginal || hasUnknownSchema(graph)) {
+    byId("save-feedback").textContent = unknownSchemaMessage;
+    return;
+  }
   const snapshot = JSON.stringify(graph);
   const name = workflowName.value;
   const destination = byId("workflow-destination");
@@ -2916,7 +2931,7 @@ byId("save-form").addEventListener("submit", async event => {
   try {
     const response = await fetch("/api/workflows", {
       method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name, folder, workflow: graph, expected })
+      body: JSON.stringify({ name, folder, workflow: cleanSessionGraph(graph), expected })
     });
     const result = await response.json();
     if (response.status === 409) {
@@ -3025,7 +3040,8 @@ async function captureWorkflowCanvas() {
 
 async function exportWorkflow(png) {
   const tab = activeTab;
-  const graph = JSON.parse(JSON.stringify(workflow(tab)));
+  const graph = cleanSessionGraph(workflow(tab));
+  const sanitizedCopy = tab.protectedOriginal || hasUnknownSchema(graph);
   byId("workflow-export").hidePopover();
   const button = byId("export-workflow");
   button.disabled = true;
@@ -3034,8 +3050,8 @@ async function exportWorkflow(png) {
     const response = await request(`/api/workflows/export${png ? "-image" : ""}`, {
       method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ workflow: graph, image }),
     });
-    download(await response.blob(), `${tab.label.replace(/[<>:"/\\|?*]/g, "_")}.${png ? "png" : "json"}`);
-    notice(png ? "Canvas PNG exported." : "Workflow JSON exported.");
+    download(await response.blob(), `${tab.label.replace(/[<>:"/\\|?*]/g, "_")}${sanitizedCopy ? "-sanitized" : ""}.${png ? "png" : "json"}`);
+    notice(sanitizedCopy ? "Sanitized copy exported. Original unchanged." : png ? "Canvas PNG exported." : "Workflow JSON exported.");
   } catch (error) { notice(error.message, true); }
   finally { button.disabled = false; }
 }
@@ -4490,7 +4506,7 @@ let sessionReady = false;
 let sessionRecovery = false;
 let lastSessionJSON = null;
 
-function publicNodeParams(node) {
+function schemaType(node) {
   let type = node.type;
   // Match restoreWorkflow's legacy resize migration before discarding params.
   if (typeof type === "string" && type.startsWith("resize_") && !Object.hasOwn(definitions, type) &&
@@ -4498,9 +4514,26 @@ function publicNodeParams(node) {
       Object.keys(definitions.resize_advanced.fields).every(key => Object.hasOwn(node.params, key))) {
     type = "resize_advanced";
   }
-  if (!Object.hasOwn(definitions, type)) return {};
-  const fields = definitions[type].fields ?? {};
-  return Object.fromEntries(Object.entries(node.params ?? {}).filter(([key]) => !fields[key]?.password));
+  return type;
+}
+
+function hasUnknownSchema(graph) {
+  return graph.nodes.some(node => {
+    const type = schemaType(node);
+    return (!Object.hasOwn(definitions, type) && !Object.hasOwn(knownSchemas, type)) ||
+      (type === "cluster" && hasUnknownSchema(node.graph));
+  });
+}
+
+function publicNodeParams(node) {
+  const type = schemaType(node);
+  if (Object.hasOwn(definitions, type)) {
+    const fields = definitions[type].fields ?? {};
+    return Object.fromEntries(Object.entries(node.params ?? {}).filter(([key]) => !fields[key]?.password));
+  }
+  const fields = Object.hasOwn(knownSchemas, type) ? knownSchemas[type] : {};
+  return Object.fromEntries(Object.entries(node.params ?? {}).filter(([key]) =>
+    Object.hasOwn(fields, key) && fields[key] === false));
 }
 
 function cleanSessionGraph(graph) {
@@ -4516,7 +4549,10 @@ function cleanStoredSession(raw) {
   // Sanitize legacy storage before restoration or exposing a recovery download.
   const state = JSON.parse(raw);
   if (!Array.isArray(state?.tabs)) throw new Error("Invalid saved session.");
-  for (const item of state.tabs) item.graph = cleanSessionGraph(item.graph);
+  for (const item of state.tabs) {
+    item.protectedOriginal = item.protectedOriginal === true || hasUnknownSchema(item.graph);
+    item.graph = cleanSessionGraph(item.graph);
+  }
   return JSON.stringify(state);
 }
 
@@ -4530,6 +4566,7 @@ function sessionJSON() {
       const serialized = JSON.stringify(graph);
       return { label: tab.label, graph: clean, saved: tab.saved,
         dirty: serialized !== tab.snapshot,
+        protectedOriginal: tab.protectedOriginal === true || hasUnknownSchema(graph),
         path: tab.path, views: [...tab.views] };
     }),
   });
@@ -4633,6 +4670,7 @@ function restoreSession() {
     for (const { item, graph } of restored) {
       const tab = addTab(String(item.label || "Workflow"), graph);
       tab.saved = item.saved;
+      tab.protectedOriginal = item.protectedOriginal === true || hasUnknownSchema(graph);
       // Older restart snapshots did not preserve the dirty flag.
       if (item.dirty !== false) tab.snapshot = "";
       const savedViews = new Map((Array.isArray(item.views) ? item.views : []).filter(entry =>
@@ -4657,6 +4695,8 @@ function restoreSession() {
     if (persistSession() && restart) {
       try { sessionStorage.removeItem(restartSessionKey); } catch {}
     }
+    renderTabs();
+    if (tabs.some(tab => tab.protectedOriginal)) notice(unknownSchemaMessage, true);
     return true;
   } catch {
     preserveFailedSession(raw);
@@ -4901,6 +4941,8 @@ async function initialize() {
   try { initializePanelLayout(false); }
   finally { document.querySelector("main").style.removeProperty("visibility"); }
   definitions = await (await request("/api/nodes")).json();
+  try { knownSchemas = await (await request("/api/node-schemas")).json(); }
+  catch { knownSchemas = {}; } // Fail closed on older servers or unavailable cache.
   const firstCategory = "Input and Output";
   const utilityGroups = ["Workflow", "Clipboard", "Values", "Math", "Conversions", "Text", "Colors",
     "Random", "Directories"];
