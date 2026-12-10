@@ -90,7 +90,8 @@ NODES={
         choice('ref_image_size','Reference image size','match',(('match','Match'),('max','Max'))),
         text('prompt','Prompt',multiline=True,maximum=20000),
     ),(('out','Conditioning','conditioning'),),category='Diffusion',icon='T',editor='text',volatile=True,collects=True,uses_checkpoint=True,
-       description='Separate dynamic reference groups: 9 images, 3 videos, 3 paired soundtracks, 3 standalone audios; 12 mixed media items total. Video Audio N belongs to Reference Video N and overrides embedded audio. Audio prompt numbers count soundtracks first. Frame sequences use 24 FPS. Match limits image area to the output canvas; Max retains up to 2048 px on the short side.'),dynamic_port_pattern=r'^(?<group>ref_image|ref_video|ref_audio)(?:_audio)?_(?<index>\d+)$'),
+       description='Separate dynamic reference groups: 9 images, 3 videos, 3 paired soundtracks, 3 standalone audios; 12 mixed media items total. Video Audio N belongs to Reference Video N and overrides embedded audio. Audio prompt numbers count soundtracks first. Frame sequences use 24 FPS. Match limits image area to the output canvas; Max retains up to 2048 px on the short side.'),dynamic_port_pattern=r'^(?<group>ref_image|ref_video|ref_audio)(?<companion>_audio)?_(?<index>\d+)$',
+       compact_dynamic_ports=True),
     'minimax_h3_load_video': utility('Load Video Reference','Media',load_video,(
         control('file','Video file','file','',socket=False,accept='.mp4,.mov,.mkv,.webm,.avi,.m4v'),
         flag('include_audio','Include audio',True,socket=False),

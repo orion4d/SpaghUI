@@ -333,39 +333,94 @@ function snapshot(tab = activeTab) {
     selected: current ? selected : tab.selected, group: current ? selectedGroup : tab.selectedGroup, path: [...tab.path] };
 }
 
-// Opt-in for ordered, homogeneous indexed input lists. Fixed-index families
-// (including paired image/mask sockets) retain their existing behaviour.
+// Opt-in for ordered indexed inputs. Named group/index captures describe
+// independent lists; an optional companion capture identifies members that
+// travel with the primary input at the same index (e.g. a soundtrack).
 function compactDynamicInputs(graph, previous) {
   const oldNodes = new Map((previous?.nodes ?? []).map(node => [node.id, node]));
+  const same = (left, right) => JSON.stringify(left) === JSON.stringify(right);
   for (const node of graph.nodes ?? []) {
     const old = oldNodes.get(node.id);
     if (node.graph) compactDynamicInputs(node.graph, old?.graph);
     const def = Object.hasOwn(definitions, node.type) ? definitions[node.type] : null;
     if (!def?.compactDynamicPorts || !def.dynamicPortPattern || !node.inputs) continue;
     const pattern = new RegExp(def.dynamicPortPattern);
-    const family = def.ports.flatMap(([key]) => {
+    const families = new Map();
+    for (const [key] of def.ports) {
       const match = key.match(pattern);
-      return match ? [{ key, match, index: Number(match.groups?.index ?? match[1]) }] : [];
-    });
-    // V1 deliberately supports only one contiguous, optional, homogeneous
-    // family, with no associated fields. Never guess how to move paired ports.
-    if (!family.length || family.some(({ match, index }, i) =>
-      match.groups?.group || index !== i + 1)) continue;
-    const keys = family.map(({ key }) => key);
-    const first = keys[0];
-    if (keys.some(key => !def.optionalPorts.includes(key) || Object.hasOwn(def.fields, key) ||
-      def.portTypes[key] !== def.portTypes[first] ||
-      JSON.stringify(def.acceptedPortTypes?.[key] ?? []) !== JSON.stringify(def.acceptedPortTypes?.[first] ?? []))) continue;
-    if (keys.every(key => JSON.stringify(old?.inputs?.[key]) === JSON.stringify(node.inputs[key]))) continue;
-    const connected = keys.filter(key => Object.hasOwn(node.inputs, key));
-    if (connected.every((key, i) => key === keys[i])) continue;
-    // A group exposure refers to a particular socket, not a list element.
-    // Keep its identity intact until a separate exposure policy is defined.
-    if ((graph.groups ?? []).some(group => (group.ports ?? []).some(port =>
-      port.direction === "in" && port.node === node.id && keys.includes(port.port)))) continue;
-    const values = connected.map(key => node.inputs[key]);
-    for (const key of keys) delete node.inputs[key];
-    values.forEach((value, i) => { node.inputs[keys[i]] = value; });
+      if (!match) continue;
+      const group = match.groups?.group ?? "";
+      const index = Number(match.groups?.index ?? match[1]);
+      const member = match.groups?.companion ?? "";
+      if (!families.has(group)) families.set(group, []);
+      families.get(group).push({ key, index, member });
+    }
+    const before = old?.type === node.type ? old.inputs ?? {} : {};
+    for (const family of families.values()) {
+      const rows = new Map();
+      for (const { key, index, member } of family) {
+        if (!rows.has(index)) rows.set(index, new Map());
+        rows.get(index).set(member, key);
+      }
+      const slots = [...rows.entries()].sort(([a], [b]) => a - b).map(([, row]) => row);
+      const members = [...slots[0].keys()];
+      const keys = family.map(({ key }) => key);
+      // Do not infer pairs from duplicate indices or move incompatible,
+      // fixed, incomplete, field-backed or explicitly exposed sockets.
+      if (!members.includes("") || family.length !== slots.length * members.length ||
+          [...rows.keys()].some(index => !Number.isSafeInteger(index) || index < 1 || index > slots.length) ||
+          slots.some(row => row.size !== members.length || members.some(member => !row.has(member)))) continue;
+      if (keys.some(key => !def.optionalPorts.includes(key) || Object.hasOwn(def.fields, key)) ||
+          slots.some(row => members.some(member => {
+            const key = row.get(member), first = slots[0].get(member);
+            return def.portTypes[key] !== def.portTypes[first] ||
+              !same(def.acceptedPortTypes?.[key] ?? [], def.acceptedPortTypes?.[first] ?? []);
+          }))) continue;
+      if ((graph.groups ?? []).some(group => (group.ports ?? []).some(port =>
+        port.direction === "in" && port.node === node.id && keys.includes(port.port)))) continue;
+      if (keys.every(key => same(before[key], node.inputs[key]))) continue;
+
+      const values = slots.map(row => new Map(members.filter(member => Object.hasOwn(node.inputs, row.get(member)))
+        .map(member => [member, node.inputs[row.get(member)]])));
+      if (members.length > 1) {
+        const removed = slots.map((row, i) => i).filter(i =>
+          Object.hasOwn(before, slots[i].get("")) && !values[i].has(""));
+        // If a primary cable moved to another slot of this list, transfer
+        // its companions too. Only an unambiguous move may do so.
+        for (const i of removed) {
+          const primary = before[slots[i].get("")];
+          const destinations = slots.map((row, j) => j).filter(j =>
+            values[j].has("") && same(values[j].get(""), primary) && !same(before[slots[j].get("")], primary));
+          const moved = destinations.length === 1 && removed.filter(k => same(before[slots[k].get("")], primary)).length === 1;
+          for (const member of members) {
+            if (!member) continue;
+            const key = slots[i].get(member);
+            // Preserve a separately edited companion; only detach the
+            // companion belonging to the removed primary input.
+            if (values[i].has(member) && !same(values[i].get(member), before[key])) continue;
+            if (moved) {
+              const j = destinations[0], target = slots[j].get(member);
+              if (same(values[j].get(member), before[target])) {
+                if (values[i].has(member)) values[j].set(member, values[i].get(member));
+                else values[j].delete(member);
+              }
+            }
+            values[i].delete(member);
+          }
+        }
+      }
+      // A companion may be wired before its primary: preserve that row
+      // rather than silently attaching it to a different primary.
+      const occupied = values.filter(row => row.size);
+      const compacted = new Map();
+      occupied.forEach((row, i) => {
+        for (const [member, value] of row) compacted.set(slots[i].get(member), value);
+      });
+      for (const key of keys) {
+        if (compacted.has(key)) node.inputs[key] = compacted.get(key);
+        else delete node.inputs[key];
+      }
+    }
   }
 }
 
