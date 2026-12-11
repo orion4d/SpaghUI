@@ -21,6 +21,9 @@
       <button id="custom-nodes-manager-open" type="button" aria-haspopup="dialog">Manager</button>
       <button id="open" disabled>Open</button><button id="save" disabled>Save</button>
       <button id="export-workflow" type="button" popovertarget="workflow-export" disabled>Export</button>
+      <button id="mcp-toggle" type="button" popovertarget="mcp-settings" aria-haspopup="dialog">
+        MCP <span id="mcp-toolbar-state">–</span>
+      </button>
     </div>
     <div class="run-actions">
       <div class="transport" aria-label="Run controls">
@@ -42,6 +45,13 @@
     <button id="export-workflow-json" type="button">Workflow JSON</button>
     <button id="export-workflow-png" type="button">Canvas PNG</button>
   </div>
+  <section id="mcp-settings" popover role="dialog" aria-labelledby="mcp-heading">
+    <h2 id="mcp-heading">MCP settings</h2>
+    <label class="mcp-access"><input id="mcp-enabled" type="checkbox" role="switch" disabled>Enable MCP access</label>
+    <button id="mcp-copy-config" type="button" disabled>Copy client config</button>
+    <textarea id="mcp-client-config" aria-label="MCP client configuration" rows="8" readonly hidden></textarea>
+    <p id="mcp-status" role="status" aria-live="polite"></p>
+  </section>
   <section id="job-queue" popover aria-labelledby="queue-title">
     <header class="queue-heading"><h2 id="queue-title">Job Queue</h2>
       <button id="queue-add" type="button">Queue workflow</button>

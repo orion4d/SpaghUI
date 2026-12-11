@@ -17,15 +17,19 @@ ROOT_DIR = Path(__file__).resolve().parent
 PRESETS_DIR = ROOT_DIR / "presets_gradients"
 PRESETS_DIR.mkdir(parents=True, exist_ok=True)
 
+MAX_COLORS = 10
+COLOR_COUNTS = tuple(str(count) for count in range(1, MAX_COLORS + 1))
+COLOR_DEFAULTS = {f"color_{index}": "#FFFFFF" for index in range(1, MAX_COLORS + 1)}
+OPACITY_DEFAULTS = {f"opacity_{index}": 1.0 for index in range(1, MAX_COLORS + 1)}
+
 DEFAULT_SETTINGS = {
     "width": 1024,
     "height": 1024,
     "fill_mode": "solid",
     "color_count": "1",
-    "color_1": "#FFFFFF",
-    "color_2": "#FFFFFF",
-    "color_3": "#FFFFFF",
-    "color_4": "#FFFFFF",
+    **COLOR_DEFAULTS,
+    **OPACITY_DEFAULTS,
+    "stop_positions_json": "[]",
     "invert": False,
     "angle": 0.0,
     "center_x": 0.5,
@@ -80,42 +84,85 @@ def _hex_to_rgb01(value, fallback="#FFFFFF"):
     ], dtype=np.float32) / 255.0
 
 
-def _active_colors(color_count, color_1, color_2, color_3, color_4):
+def _gradient_progress(mode, x, y, cx, cy, theta, max_x, max_y):
+    vx, vy = math.cos(theta), math.sin(theta)
+    dx, dy = x - cx, y - cy
+    if mode == "linear":
+        end_x, end_y = max_x * vx, max_y * vy
+        minimum = min(0, end_x) + min(0, end_y)
+        span = abs(end_x) + abs(end_y)
+        return (x * vx + y * vy - minimum) / max(span, 1e-6)
+    if mode == "reflected":
+        extent = max(abs((ex - cx) * vx + (ey - cy) * vy)
+                     for ex in (0, max_x) for ey in (0, max_y))
+        return np.abs(dx * vx + dy * vy) / max(extent, 1e-6)
+    if mode == "angular":
+        return np.mod(np.arctan2(dy, dx) - theta, math.tau) / math.tau
+    far_x, far_y = max(cx, 1 - cx), max(cy, 1 - cy)
+    if mode == "diamond":
+        return (np.abs(dx) + np.abs(dy)) / max(far_x + far_y, 1e-6)
+    return np.sqrt(dx * dx + dy * dy) / max(math.hypot(far_x, far_y), 1e-6)
+
+
+def _stop_positions(value, count):
     try:
-        count = int(str(color_count).strip())
-    except Exception:
-        count = 2
-    count = max(1, min(count, 4))
-
-    colors_hex = [
-        _normalize_hex(color_1, "#FFFFFF"),
-        _normalize_hex(color_2, "#FF7A18"),
-        _normalize_hex(color_3, "#FFFFFF"),
-        _normalize_hex(color_4, "#111827"),
-    ][:count]
-
-    colors_rgb = np.stack([_hex_to_rgb01(c) for c in colors_hex], axis=0)
-    return colors_hex, colors_rgb
+        positions = json.loads(value)
+    except (TypeError, ValueError):
+        return []
+    if not isinstance(positions, list) or len(positions) != max(2, count):
+        return []
+    if not all(type(position) in (int, float) and 0 <= position <= 1 for position in positions):
+        return []
+    return positions
 
 
-def _interpolate_stops(t, colors_rgb):
-    t = np.clip(t.astype(np.float32), 0.0, 1.0)
-    if len(colors_rgb) == 1:
-        return np.broadcast_to(colors_rgb[0].reshape(1, 1, 3), (*t.shape, 3)).copy().astype(np.float32)
+def _interpolate_stops(target, t, rgb, alpha, positions):
+    if positions.size:
+        # The last stop at a shared position takes over at that coordinate.
+        left = np.searchsorted(positions, t, side="right").astype(np.int32) - 1
+        np.clip(left, 0, len(rgb) - 2, out=left)
+        right = positions[left + 1]
+        start = positions[left]
+        span = right - start
+        fraction = (t >= right).astype(np.float32)
+        np.divide(t - start, span, out=fraction, where=span > 0)
+        np.clip(fraction, 0, 1, out=fraction)
+    else:
+        scaled = t * (len(rgb) - 1)
+        left = np.minimum(scaled.astype(np.int32), len(rgb) - 2)
+        fraction = scaled - left.astype(np.float32)
+    if target.shape[-1] == 3:
+        for channel in range(3):
+            values = rgb[:, channel]
+            target[..., channel] = values[left] * (1 - fraction) + values[left + 1] * fraction
+        return
 
-    scaled = t * (len(colors_rgb) - 1)
-    idx = np.floor(scaled).astype(np.int32)
-    idx = np.clip(idx, 0, len(colors_rgb) - 2)
-    frac = (scaled - idx).astype(np.float32)
+    left_weight = alpha[left] * (1 - fraction)
+    right_weight = alpha[left + 1] * fraction
+    blended_alpha = left_weight + right_weight
+    target[..., 3] = blended_alpha
+    for channel in range(3):
+        values = rgb[:, channel]
+        output = target[..., channel]
+        # Keep the stop color where alpha is zero and interpolate visible colors
+        # in premultiplied alpha to avoid a tint from fully transparent stops.
+        output[:] = values[left] * (1 - fraction) + values[left + 1] * fraction
+        np.divide(values[left] * left_weight + values[left + 1] * right_weight,
+                  blended_alpha, out=output, where=blended_alpha > 0)
 
-    c0 = colors_rgb[idx]
-    c1 = colors_rgb[idx + 1]
-    return (c0 * (1.0 - frac[..., None]) + c1 * frac[..., None]).astype(np.float32)
+
+def _composite_border(region, color, opacity):
+    if region.shape[-1] == 3:
+        region[:] = region * (1 - opacity) + color * opacity
+        return
+    base_alpha = region[..., 3:4] * (1 - opacity)
+    result_alpha = base_alpha + opacity
+    region[..., :3] = (region[..., :3] * base_alpha + color * opacity) / result_alpha
+    region[..., 3:4] = result_alpha
 
 
 class Orion4D_GradientFillV2:
     MODES = ["solid", "linear", "radial", "angular", "reflected", "diamond"]
-    COLOR_COUNTS = ["1", "2", "3", "4"]
 
     @classmethod
     def INPUT_TYPES(cls):
@@ -124,11 +171,11 @@ class Orion4D_GradientFillV2:
                 "width": ("INT", {"default": DEFAULT_SETTINGS["width"], "min": 1, "max": 8192, "step": 1}),
                 "height": ("INT", {"default": DEFAULT_SETTINGS["height"], "min": 1, "max": 8192, "step": 1}),
                 "fill_mode": (cls.MODES, {"default": DEFAULT_SETTINGS["fill_mode"]}),
-                "color_count": (cls.COLOR_COUNTS, {"default": DEFAULT_SETTINGS["color_count"]}),
-                "color_1": ("STRING", {"default": DEFAULT_SETTINGS["color_1"]}),
-                "color_2": ("STRING", {"default": DEFAULT_SETTINGS["color_2"]}),
-                "color_3": ("STRING", {"default": DEFAULT_SETTINGS["color_3"]}),
-                "color_4": ("STRING", {"default": DEFAULT_SETTINGS["color_4"]}),
+                "color_count": (COLOR_COUNTS, {"default": DEFAULT_SETTINGS["color_count"]}),
+                **{key: ("STRING", {"default": value}) for key, value in COLOR_DEFAULTS.items()},
+                **{key: ("FLOAT", {"default": value, "min": 0.0, "max": 1.0, "step": 0.01})
+                   for key, value in OPACITY_DEFAULTS.items()},
+                "stop_positions_json": ("STRING", {"default": DEFAULT_SETTINGS["stop_positions_json"]}),
                 "invert": ("BOOLEAN", {"default": DEFAULT_SETTINGS["invert"]}),
                 "angle": ("FLOAT", {"default": DEFAULT_SETTINGS["angle"], "min": 0.0, "max": 360.0, "step": 1.0}),
                 "center_x": ("FLOAT", {"default": DEFAULT_SETTINGS["center_x"], "min": 0.0, "max": 1.0, "step": 0.01}),
@@ -161,12 +208,19 @@ class Orion4D_GradientFillV2:
         inner_border_px,
         border_color,
         border_opacity,
+        stop_positions_json=DEFAULT_SETTINGS["stop_positions_json"],
+        **palette,
     ):
         w = max(1, int(width))
         h = max(1, int(height))
         mode = fill_mode if fill_mode in self.MODES else "linear"
 
-        colors_hex, colors_rgb = _active_colors(color_count, color_1, color_2, color_3, color_4)
+        palette = {**COLOR_DEFAULTS, **OPACITY_DEFAULTS, **palette,
+                   "color_1": color_1, "color_2": color_2, "color_3": color_3, "color_4": color_4}
+        colors = {key: _normalize_hex(palette[key], default) for key, default in COLOR_DEFAULTS.items()}
+        opacities = {key: float(np.clip(float(palette[key]), 0, 1)) for key in OPACITY_DEFAULTS}
+        count = int(color_count) if str(color_count) in COLOR_COUNTS else 1
+        positions = _stop_positions(stop_positions_json, count)
         border_color_hex = _normalize_hex(border_color, "#FFFFFF")
         border_rgb = _hex_to_rgb01(border_color_hex)
 
@@ -177,60 +231,43 @@ class Orion4D_GradientFillV2:
         opacity = float(max(0.0, min(float(border_opacity), 1.0)))
         inv = bool(invert)
 
-        yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
-        nx = xx / (w - 1) if w > 1 else np.zeros((h, w), dtype=np.float32)
-        ny = yy / (h - 1) if h > 1 else np.zeros((h, w), dtype=np.float32)
-        dx = nx - cx
-        dy = ny - cy
-
-        if mode == "solid" or len(colors_rgb) == 1:
-            img = np.broadcast_to(colors_rgb[0].reshape(1, 1, 3), (h, w, 3)).copy().astype(np.float32)
+        if mode == "solid":
+            img = np.empty((h, w, 3), dtype=np.float32)
+            img[:] = _hex_to_rgb01(colors["color_1"])
         else:
-            vx = math.cos(theta)
-            vy = math.sin(theta)
+            rgb = np.stack([_hex_to_rgb01(colors[f"color_{index}"]) for index in range(1, count + 1)])
+            alpha = np.array([opacities[f"opacity_{index}"] for index in range(1, count + 1)], dtype=np.float32)
+            if count == 1:
+                rgb = np.repeat(rgb, 2, axis=0)
+                alpha = np.append(alpha, np.float32(0))
+            offsets = np.asarray(positions, dtype=np.float32)
+            if offsets.size:
+                order = np.argsort(offsets, kind="stable")
+                offsets, rgb, alpha = offsets[order], rgb[order], alpha[order]
+            channels = 3 if np.all(alpha == 1) else 4
+            img = np.empty((h, w, channels), dtype=np.float32)
+            x = np.arange(w, dtype=np.float32)[None, :] / max(1, w - 1)
+            y = np.arange(h, dtype=np.float32)[:, None] / max(1, h - 1)
+            for top in range(0, h, 128):
+                t = _gradient_progress(mode, x, y[top:top + 128], cx, cy, theta, x[0, -1], y[-1, 0])
+                np.clip(t, 0, 1, out=t)
+                if inv:
+                    t = 1 - t
+                _interpolate_stops(img[top:top + 128], t, rgb, alpha, offsets)
 
-            if mode == "linear":
-                proj = nx * vx + ny * vy
-                mn = float(proj.min())
-                mx = float(proj.max())
-                t = (proj - mn) / max(mx - mn, 1e-6)
-            elif mode == "reflected":
-                proj = dx * vx + dy * vy
-                t = np.abs(proj) / max(float(np.max(np.abs(proj))), 1e-6)
-            elif mode == "radial":
-                dist = np.sqrt(dx * dx + dy * dy)
-                corners = np.array([[0.0 - cx, 0.0 - cy], [1.0 - cx, 0.0 - cy], [0.0 - cx, 1.0 - cy], [1.0 - cx, 1.0 - cy]], dtype=np.float32)
-                t = dist / max(float(np.sqrt((corners * corners).sum(axis=1)).max()), 1e-6)
-            elif mode == "diamond":
-                dist = np.abs(dx) + np.abs(dy)
-                corners = np.array([[0.0 - cx, 0.0 - cy], [1.0 - cx, 0.0 - cy], [0.0 - cx, 1.0 - cy], [1.0 - cx, 1.0 - cy]], dtype=np.float32)
-                t = dist / max(float((np.abs(corners[:, 0]) + np.abs(corners[:, 1])).max()), 1e-6)
-            elif mode == "angular":
-                ang = np.arctan2(dy, dx) - theta
-                t = np.mod(ang, 2.0 * math.pi) / (2.0 * math.pi)
-            else:
-                t = np.zeros((h, w), dtype=np.float32)
-
-            t = np.clip(t, 0.0, 1.0).astype(np.float32)
-            if inv:
-                t = 1.0 - t
-            img = _interpolate_stops(t, colors_rgb)
-
-        full_mask = np.ones((h, w), dtype=np.float32)
         border_mask = np.zeros((h, w), dtype=np.float32)
-
         if border > 0:
-            bx = min(border, w)
-            by = min(border, h)
-            border_mask[:by, :] = 1.0
-            border_mask[h - by:, :] = 1.0
-            border_mask[:, :bx] = 1.0
-            border_mask[:, w - bx:] = 1.0
-            if opacity > 0.0:
-                alpha = border_mask[..., None] * opacity
-                img = img * (1.0 - alpha) + border_rgb.reshape(1, 1, 3) * alpha
+            left, right = min(border, w), max(min(border, w), w - border)
+            top, bottom = min(border, h), max(min(border, h), h - border)
+            strips = (np.s_[:top, :], np.s_[bottom:, :],
+                      np.s_[top:bottom, :left], np.s_[top:bottom, right:])
+            for strip in strips:
+                border_mask[strip] = 1
+                if opacity > 0:
+                    _composite_border(img[strip], border_rgb, opacity)
 
-        image_tensor = torch.from_numpy(np.ascontiguousarray(img.astype(np.float32))).unsqueeze(0)
+        full_mask = img[..., 3].copy() if img.shape[-1] == 4 else np.ones((h, w), dtype=np.float32)
+        image_tensor = torch.from_numpy(img).unsqueeze(0)
         full_mask_tensor = torch.from_numpy(full_mask).unsqueeze(0)
         border_mask_tensor = torch.from_numpy(border_mask).unsqueeze(0)
 
@@ -238,11 +275,10 @@ class Orion4D_GradientFillV2:
             "width": w,
             "height": h,
             "fill_mode": mode,
-            "color_count": str(len(colors_hex)),
-            "color_1": colors_hex[0] if len(colors_hex) > 0 else DEFAULT_SETTINGS["color_1"],
-            "color_2": colors_hex[1] if len(colors_hex) > 1 else DEFAULT_SETTINGS["color_2"],
-            "color_3": colors_hex[2] if len(colors_hex) > 2 else DEFAULT_SETTINGS["color_3"],
-            "color_4": colors_hex[3] if len(colors_hex) > 3 else DEFAULT_SETTINGS["color_4"],
+            "color_count": str(count),
+            **colors,
+            **opacities,
+            "stop_positions_json": json.dumps(positions, separators=(",", ":")),
             "invert": inv,
             "angle": float(angle),
             "center_x": cx,

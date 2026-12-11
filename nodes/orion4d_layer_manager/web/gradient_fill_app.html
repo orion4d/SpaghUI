@@ -35,7 +35,6 @@
                 <canvas id="previewCanvas"></canvas>
                 <div class="preview-hint">Drag the center point directly in the preview</div>
             </div>
-            <div class="preview-footer">The preview follows the same gradient geometry as the Python renderer.</div>
         </section>
 
         <aside class="controls-panel">
@@ -59,21 +58,34 @@
                         <option value="diamond">Diamond</option>
                     </select>
                 </label>
-                <label>Color count
-                    <select id="color_count"><option>1</option><option>2</option><option>3</option><option>4</option></select>
+                <label id="colorCountControl">Color count
+                    <select id="color_count"></select>
                 </label>
-                <div id="colorRows" class="color-list">
-                    <label class="color-row" data-color-row="1">Color 1<input id="color_1" type="color"><input id="color_1_text" type="text" maxlength="7"></label>
-                    <label class="color-row" data-color-row="2">Color 2<input id="color_2" type="color"><input id="color_2_text" type="text" maxlength="7"></label>
-                    <label class="color-row" data-color-row="3">Color 3<input id="color_3" type="color"><input id="color_3_text" type="text" maxlength="7"></label>
-                    <label class="color-row" data-color-row="4">Color 4<input id="color_4" type="color"><input id="color_4_text" type="text" maxlength="7"></label>
+                <div id="stopEditor" hidden>
+                    <div id="stopTrack" class="stop-track" role="group" aria-label="Gradient stops">
+                        <canvas id="gradientRamp" width="720" height="1" aria-hidden="true"></canvas>
+                    </div>
+                    <div class="stop-actions">
+                        <label for="stopPosition">Position (%)<input id="stopPosition" type="number" min="0" max="100" step="0.1"></label>
+                        <button id="distributeStops" type="button" class="secondary">Distribute evenly</button>
+                    </div>
                 </div>
-                <label>Angle <output data-for="angle"></output><input id="angle" type="range" min="0" max="360" step="1"></label>
-                <div class="two-columns ranges">
+                <div id="colorSwatches" class="color-swatches" role="group" aria-label="Select a gradient color"></div>
+                <div id="selectedColorControl" class="color-row">
+                    <label id="colorLabel" for="selectedColor">Color</label>
+                    <input id="selectedColor" type="color">
+                    <input id="selectedColorHex" type="text" maxlength="7" aria-label="Selected color hex">
+                </div>
+                <label id="transparencyControl">Transparency <output for="selectedTransparency"></output>
+                    <input id="selectedTransparency" type="range" min="0" max="100" step="1">
+                </label>
+                <p id="fadeHint" class="control-hint">The color fades to full transparency.</p>
+                <label id="angleControl">Angle <output data-for="angle"></output><input id="angle" type="range" min="0" max="360" step="1"></label>
+                <div id="centerControls" class="two-columns ranges">
                     <label>Center X <output data-for="center_x"></output><input id="center_x" type="range" min="0" max="1" step="0.01"></label>
                     <label>Center Y <output data-for="center_y"></output><input id="center_y" type="range" min="0" max="1" step="0.01"></label>
                 </div>
-                <label class="toggle-row"><span>Invert direction</span><input id="invert" type="checkbox"></label>
+                <label id="invertControl" class="toggle-row"><span>Invert direction</span><input id="invert" type="checkbox"></label>
             </section>
 
             <section class="control-section">

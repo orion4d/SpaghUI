@@ -270,6 +270,16 @@ def main(argv=None):
         if hasattr(stream, "reconfigure"):
             stream.reconfigure(encoding="utf-8", errors="backslashreplace", line_buffering=True)
     arguments = list(sys.argv[1:] if argv is None else argv)
+    if "--mcp" in arguments:
+        arguments.remove("--mcp")
+        try:
+            from .mcp_server import main as run_mcp
+        except ModuleNotFoundError as exc:
+            if exc.name not in {"mcp", "mcp_types"}:
+                raise
+            print("The MCP SDK is missing. Run installer_windows.bat to install requirements.txt.", file=sys.stderr)
+            return 1
+        return run_mcp(arguments)
     if "--supervise-console" in arguments:
         arguments.remove("--supervise-console")
         return supervise_console(arguments)

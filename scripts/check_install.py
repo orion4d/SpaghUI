@@ -20,7 +20,7 @@ def main():
     if sys.version_info >= (3, 13):
         modules.append("audioop")
     modules += ["torch", "torchvision", "diffusers", "transformers", "accelerate",
-                "safetensors", "comfy_kitchen", "timm", "einops", "spandrel", "kornia", "ollama"]
+                "safetensors", "comfy_kitchen", "timm", "einops", "spandrel", "kornia", "ollama", "mcp.server"]
     failed = []
     for name in modules:
         try:
