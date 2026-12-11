@@ -84,6 +84,7 @@ class Node:
     uses_node_context: bool = False
     dynamic_port_pattern: str | None = None
     prepare_queue: Callable[[dict[str, Any]], dict[str, Any]] | None = None
+    compact_dynamic_ports: bool = False
 
     def number(self, params, key):
         spec = self.fields[key]
@@ -105,6 +106,7 @@ class Node:
             "optionalPorts": sorted(self.optional_ports),
             "fields": {key: describe_field(spec) for key, spec in self.fields.items()},
             "dynamicPortPattern": self.dynamic_port_pattern,
+            "compactDynamicPorts": self.compact_dynamic_ports,
             "models": {"name": self.models.name, "label": english_label(self.models.label),
                        "extensions": self.models.extensions} if self.models else None,
         }
