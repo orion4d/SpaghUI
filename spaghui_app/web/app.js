@@ -2255,6 +2255,103 @@ function renderNodeWeb(node, def) {
       getInputSource: name => inputSource(source, path, name, next) };
   }
   const getInputSource = port => inputSource(node, qualified.split("/").slice(0, -1), port);
+  // Graph API: read the whole workflow of the owning tab, nested clusters included, and
+  // change node or group modes as undoable steps. Lets a node drive other nodes.
+  function getGraphSnapshot() {
+    if (!tabs.includes(tab)) return null;
+    const root = workflow(tab);
+    const snapshotNodes = [];
+    const snapshotGroups = [];
+    const visit = (graph, path) => {
+      const frames = graph.groups ?? [];
+      for (const group of frames) {
+        snapshotGroups.push({
+          id: qualifyNode(group.id, path), path: [...path], title: group.title ?? "",
+          bypassed: group.bypassed === true, x: group.x, y: group.y, width: group.width, height: group.height,
+          nodes: graph.nodes.filter(item => !clusterPorts.has(item.type) && groupContainsAnchor(group, item))
+            .map(item => qualifyNode(item.id, path)),
+        });
+      }
+      for (const item of graph.nodes) {
+        const definition = nodeDefinition(item) ?? {};
+        snapshotNodes.push({
+          id: qualifyNode(item.id, path), path: [...path], type: item.type,
+          title: (item.type === "cluster" ? item.params?.title : item.title) ?? null,
+          name: definitions[item.type]?.name ?? item.type,
+          mode: item.mode ?? null, effectiveMode: nodeMode(item, frames),
+          x: item.x, y: item.y,
+          ports: (definition.ports ?? []).map(([key, label]) => ({ key, label, type: definition.portTypes?.[key] ?? null })),
+          outputs: (definition.outputs ?? []).map(([key, label]) => ({ key, label, type: definition.outputTypes?.[key] ?? null })),
+          inputs: Object.fromEntries(Object.entries(item.inputs ?? {}).map(([port, reference]) => {
+            const link = connection(reference);
+            return [port, { node: qualifyNode(link.node, path), port: link.port }];
+          })),
+        });
+        if (item.type === "cluster" && item.graph) visit(item.graph, [...path, item.id]);
+      }
+    };
+    visit(root, []);
+    return structuredClone({ cacheId: root.cacheId, revision: tab === activeTab ? revision : tab.revision,
+      nodes: snapshotNodes, groups: snapshotGroups });
+  }
+  function afterGraphEdit(ids) {
+    // Results of the edited nodes are stale; the active canvas also drops downstream previews.
+    const local = activeTab === tab ? new Set(ids.filter(id => id.split("/").slice(0, -1).join("/") === tab.path.join("/"))
+      .map(id => id.split("/").at(-1))) : new Set();
+    if (local.size) invalidateDownstream([...local]);
+    for (const [name, preview] of tab.previews) {
+      if (!ids.some(id => name === id || name.startsWith(id + "/"))) continue;
+      if (preview?.url?.startsWith("blob:")) URL.revokeObjectURL(preview.url);
+      tab.previews.delete(name);
+    }
+    // Never redraw from inside the caller's own render.
+    queueMicrotask(() => {
+      if (activeTab !== tab) return;
+      redraw();
+      updateViewer(tab);
+    });
+  }
+  function editGraph(operation) {
+    if (!tabs.includes(tab) || !operation || typeof operation !== "object") return false;
+    const root = workflow(tab);
+    if (operation.action === "mode") {
+      const mode = operation.mode ?? null;
+      if (mode !== null && mode !== "bypass" && mode !== "mute") {
+        throw new TypeError('Node mode must be null, "bypass" or "mute".');
+      }
+      const ids = (Array.isArray(operation.targets) ? operation.targets : [operation.target]).map(String);
+      const found = new Map();
+      for (const item of graphNodes(root)) if (ids.includes(item.id)) found.set(item.id, item.node);
+      if (!ids.length || found.size !== new Set(ids).size ||
+          [...found.values()].some(item => clusterPorts.has(item.type))) return false;
+      const changed = [...found].filter(([, item]) => (item.mode ?? null) !== mode);
+      if (!changed.length) return true;
+      const before = snapshot(tab);
+      for (const [, item] of changed) {
+        if (mode) item.mode = mode;
+        else delete item.mode;
+      }
+      recordChange(before, tab);
+      afterGraphEdit(changed.map(([id]) => id));
+      return true;
+    }
+    if (operation.action === "groupBypass") {
+      const parts = String(operation.group ?? "").split("/");
+      const path = parts.slice(0, -1);
+      const graph = graphAt(root, path);
+      const group = graph?.groups?.find(item => item.id === parts.at(-1));
+      if (!group) return false;
+      const bypassed = operation.bypassed === true;
+      if ((group.bypassed === true) === bypassed) return true;
+      const before = snapshot(tab);
+      if (bypassed) group.bypassed = true;
+      else delete group.bypassed;
+      recordChange(before, tab);
+      afterGraphEdit(graph.nodes.filter(item => groupContainsAnchor(group, item)).map(item => qualifyNode(item.id, path)));
+      return true;
+    }
+    return false;
+  }
   const editorURL = `/api/node-editors/${tab.root.cacheId}/${qualified}/state`;
   async function getEditorState({ resolveInputs = false } = {}) {
     const response = await fetch(editorURL, { cache: "no-store" });
@@ -2309,6 +2406,8 @@ function renderNodeWeb(node, def) {
       getEditorState,
       setParams: commit,
       setParam: (key, value) => commit({ [key]: value }),
+      getGraphSnapshot,
+      editGraph,
     });
     nodeWebDisposers.set(panel, disposers);
   } catch (error) {
