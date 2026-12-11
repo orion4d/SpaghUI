@@ -59,6 +59,9 @@ WEB_ROOT = APP_ROOT / "web"
 NODE_ROOT = ROOT / "nodes"
 MODELS = MODEL_ROOT
 SETTINGS = ROOT / "data" / "settings.json"
+MCP_SETTINGS = ROOT / "data" / "mcp.json"
+MCP_DISABLED = "MCP is disabled. Open MCP in the SpaghUI toolbar to enable it."
+MCP_GATE = threading.Lock()
 OUTPUTS = ROOT / "data" / "outputs"
 WORKFLOWS = ROOT / "workflow"
 TMP = ROOT / "tmp"
@@ -154,6 +157,37 @@ def scan_models(directory, extensions):
          and file.resolve().parent == directory),
         key=str.casefold,
     )
+
+
+def mcp_enabled():
+    try:
+        return json.loads(MCP_SETTINGS.read_text(encoding="utf-8")).get("enabled") is True
+    except (OSError, ValueError, AttributeError):
+        return False
+
+
+def mcp_settings():
+    return {"enabled": mcp_enabled(), "projectRoot": str(ROOT),
+            "clientConfig": {"mcpServers": {"spaghui": {
+                "command": sys.executable, "args": [str(ROOT / "app.py"), "--mcp"],
+            }}}}
+
+
+def set_mcp_enabled(payload):
+    if not isinstance(payload, dict) or type(payload.get("enabled")) is not bool:
+        raise ValueError("MCP enabled must be a boolean.")
+    enabled = payload["enabled"]
+    with MCP_GATE:
+        if enabled != mcp_enabled():
+            MCP_SETTINGS.parent.mkdir(parents=True, exist_ok=True)
+            with NamedTemporaryFile(dir=MCP_SETTINGS.parent, delete=False) as pending:
+                temporary = Path(pending.name)
+            try:
+                temporary.write_text(json.dumps({"enabled": enabled}) + "\n", encoding="utf-8")
+                temporary.replace(MCP_SETTINGS)
+            finally:
+                temporary.unlink(missing_ok=True)
+        return mcp_settings()
 
 
 def backend_status():
@@ -1230,6 +1264,23 @@ class Handler(BaseHTTPRequestHandler):
         if origin and origin != f"http://{host}":
             raise ValueError("External request rejected.")
 
+    def mcp_route(self, path):
+        if not mcp_enabled():
+            self.json(403, {"error": MCP_DISABLED})
+            return None
+        route = "/api/" + path.removeprefix("/api/mcp/")
+        run = RUN_ROUTE.fullmatch(unquote(route))
+        if self.command == "GET":
+            allowed = route in {"/api/nodes", "/api/workflows"} or (
+                run and (run[2] is None or run[3] is not None))
+        else:
+            allowed = route == "/api/runs" or (run and run[2] == "stop") or re.fullmatch(
+                r"/api/queue/[a-f0-9]{32}/cancel", route)
+        if not allowed:
+            self.json(404, {"error": "MCP resource not found."})
+            return None
+        return route
+
     def do_GET(self):
         try:
             self.check_host()
@@ -1239,6 +1290,13 @@ class Handler(BaseHTTPRequestHandler):
 
         address = urlsplit(self.path)
         path = address.path
+        if path == "/api/mcp":
+            self.json(200, mcp_settings())
+            return
+        if path.startswith("/api/mcp/"):
+            path = self.mcp_route(path)
+            if path is None:
+                return
         if path == "/api/manager":
             self.json(200, CUSTOM_NODES.status())
             return
@@ -1465,6 +1523,16 @@ class Handler(BaseHTTPRequestHandler):
             self.check_host()
             path = urlsplit(self.path).path
             length = int(self.headers.get("Content-Length", 0))
+            if path == "/api/mcp":
+                if self.headers.get_content_type() != "application/json" or not 0 < length <= 1024:
+                    raise ValueError("Invalid MCP settings request.")
+                self.json(200, set_mcp_enabled(json.loads(self.rfile.read(length))))
+                return
+            mcp_request = path.startswith("/api/mcp/")
+            if mcp_request:
+                path = self.mcp_route(path)
+                if path is None:
+                    return
             if path == "/api/manager/install":
                 if self.headers.get_content_type() != "application/json" or not 0 < length <= 16384:
                     raise ValueError("Invalid install request.")
@@ -1522,7 +1590,11 @@ class Handler(BaseHTTPRequestHandler):
                 return
             edit = re.fullmatch(r"/api/queue/(?:(clear|clear-history|stop-all)|([a-f0-9]{32})/(front|cancel))", path)
             if edit:
-                RUNS.edit_pending(edit[1] or edit[3], edit[2])
+                with MCP_GATE:
+                    if mcp_request and not mcp_enabled():
+                        self.json(403, {"error": MCP_DISABLED})
+                        return
+                    RUNS.edit_pending(edit[1] or edit[3], edit[2])
                 self.json(200, RUNS.queue_status())
                 return
             if path == "/api/assets":
@@ -1647,7 +1719,12 @@ class Handler(BaseHTTPRequestHandler):
                 if run is None:
                     self.json(404, {"error": "Run not found."})
                 else:
-                    self.json(200, run.command(route[2]))
+                    with MCP_GATE:
+                        if mcp_request and not mcp_enabled():
+                            self.json(403, {"error": MCP_DISABLED})
+                            return
+                        status = run.command(route[2])
+                    self.json(200, status)
                 return
             if path not in {"/api/render", "/api/runs", "/api/workflows", "/api/workflows/manage",
                             "/api/workflows/export", "/api/workflows/export-image", "/api/directory/pick",
@@ -1759,7 +1836,10 @@ class Handler(BaseHTTPRequestHandler):
                              for node_id, node in indexed.items() if node["type"] == "seed"}
                     jobs.append({**request, "workflow": graph, "_queued_seeds": seeds,
                                  "_queued_parameters": parameters})
-                with INSTALL_GATE:
+                with INSTALL_GATE, MCP_GATE:
+                    if mcp_request and not mcp_enabled():
+                        self.json(403, {"error": MCP_DISABLED})
+                        return
                     if PACK_INSTALLER.status()["state"] == "running":
                         raise ValueError("Wait for the custom node installation to finish before running a workflow.")
                     runs = RUNS.start_many([lambda task, job=job: execute_run(task, job) for job in jobs],

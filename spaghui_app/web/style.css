@@ -150,6 +150,23 @@ h2 { margin: 0; color: #becadc; font-size: 11px; text-transform: uppercase; lett
 .node[data-editor="load-audio"] .field-control { grid-template-columns: minmax(0, 1fr); }
 #queue-batch { width: 60px; }
 #workflow-export { padding: 6px; color: inherit; background: #263140; border: 1px solid #53647a; border-radius: 7px; }
+#mcp-toolbar-state {
+  margin-left: 3px; color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums;
+}
+#mcp-toggle[data-enabled="true"] { border-color: #6ebd9d; }
+#mcp-toggle[data-enabled="true"] #mcp-toolbar-state { color: #9ae5c5; }
+#mcp-settings {
+  position: fixed; inset: auto; margin: 0; padding: 12px;
+  width: min(310px, calc(100vw - 16px)); color: inherit; background: #202a37;
+  border: 1px solid #43566c; border-radius: 8px; box-shadow: 0 14px 40px #090e17b3;
+}
+#mcp-settings h2 { font-size: 14px; margin: 0 0 10px; }
+.mcp-access { display: flex; align-items: center; gap: 7px; margin-bottom: 12px; }
+.mcp-access input { accent-color: var(--accent); }
+#mcp-client-config { width: 100%; margin-top: 8px; font: 11px/1.5 "Cascadia Mono", Consolas, monospace; }
+#mcp-status { margin: 8px 0 0; color: var(--muted); font-size: 12px; }
+#mcp-status:empty { display: none; }
+#mcp-status.error { color: #ffb0a6; }
 #console-content:not([hidden]) { padding-top: 0; background: #141b25; }
 #console-output { flex: 1; overflow: auto; padding: 11px; font: 11px/1.6 "Cascadia Mono", Consolas, monospace; }
 .console-line { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; color: #cbd6e5; }

@@ -1,10 +1,23 @@
-# SpaghUI · V 0.1.4
+# SpaghUI · V 0.1.5
 
 <img width="2536" height="1300" alt="image" src="https://github.com/user-attachments/assets/e92cda1c-8145-4840-b02e-17090445ad7e" />
 
 SpaghUI is a standalone node editor for image processing. The
 JavaScript interface runs in your browser, and the Python server executes
 workflows locally. TensorRT is optional.
+
+## New in V 0.1.5
+
+- **Fill / Gradient Generator** now supports up to ten color stops with
+  individual transparency. Drag stops along the gradient bar or enter exact
+  percentages. Solid mode uses one opaque color. A single-color gradient fades
+  to transparency, with a movable end point. Workflows and presets retain
+  custom positions, and older presets keep their evenly spaced stops.
+- **Local MCP server** lets an assistant browse saved workflows and installed
+  nodes, submit and stop jobs through SpaghUI's queue, and retrieve results.
+  Open **MCP** after **Export** to enable access or copy the client
+  configuration. Access is disabled by default and the setting persists across
+  restarts. [MCP setup guide](docs/MCP.md)
 
 ## New in V 0.1.4
 
