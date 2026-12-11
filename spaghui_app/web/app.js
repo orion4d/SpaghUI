@@ -18,6 +18,10 @@ const selectedNode = () => nodes.find(node => node.id === selected);
 const nodeById = id => nodes.find(node => node.id === id);
 const outputPorts = def => def.outputs ?? (def.terminal ? [] : [["out", "Image"]]);
 const connection = value => typeof value === "string" ? { node: value, port: "out" } : value;
+// Bounds of a node resized by hand. Large previews and custom editors (video players,
+// timelines) need far more than a typical node, so the maxima leave room for them.
+const NODE_LIMITS = { minWidth: 240, maxWidth: 4000, minHeight: 64, maxHeight: 4000,
+  minPreviewHeight: 100, maxPreviewHeight: 3000 };
 const samePort = (first, second) => first?.node === second?.node && first?.port === second?.port;
 const nodeMime = "application/x-orion4d-node";
 const workflowMime = "application/x-orion4d-workflow";
@@ -2864,9 +2868,11 @@ function restoreWorkflow(data, depth = 0) {
     if (node.collapsed === true) result.collapsed = true;
     if (node.mode === "mute" || node.mode === "bypass") result.mode = node.mode;
     if (typeof node.title === "string" && node.title.trim()) result.title = node.title.trim().slice(0, 100);
-    if (Number.isFinite(node.width)) result.width = Math.max(240, Math.min(1200, node.width));
-    if (Number.isFinite(node.height)) result.height = Math.max(64, Math.min(1200, node.height));
-    if (Number.isFinite(node.previewHeight)) result.previewHeight = Math.max(100, Math.min(900, node.previewHeight));
+    if (Number.isFinite(node.width)) result.width = clampNodeSize(node.width, NODE_LIMITS.minWidth, NODE_LIMITS.maxWidth);
+    if (Number.isFinite(node.height)) result.height = clampNodeSize(node.height, NODE_LIMITS.minHeight, NODE_LIMITS.maxHeight);
+    if (Number.isFinite(node.previewHeight)) {
+      result.previewHeight = clampNodeSize(node.previewHeight, NODE_LIMITS.minPreviewHeight, NODE_LIMITS.maxPreviewHeight);
+    }
     if (definitions[type].editor === "image-compare" && node.alignImages === true) result.alignImages = true;
     for (const [port] of nodeDefinition({ ...result, inputs: node.inputs ?? {} }).ports) {
       const value = node.inputs?.[port];
@@ -3540,10 +3546,17 @@ function arrowDelta(event) {
   return delta;
 }
 
+function clampNodeSize(value, minimum, maximum) {
+  return Math.max(minimum, Math.min(maximum, value));
+}
+
 function nodeSize(width, height, preview) {
+  const limits = NODE_LIMITS;
   return {
-    width: Math.round(Math.max(240, Math.min(1200, width))),
-    [preview ? "previewHeight" : "height"]: Math.round(Math.max(preview ? 100 : 64, Math.min(preview ? 900 : 1200, height))),
+    width: Math.round(clampNodeSize(width, limits.minWidth, limits.maxWidth)),
+    [preview ? "previewHeight" : "height"]: Math.round(preview
+      ? clampNodeSize(height, limits.minPreviewHeight, limits.maxPreviewHeight)
+      : clampNodeSize(height, limits.minHeight, limits.maxHeight)),
   };
 }
 
