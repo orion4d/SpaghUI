@@ -115,17 +115,6 @@ NODES={
         text('prompt','Prompt',multiline=True,maximum=20000),
     ),(('out','Conditioning','conditioning'),),category='Diffusion',icon='T',editor='text',volatile=True,collects=True,uses_checkpoint=True,
        description='Separate dynamic reference groups: 9 images, 3 videos, 3 paired soundtracks, 3 standalone audios; 12 mixed media items total. Video Audio N belongs to Reference Video N and overrides embedded audio. Audio prompt numbers count soundtracks first. Frame sequences use 24 FPS. Match limits image area to the output canvas; Max retains up to 2048 px on the short side.'),dynamic_port_pattern=r'^(?<group>ref_image|ref_video|ref_audio)(?:_audio)?_(?<index>\d+)$'),
-    'minimax_h3_motion_context': utility('MiniMax H3 Motion Context','Conditioning',motion_context,(
-        slot('conditioning','Conditioning','conditioning'),slot('previous','Previous AV latent','latent'),
-        choice('context_length','Context frames',22,((5,'5'),(22,'22'),(39,'39'),(56,'56'))),
-        number('audio_context','Audio context frames',0,minimum=0,maximum=240,step=1),
-    ),(('out','Conditioning','conditioning'),('trim','Trim frames','number')),category='Diffusion',icon='⇢',
-        description='Continue the previous sampled clip: its last frames and audio become clean guides at the start of the next clip. Sample the next clip with this conditioning, then drop Trim frames from the start of its decoded frames when joining. Audio context 0 follows the video context.'),
-    'minimax_h3_latent_mask': utility('MiniMax H3 Latent Mask','Latents',latent_mask,(
-        slot('latent','AV latent','latent'),slot('mask','Mask','image'),
-        number('threshold','Threshold',0,minimum=0,maximum=1,step=.01),
-    ),(('out','AV latent','latent'),),category='Diffusion',icon='◩',
-        description='Masked denoise for a sampled H3 latent: white regenerates, black keeps (gray blends), on every frame. Sample with Denoise below 1; the audio is kept. Threshold 0 keeps soft mask values.'),
     'minimax_h3_load_video': utility('Load Video Reference','Media',load_video,(
         control('file','Video file','file','',socket=False,accept='.mp4,.mov,.mkv,.webm,.avi,.m4v'),
         flag('include_audio','Include audio',True,socket=False),
@@ -147,4 +136,15 @@ NODES={
     'minimax_h3_decode_save': utility('MiniMax H3 Decode AV','Latents',decode,(
         slot('video_vae','Video VAE','vae'),slot('audio_vae','Audio VAE','vae'),slot('latent','AV latent','latent'),
     ),(('out','Frames','image'),('audio','Audio','audio')),category='Diffusion',icon='▣',volatile=True,uses_checkpoint=True,description='Decode to a native image sequence and stereo audio. Connect both to Build Video or any compatible graph node.'),
+    'minimax_h3_motion_context': utility('MiniMax H3 Motion Context','Conditioning',motion_context,(
+        slot('conditioning','Conditioning','conditioning'),slot('previous','Previous AV latent','latent'),
+        choice('context_length','Context frames',22,((5,'5'),(22,'22'),(39,'39'),(56,'56'))),
+        number('audio_context','Audio context frames',0,minimum=0,maximum=240,step=1),
+    ),(('out','Conditioning','conditioning'),('trim','Trim frames','number')),category='Diffusion',icon='⇢',
+        description='Continue the previous sampled clip: its last frames and audio become clean guides at the start of the next clip. Sample the next clip with this conditioning, then drop Trim frames from the start of its decoded frames when joining. Audio context 0 follows the video context.'),
+    'minimax_h3_latent_mask': utility('MiniMax H3 Latent Mask','Latents',latent_mask,(
+        slot('latent','AV latent','latent'),slot('mask','Mask','image'),
+        number('threshold','Threshold',0,minimum=0,maximum=1,step=.01),
+    ),(('out','AV latent','latent'),),category='Diffusion',icon='◩',
+        description='Masked denoise for a sampled H3 latent: white regenerates, black keeps (gray blends), on every frame. Sample with Denoise below 1; the audio is kept. Threshold 0 keeps soft mask values.'),
 }
