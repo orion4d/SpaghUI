@@ -42,6 +42,9 @@ class AVLatent:
     geometry: AVGeometry
     video: object = None
     audio: object = None
+    # Optional video denoise mask [1,1,T,H,W] in [0, 1]: 1 regenerates, 0 keeps the
+    # source latent. Audio is kept whenever a mask is set.
+    mask: object = None
     family = "minimax_h3"
 
     def __post_init__(self):
@@ -55,6 +58,13 @@ class AVLatent:
                     raise ValueError(f"Invalid H3 {name} latent; expected {shape}.")
             if self.video.device != self.audio.device:
                 raise ValueError("H3 latent streams must be on the same device.")
+        if self.mask is not None:
+            import torch
+            _, _, t, h, w = self.geometry.video_shape
+            if (self.video is None or not isinstance(self.mask, torch.Tensor) or tuple(self.mask.shape) != (1, 1, t, h, w)
+                    or not self.mask.is_floating_point() or not torch.isfinite(self.mask).all()
+                    or self.mask.min() < 0 or self.mask.max() > 1):
+                raise ValueError(f"Invalid H3 latent mask; expected [1,1,{t},{h},{w}] in [0,1] on a sampled latent.")
 
     @property
     def width(self):

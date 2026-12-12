@@ -3,7 +3,8 @@
 Consumes Qwen hidden states and *physical*, normalized audio/video latents.
 No external inference framework. The raw heads point towards clean data; the
 predictor returns noise-directed derivatives for the native AV Euler sampler.
-Supports image, video and audio Ref2VA references. Masks and multi-head PDD are not supported.
+Supports image, video and audio Ref2VA references, timeline guides (keyframes, guide audio)
+and a held target audio for masked sampling. Multi-head PDD is not supported.
 """
 import math
 import torch
@@ -12,7 +13,7 @@ from torch import nn
 from .layers import PackedAttention, FeedForward, load_projection, interpolate_curve, token_spans
 from .packing import video_to_rows, audio_to_rows, rows_to_video, rows_to_audio
 from .stack import load_stack
-from .guides import VISUAL_GUIDE_TIME, insert_endpoint_positions
+from .guides import VISUAL_GUIDE_TIME, Keyframe, keyframe_positions
 from .references import image_reference_positions
 
 
@@ -81,7 +82,11 @@ class H3TargetDiT(nn.Module):
         return self.text_norm(x)
 
     def forward(self, video, audio, text, sigma_v, sigma_a, *, refined=False, endpoints=(), text_tags=None, image_references=(), media_references=(),
-                check=lambda: None, progress=lambda i,n: None):
+                keyframes=(), audio_held=False, check=lambda: None, progress=lambda i,n: None):
+        """``keyframes``: clean video/audio guides anywhere on the target timeline
+        (guides.prepare_keyframes); they combine with FL2VA endpoints and with
+        image or media references. ``audio_held``: the target audio is fixed
+        (masked sampling) and carries the clean timestep."""
         if not (math.isfinite(sigma_v) and math.isfinite(sigma_a) and 0 <= sigma_v <= 1 and 0 <= sigma_a <= 1):
             raise ValueError('Invalid AV sigmas.')
         if video.device != audio.device or text.device != video.device:
@@ -98,22 +103,25 @@ class H3TargetDiT(nn.Module):
         # Projection islands stay FP32, while the attention stream uses compute dtype.
         # The target layout is unchanged in the absence of endpoint guides.
         positions = target_positions(nt, video.shape, audio.shape[-1], device=video.device)
-        if sum(bool(x) for x in (endpoints,image_references,media_references))>1:
-            raise ValueError('Endpoint and identity references are separate modes.')
+        if image_references and media_references:
+            raise ValueError('Image and media references are separate modes.')
+        # FL2VA endpoints are video keyframes at the first and last frame.
+        keyframes = (*(Keyframe('video', e.frame, e.rows, (1, 24, 1, *video.shape[-2:])) for e in endpoints), *keyframes)
+        reference_segments=[]
         if image_references:
             positions = image_reference_positions(positions, nt, image_references)
-        media_segments=[]
-        if media_references:
+            reference_segments=[('video',r.rows) for r in image_references]
+        elif media_references:
             from .media_references import reference_layout
-            positions,media_segments=reference_layout(positions,nt,media_references)
-            guide_segments=media_segments
-        elif endpoints or image_references:
-            if endpoints:
-                positions = insert_endpoint_positions(positions, nt, audio.shape[-1], video.shape, endpoints)
-            guide_segments=[('video',e.rows) for e in (endpoints or image_references)]
-        else:
-            guide_segments=[]
+            positions,reference_segments=reference_layout(positions,nt,media_references)
+        # Packed order: text | keyframes | references | target audio | target video.
+        if keyframes:
+            placed = keyframe_positions(positions, nt, video.shape, audio.shape[-1], keyframes)
+            positions = torch.cat((positions[:nt], *placed, positions[nt:]))
+        guide_segments=[*((k.kind,k.rows) for k in keyframes), *reference_segments]
+        clean_audio = audio_held or bool(media_references) or any(kind=='audio' for kind,_ in guide_segments)
         ng=sum(len(r) for _,r in guide_segments)
+        guide_layout=[(kind,len(r)) for kind,r in guide_segments]
         # Write FP32 projection islands in tiles straight into the BF16 stream.
         # Avoid full-resolution FP32 outputs, full BF16 copies, and cat's copy.
         rows = text.new_empty((nt+ng+na+nv,self.config.hidden))
@@ -131,10 +139,10 @@ class H3TargetDiT(nn.Module):
         del positions
         times = torch.tensor([1-sigma_v, 1-sigma_a], device=video.device, dtype=torch.float32)
         # Separate timestep bank for the almost-clean image anchors.
-        if ng:
+        if ng or clean_audio:
             times = torch.cat((times, times.new_tensor([max(1-sigma_v, VISUAL_GUIDE_TIME)])))
-        if media_segments:
-            # Keep visual reference bank at index 2, clean audio at index 3.
+        if clean_audio:
+            # Keep visual guide bank at index 2, clean audio at index 3.
             times=torch.cat((times,times.new_tensor([1.])))
         ids = torch.empty(nt+ng+na+nv, device=video.device, dtype=torch.long)
         if text_tags is None:
@@ -143,12 +151,11 @@ class H3TargetDiT(nn.Module):
             if text_tags.shape != (nt,) or text_tags.dtype != torch.long or not bool(((text_tags==0)|(text_tags==1)).all()):
                 raise ValueError('Invalid Qwen visual/text modality tags.')
             ids[:nt] = text_tags.to(video.device)
-        ids[nt:nt+ng] = 6
         offset=nt
-        for kind,r in media_segments:
-            ids[offset:offset+len(r)] = 11 if kind=='audio' else 6
-            offset+=len(r)
-        ids[nt+ng:nt+ng+na] = 5
+        for kind,count in guide_layout:
+            ids[offset:offset+count] = 11 if kind=='audio' else 6
+            offset+=count
+        ids[nt+ng:nt+ng+na] = 11 if audio_held else 5
         ids[nt+ng+na:] = 0
         hidden = self.stack(rows,times,ids,angles,check=check,progress=progress)
         del rows,ids,angles
