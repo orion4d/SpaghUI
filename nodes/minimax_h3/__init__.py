@@ -76,6 +76,30 @@ def encode_references(*args,checkpoint):
     return request_ref(encoder,video_vae,audio_vae,prompt,references,soundtracks,size_mode)
 
 
+def motion_context(conditioning, previous, context_length, audio_context):
+    from diffusion.minimax_h3.graph_conditioning import with_guides
+    from diffusion.minimax_h3.motion import motion_guides
+    video, audio, trim = motion_guides(previous, int(context_length), int(audio_context))
+    return with_guides(conditioning, video, audio), trim
+
+
+def latent_mask(latent, mask, threshold):
+    """Image mask (white regenerates) -> video denoise mask on every latent frame."""
+    import numpy as np
+    import torch
+    from PIL import Image
+    if not isinstance(latent, AVLatent) or latent.video is None:
+        raise ValueError('Connect a sampled H3 AV latent.')
+    if not isinstance(mask, Image.Image):
+        raise ValueError('Connect a mask image.')
+    _, _, t, h, w = latent.geometry.video_shape
+    gray = mask.convert('L').resize((w, h), Image.Resampling.BOX)
+    values = torch.from_numpy(np.asarray(gray, dtype=np.float32) / 255.0)
+    if threshold > 0:
+        values = (values >= threshold).float()
+    return replace(latent, mask=values.view(1, 1, 1, h, w).expand(1, 1, t, h, w).contiguous())
+
+
 def load_video(file,include_audio):
     from diffusion.minimax_h3.reference_input import load_reference_video
     return load_reference_video(file,include_audio)
@@ -112,4 +136,15 @@ NODES={
     'minimax_h3_decode_save': utility('MiniMax H3 Decode AV','Latents',decode,(
         slot('video_vae','Video VAE','vae'),slot('audio_vae','Audio VAE','vae'),slot('latent','AV latent','latent'),
     ),(('out','Frames','image'),('audio','Audio','audio')),category='Diffusion',icon='▣',volatile=True,uses_checkpoint=True,description='Decode to a native image sequence and stereo audio. Connect both to Build Video or any compatible graph node.'),
+    'minimax_h3_motion_context': utility('MiniMax H3 Motion Context','Conditioning',motion_context,(
+        slot('conditioning','Conditioning','conditioning'),slot('previous','Previous AV latent','latent'),
+        choice('context_length','Context frames',22,((5,'5'),(22,'22'),(39,'39'),(56,'56'))),
+        number('audio_context','Audio context frames',0,minimum=0,maximum=240,step=1),
+    ),(('out','Conditioning','conditioning'),('trim','Trim frames','number')),category='Diffusion',icon='⇢',
+        description='Continue the previous sampled clip: its last frames and audio become clean guides at the start of the next clip. Sample the next clip with this conditioning, then drop Trim frames from the start of its decoded frames when joining. Audio context 0 follows the video context.'),
+    'minimax_h3_latent_mask': utility('MiniMax H3 Latent Mask','Latents',latent_mask,(
+        slot('latent','AV latent','latent'),slot('mask','Mask','image'),
+        number('threshold','Threshold',0,minimum=0,maximum=1,step=.01),
+    ),(('out','AV latent','latent'),),category='Diffusion',icon='◩',
+        description='Masked denoise for a sampled H3 latent: white regenerates, black keeps (gray blends), on every frame. Sample with Denoise below 1; the audio is kept. Threshold 0 keeps soft mask values.'),
 }

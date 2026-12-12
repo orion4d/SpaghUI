@@ -128,3 +128,34 @@ def sampling_guides(condition, geometry, seed):
         raise ValueError('Invalid FL2VA text tags.')
     return dict(endpoints=prepare_endpoints(geometry, condition.clean_endpoints, seed),
                 text_tags=condition.text_tags)
+
+
+@dataclass(frozen=True)
+class GuidedConditioning(QwenConditioning):
+    """H3 conditioning plus clean guides on the target timeline.
+
+    ``base`` is any H3 conditioning (T2VA, FL2VA, Ref2VA, possibly still pending).
+    Guides are (pixel frame, clean CPU latent) pairs: video [1,24,T,h,w], audio
+    [1,32,2,T]. Frames count from the target origin at 24 fps.
+    """
+    base: object = None
+    video_guides: tuple = ()
+    audio_guides: tuple = ()
+
+
+def with_guides(condition, video_guides=(), audio_guides=()):
+    if isinstance(condition, GuidedConditioning):
+        video_guides = (*condition.video_guides, *video_guides)
+        audio_guides = (*condition.audio_guides, *audio_guides)
+        condition = condition.base
+    if not isinstance(condition, QwenConditioning) or condition.family != 'minimax_h3':
+        raise ValueError('Connect MiniMax H3 conditioning.')
+    return GuidedConditioning(condition.signature, condition.embeddings, 'minimax_h3', condition,
+                              tuple(video_guides), tuple(audio_guides))
+
+
+def split_guides(condition):
+    """(base conditioning, video guides, audio guides)."""
+    if isinstance(condition, GuidedConditioning):
+        return condition.base, condition.video_guides, condition.audio_guides
+    return condition, (), ()
