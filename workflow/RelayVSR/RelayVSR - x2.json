@@ -1,0 +1,114 @@
+{
+  "version": 1,
+  "nodes": [
+    {
+      "id": "relaymodel",
+      "type": "load_diffusion_model",
+      "x": 0,
+      "y": 210,
+      "width": 440,
+      "params": {
+        "path": "relayvsr_x2_lightx2v_int8_convrot.safetensors",
+        "vram_budget": 12,
+        "ram_budget": 0,
+        "memory_mode": "dynamic"
+      },
+      "inputs": {}
+    },
+    {
+      "id": "relayinput",
+      "type": "relayvsr_conditioning",
+      "x": 520,
+      "y": 530,
+      "width": 420,
+      "params": {
+        "file": "",
+        "local_video": "",
+        "include_audio": true
+      },
+      "inputs": {
+        "model": "relaymodel"
+      }
+    },
+    {
+      "id": "relaysampler",
+      "type": "ksampler",
+      "x": 1020,
+      "y": 360,
+      "width": 360,
+      "params": {
+        "seed": 0,
+        "steps": 1,
+        "cfg": 1,
+        "sampler_name": "euler",
+        "scheduler": "simple",
+        "denoise": 1
+      },
+      "inputs": {
+        "model": "relaymodel",
+        "positive": "relayinput",
+        "latent": {
+          "node": "relayinput",
+          "port": "latent"
+        }
+      }
+    },
+    {
+      "id": "relayvae",
+      "type": "load_vae",
+      "x": 980,
+      "y": 0,
+      "width": 420,
+      "params": {
+        "path": "relayvsr_flash_vae_x2_fp32.safetensors",
+        "vram_budget": 12,
+        "ram_budget": 0,
+        "memory_mode": "dynamic"
+      },
+      "inputs": {}
+    },
+    {
+      "id": "relaydecode",
+      "type": "relayvsr_decode",
+      "x": 1460,
+      "y": 360,
+      "width": 340,
+      "params": {
+        "detail": 100
+      },
+      "inputs": {
+        "vae": "relayvae",
+        "latent": "relaysampler"
+      }
+    },
+    {
+      "id": "relaybuild",
+      "type": "build_video",
+      "x": 1880,
+      "y": 360,
+      "width": 640,
+      "params": {
+        "fps": 24,
+        "quality": 18,
+        "bitrate": 192,
+        "codec": "libx264",
+        "preset": "fast",
+        "filename": "RelayVSR_x2",
+        "subfolder": "RelayVSR",
+        "save_video": true
+      },
+      "inputs": {
+        "frames": "relaydecode",
+        "audio": {
+          "node": "relaydecode",
+          "port": "audio"
+        },
+        "fps": {
+          "node": "relaydecode",
+          "port": "fps"
+        }
+      }
+    }
+  ],
+  "groups": []
+}
