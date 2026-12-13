@@ -107,18 +107,32 @@ class H3Backend:
         import torch
         from .model import load_target_dit
         from .layers import attention_backend, TOKEN_CHUNK, HEAD_CHUNK
-        from .sampling import simple_sigmas, sample_euler
+        from .sampling import h3_sigmas, sample_av, sample_euler_masked, SAMPLERS, SCHEDULERS
         from .safetensors_io import open_h3_checkpoint
         from .lora import mounted_loras
         from .t2va import cfg_predict
-        from .graph_conditioning import FLConditioning, materialize_conditioning, sampling_guides
+        from .graph_conditioning import FLConditioning, materialize_conditioning, sampling_guides, split_guides
+        from .guides import prepare_keyframes
         from .ref_graph import RefConditioning, materialize_ref, ref_guides, same_refs
         from studio_log import log
-        if not isinstance(latent,AVLatent) or latent.video is not None:
-            raise ValueError('MiniMax H3 requires an Empty AV Latent.')
-        if sampler_name != 'euler' or scheduler != 'simple' or denoise != 1:
-            raise ValueError('MiniMax H3 supports Euler / Simple / denoise 1 only.')
+        if not isinstance(latent,AVLatent):
+            raise ValueError('MiniMax H3 requires an AV latent.')
+        if sampler_name not in SAMPLERS:
+            raise ValueError('MiniMax H3 samplers: ' + ', '.join(SAMPLERS) + '.')
+        if scheduler not in SCHEDULERS:
+            raise ValueError('MiniMax H3 schedulers: ' + ', '.join(SCHEDULERS) + ' (not Turbo, which is tuned for Qwen).')
+        if latent.mask is not None and sampler_name != 'euler':
+            raise ValueError('Masked H3 denoise uses the Euler sampler.')
+        if not isfinite(denoise) or not 0 < denoise <= 1:
+            raise ValueError('Denoise must be in (0, 1].')
+        if (denoise < 1 or latent.mask is not None) and latent.video is None:
+            raise ValueError('Partial or masked denoise needs a sampled H3 latent, not an Empty AV Latent.')
         checked_geometry(latent.width,latent.height,latent.geometry.frames)
+        # Timeline guides (motion context, keyframes) ride on the conditioning.
+        positive, video_guides, audio_guides = split_guides(positive)
+        negative, negative_video, negative_audio = split_guides(negative)
+        if cfg != 1 and not (negative_video or negative_audio):
+            negative_video, negative_audio = video_guides, audio_guides
         positive = materialize_ref(runtime, positive, latent.geometry, checkpoint)
         if cfg != 1:
             negative = materialize_ref(runtime, negative, latent.geometry, checkpoint)
@@ -133,15 +147,21 @@ class H3Backend:
             positive = materialize_conditioning(runtime, positive, latent.geometry, checkpoint)
         if cfg != 1 and isinstance(negative, FLConditioning):
             negative = materialize_conditioning(runtime, negative, latent.geometry, checkpoint)
-        def guides_for(condition):
-            return ref_guides(condition,seed) if isinstance(condition,RefConditioning) else sampling_guides(condition,latent.geometry,seed)
-        positive_guides = guides_for(positive)
-        negative_guides = guides_for(negative) if cfg != 1 else {}
+        def guides_for(condition, video, audio):
+            guides = ref_guides(condition,seed) if isinstance(condition,RefConditioning) else sampling_guides(condition,latent.geometry,seed)
+            if video or audio:
+                guides = {**guides, 'keyframes': prepare_keyframes(latent.geometry, video, audio, seed)}
+                if guides.get('text_tags') is None:
+                    guides.pop('text_tags', None)
+            return guides
+        positive_guides = guides_for(positive, video_guides, audio_guides)
+        negative_guides = guides_for(negative, negative_video, negative_audio) if cfg != 1 else {}
         if 'endpoints' in negative_guides and tuple(e.frame for e in positive_guides['endpoints']) != tuple(e.frame for e in negative_guides['endpoints']):
             raise ValueError('Use the same FL2VA anchors for both prompts.')
         if 'endpoints' in negative_guides and any(not torch.equal(p.rows,n.rows) for p,n in zip(positive_guides['endpoints'],negative_guides['endpoints'])):
             raise ValueError('Use the same FL2VA images for both prompts.')
-        sigmas=simple_sigmas(steps)
+        sigmas=h3_sigmas(scheduler, steps, denoise)
+        masked = latent.mask is not None
         with runtime.operation(model,checkpoint) as check:
             clear_other_models(runtime)
             with open_h3_checkpoint(model.path) as ckpt:
@@ -168,22 +188,27 @@ class H3Backend:
                 def predictor(cond,guides):
                     text=dit.refine_text(cond.embeddings[0].to(device))
                     guides=dict(guides)
-                    if guides:
+                    if guides.get('text_tags') is not None:
                         guides['text_tags']=guides['text_tags'].to(device)
-                    return lambda v,a,sv,sa,schedule:dit(v,a,text,sv,sa,refined=True,check=check,progress=block_progress,**guides)
+                    return lambda v,a,sv,sa,schedule:dit(v,a,text,sv,sa,refined=True,audio_held=masked,check=check,progress=block_progress,**guides)
                 predict=cfg_predict(predictor(positive,positive_guides),predictor(negative,negative_guides) if cfg != 1 else None,cfg)
                 index=0
                 def step(v,a,sv,sa,schedule):
                     nonlocal index
                     check(); index+=1
-                    log.info('MiniMax H3 · Step %d/%d · sigma_v %.6f · sigma_a %.6f',index,len(sigmas)-1,sv,sa)
+                    # Heun evaluates the model twice per step, except on the last one.
+                    calls = 2*(len(sigmas)-1)-1 if sampler_name == 'heun' else len(sigmas)-1
+                    log.info('MiniMax H3 · Step %d/%d · sigma_v %.6f · sigma_a %.6f',index,calls,sv,sa)
                     if cuda:
                         torch.cuda.reset_peak_memory_stats(device)
                     result=predict(v,a,sv,sa,schedule)
                     if not all(torch.isfinite(z).all() for z in result):
                         raise ValueError('Nonfinite H3 velocity.')
                     return result
-                result=sample_euler(latent,sigmas,step,seed=seed,device=device,checkpoint=check)
+                if masked:
+                    result=sample_euler_masked(latent,sigmas,step,seed=seed,device=device,checkpoint=check)
+                else:
+                    result=sample_av(latent,sigmas,step,sampler=sampler_name,seed=seed,device=device,checkpoint=check)
                 if not all(torch.isfinite(z).all() for z in (result.video,result.audio)):
                     raise ValueError('Nonfinite H3 sampled latent.')
                 return result

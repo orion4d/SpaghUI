@@ -77,3 +77,139 @@ def sample_euler(latent, sigmas, predict, *, seed, device="cpu", checkpoint=lamb
             v = v + (later-now) * dv.float()
     checkpoint()
     return AVLatent(latent.geometry, v.cpu(), (a/ratio).cpu())
+
+
+def partial_sigmas(steps, denoise, shift=12.0):
+    """Simple schedule for denoise < 1: the low-noise tail of a longer schedule."""
+    if not math.isfinite(denoise) or not 0 < denoise <= 1:
+        raise ValueError("Denoise must be in (0, 1].")
+    if denoise == 1:
+        return simple_sigmas(steps, shift)
+    return validate_sigmas(simple_sigmas(max(steps, int(steps / denoise)), shift)[-(steps + 1):])
+
+
+def sample_euler_masked(latent, sigmas, predict, *, seed, device="cpu", checkpoint=lambda: None):
+    """Video inpainting with ``latent.mask`` (1 regenerates, 0 keeps), audio held.
+
+    Each step blends the model input with the source re-noised to the current
+    sigma outside the mask, and keeps the source in the denoised estimate there.
+    The model is given the held audio as clean conditioning (``predict`` runs
+    with the target audio held), and the source audio is returned unchanged.
+    """
+    import torch
+    sigmas = validate_sigmas(sigmas)
+    if not isinstance(latent, AVLatent) or latent.video is None or latent.mask is None:
+        raise TypeError("Masked sampling needs a sampled AVLatent with a mask.")
+    generator = torch.Generator(device="cpu").manual_seed(seed)
+    checkpoint()
+    noise = torch.randn(latent.geometry.video_shape, generator=generator, dtype=torch.float32).to(device)
+    clean = latent.video.to(device=device, dtype=torch.float32)
+    held_audio = latent.audio.to(device=device, dtype=torch.float32)
+    mask = latent.mask.to(device=device, dtype=torch.float32)
+    x = torch.lerp(clean, noise, sigmas[0])
+    with torch.inference_mode():
+        for now, later in zip(sigmas, sigmas[1:]):
+            checkpoint()
+            blended = x * mask + torch.lerp(clean, noise, now) * (1 - mask)
+            dv, _ = predict(blended, held_audio, now, audio_sigma(now), sigmas)
+            denoised = (blended - now * dv.float()) * mask + clean * (1 - mask)
+            x = x + (later - now) * (x - denoised) / now
+    checkpoint()
+    return AVLatent(latent.geometry, x.cpu(), latent.audio.detach().float().cpu())
+
+
+SAMPLERS = ("euler", "euler_ancestral", "heun")
+SCHEDULERS = ("simple", "sgm_uniform", "karras", "exponential", "ddim_uniform", "beta", "normal",
+              "linear_quadratic", "kl_optimal")
+VIDEO_SHIFT = 12.0
+
+
+def h3_sigmas(scheduler, steps, denoise=1.0):
+    """H3 schedules: native Simple, or SpaghUI's flow schedules at the H3 video shift."""
+    import numpy as np
+    if scheduler == "simple":
+        return partial_sigmas(steps, denoise, VIDEO_SHIFT)
+    if scheduler not in SCHEDULERS:
+        raise ValueError(f"MiniMax H3 does not support the {scheduler} scheduler.")
+    if type(steps) is not int or not 1 <= steps <= 1000 or not math.isfinite(denoise) or not 0 < denoise <= 1:
+        raise ValueError("Invalid H3 schedule settings.")
+    from ..sampling import flow_schedule
+    total = steps if denoise == 1 else max(steps, int(steps / denoise))
+    values = np.asarray(flow_schedule(scheduler, total, math.log(VIDEO_SHIFT)), dtype=np.float64)
+    if denoise < 1:
+        values = values[-steps:]
+    return validate_sigmas([*np.minimum(values, 1.0).tolist(), 0.0])
+
+
+def sample_av(latent, sigmas, predict, *, sampler="euler", seed, device="cpu", checkpoint=lambda: None,
+              video_shift=VIDEO_SHIFT, audio_shift=3.0):
+    """Euler, Heun or Euler ancestral for the two H3 streams.
+
+    Euler is exactly ``sample_euler``. Heun averages the derivatives at both ends
+    of each step, in the same transported audio coordinate. Euler ancestral steps
+    each stream down in its own sigma and re-noises it to the next one.
+    """
+    import torch
+    if sampler == "euler":
+        return sample_euler(latent, sigmas, predict, seed=seed, device=device, checkpoint=checkpoint,
+                            video_shift=video_shift, audio_shift=audio_shift)
+    if sampler not in SAMPLERS:
+        raise ValueError(f"MiniMax H3 does not support the {sampler} sampler.")
+    sigmas = validate_sigmas(sigmas)
+    ratio = _scale(video_shift, audio_shift)
+    if not isinstance(latent, AVLatent):
+        raise TypeError("Expected an AVLatent.")
+    if latent.video is None and sigmas[0] != 1:
+        raise ValueError("An empty H3 latent requires a full-denoise schedule.")
+    generator = torch.Generator(device="cpu").manual_seed(seed)
+    checkpoint()
+    v = torch.randn(latent.geometry.video_shape, generator=generator, dtype=torch.float32).to(device)
+    a = torch.randn(latent.geometry.audio_shape, generator=generator, dtype=torch.float32).to(device)
+    start = sigmas[0]
+    if latent.video is not None:
+        v = torch.lerp(latent.video.to(device=device, dtype=torch.float32), v, start)
+        a = torch.lerp(latent.audio.to(device=device, dtype=torch.float32), a, audio_sigma(start, video_shift, audio_shift))
+
+    def call(v, a, sigma):
+        sa = audio_sigma(sigma, video_shift, audio_shift)
+        dv, da = predict(v, a, sigma, sa, sigmas)
+        if (not isinstance(dv, torch.Tensor) or not isinstance(da, torch.Tensor)
+                or dv.shape != v.shape or da.shape != a.shape or dv.device != v.device or da.device != a.device
+                or not dv.is_floating_point() or not da.is_floating_point()):
+            raise ValueError("The H3 predictor returned incompatible velocities.")
+        return dv.float(), da.float(), sa
+
+    with torch.inference_mode():
+        for now, later in zip(sigmas, sigmas[1:]):
+            checkpoint()
+            dv, da, sa = call(v, a, now)
+            if sampler == "heun":
+                # Transported audio coordinate y = (r + (1-r) sigma) * x_audio, as in sample_euler.
+                y = a * (ratio + (1 - ratio) * now)
+                dy = (1 - ratio) * a + (1 + (ratio - 1) * sa) * da
+                v_end, y_end = v + (later - now) * dv, y + (later - now) * dy
+                if later:
+                    a_end = y_end / (ratio + (1 - ratio) * later)
+                    dv2, da2, sa2 = call(v_end, a_end, later)
+                    dy2 = (1 - ratio) * a_end + (1 + (ratio - 1) * sa2) * da2
+                    v_end = v + (later - now) * (dv + dv2) * .5
+                    y_end = y + (later - now) * (dy + dy2) * .5
+                v, a = v_end, y_end / (ratio + (1 - ratio) * later)
+            else:
+                v = _ancestral(v, dv, now, later, generator)
+                a = _ancestral(a, da, sa, audio_sigma(later, video_shift, audio_shift), generator)
+    checkpoint()
+    return AVLatent(latent.geometry, v.cpu(), a.cpu())
+
+
+def _ancestral(x, derivative, sigma, following, generator):
+    """One rectified-flow ancestral step of a stream in its own sigma (SpaghUI's formula)."""
+    import torch
+    if not following or following == sigma:
+        return x + (following - sigma) * derivative
+    down = following ** 2 / sigma
+    balance = (1 - following) / (1 - down)
+    variance = max(0.0, following ** 2 - (down * balance) ** 2)
+    x = (x + (down - sigma) * derivative) * balance
+    noise = torch.randn(x.shape, generator=generator, dtype=torch.float32).to(x.device)
+    return x + noise * math.sqrt(variance)
