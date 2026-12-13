@@ -496,6 +496,11 @@ span.cluster-crumb { color: #c7e1e2; padding-inline: 5px; }
 .asset-preview:hover, .node.drop-target .asset-preview { border-color: var(--accent); }
 .node .asset-preview { height: var(--preview-height, 128px); aspect-ratio: auto; }
 .inline-preview { cursor: default; }
+.preview-fullscreen {
+  position: fixed; inset: 0; z-index: 10000; display: grid; place-items: center;
+  background: #000; cursor: zoom-out; outline: none;
+}
+.preview-fullscreen img { max-width: 100%; max-height: 100%; object-fit: contain; }
 body.picking-color :is(.asset-preview, .preview-frame, .preview-frame img) { cursor: crosshair; }
 body.picking-color :is(.asset-preview, .preview-frame):hover { outline: 1px solid var(--accent); outline-offset: -1px; }
 .color-picker { display: grid; gap: 8px; padding: 6px 12px 7px; }

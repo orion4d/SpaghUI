@@ -1292,6 +1292,19 @@ function renderPreviewBatch(panel, tab, id, batch, state) {
   const mode = button("", () => { batch.grid = !batch.grid; draw(); });
   controls.append(previous, counter, next, mode);
   panel.append(display, controls);
+  batchNavigators.set(panel, direction => go(direction));
+  display.addEventListener("dblclick", event => {
+    if (event.target.closest(".preview-controls")) return;
+    openPreviewFullscreen(previewURL(tab, id, "image", { ...batch }), `Image ${batch.index + 1} of ${batch.length}`,
+      direction => {
+        const index = Math.max(0, Math.min(batch.length - 1, batch.index + direction));
+        if (index === batch.index) return null;
+        batch.index = index;
+        batch.grid = false;
+        draw();
+        return previewURL(tab, id, "image", { ...batch });
+      });
+  });
   panel.addEventListener("keydown", event => {
     if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
     event.preventDefault();
@@ -1346,6 +1359,39 @@ function renderPreviewBatch(panel, tab, id, batch, state) {
 }
 
 const previewViews = new WeakMap();
+const batchNavigators = new WeakMap();
+
+// Full-screen view of a preview image. ← → change image in a batch; Esc or double-click closes.
+function openPreviewFullscreen(url, alt, navigate) {
+  const overlay = element("div", "preview-fullscreen");
+  const image = element("img");
+  image.alt = alt;
+  image.draggable = false;
+  image.src = url;
+  overlay.append(image);
+  overlay.tabIndex = -1;
+  overlay.title = "Double-click or press Esc to close";
+  const close = () => {
+    if (document.fullscreenElement === overlay) document.exitFullscreen().catch(() => {});
+    overlay.remove();
+  };
+  overlay.addEventListener("dblclick", close);
+  overlay.addEventListener("fullscreenchange", () => { if (document.fullscreenElement !== overlay) overlay.remove(); });
+  overlay.addEventListener("keydown", event => {
+    event.stopPropagation();
+    if (event.key === "Escape") {
+      event.preventDefault();
+      close();
+    } else if (navigate && (event.key === "ArrowLeft" || event.key === "ArrowRight")) {
+      event.preventDefault();
+      const next = navigate(event.key === "ArrowLeft" ? -1 : 1);
+      if (next) image.src = next;
+    }
+  });
+  document.body.append(overlay);
+  overlay.focus();
+  overlay.requestFullscreen?.().catch(() => {});
+}
 const comparerViews = new WeakMap();
 const viewportLayouts = new WeakMap();
 const viewportResize = new ResizeObserver(entries => {
@@ -1485,6 +1531,10 @@ function zoomablePreview(source, original, alt, state) {
   image.alt = alt;
   image.draggable = false;
   frame.append(image);
+  const fullscreen = original ?? source;
+  frame.addEventListener("dblclick", () => {
+    if (!frame.closest(".batch-display")) openPreviewFullscreen(fullscreen, alt);
+  });
 
   const viewport = imageViewport(frame, state, () => [image], {
     label: "Preview zoom",
@@ -3782,7 +3832,8 @@ function renderResizeHandle(node, card) {
   resize.title = "Drag to resize the node";
   resize.setAttribute("aria-label", "Resize node");
   const preview = card.querySelector(".asset-preview");
-  const height = () => (preview ?? card).offsetHeight;
+  // Batch previews replace their frame when the image changes: measure the current one.
+  const height = () => (card.querySelector(".asset-preview") ?? card).offsetHeight;
   resize.addEventListener("pointerdown", event => {
     if (event.button !== 0) return;
     select(node.id);
@@ -4218,6 +4269,18 @@ document.addEventListener("keydown", event => {
     return;
   }
   if (drag || wireDrag) return;
+  if ((event.key === "ArrowLeft" || event.key === "ArrowRight") && !event.ctrlKey && !event.altKey &&
+      !event.metaKey && !event.shiftKey && selection.size === 1) {
+    // ← → browse the images of the selected preview node.
+    const [id] = selection;
+    const card = nodesLayer.querySelector(`.node[data-id="${CSS.escape(id)}"]`);
+    const navigate = card && [...card.querySelectorAll(".asset-panel")].map(panel => batchNavigators.get(panel)).find(Boolean);
+    if (navigate) {
+      event.preventDefault();
+      navigate(event.key === "ArrowLeft" ? -1 : 1);
+      return;
+    }
+  }
   const actions = {
     a: () => selectNodes(nodes.map(node => node.id), selected),
     b: () => toggleNodeMode("bypass"),
