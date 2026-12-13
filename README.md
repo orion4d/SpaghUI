@@ -610,6 +610,41 @@ and connected fields keep their upstream value. `getEditorState()` reads cached
 input images and package UI metadata without re-running the graph. These
 snapshots are stored under the root `cache/node-editors/` directory.
 
+#### Reading the workflow and changing node modes
+
+The context also exposes `getGraphSnapshot()` and `editGraph(operation)` so a
+node can drive other nodes, for example a panel that bypasses a branch or a
+whole group.
+
+`getGraphSnapshot()` returns a copy of the owning workflow, clusters included:
+
+```js
+{
+  cacheId, revision,
+  nodes: [{ id, path, type, title, name, mode, effectiveMode, x, y,
+            ports: [{ key, label, type }], outputs: [{ key, label, type }],
+            inputs: { port: { node, port } } }],
+  groups: [{ id, path, title, bypassed, x, y, width, height, nodes: [id] }]
+}
+```
+
+Ids are qualified with their cluster path (`cluster-id/node-id`), as in
+`nodeId`. `title` is the custom title or `null`, `name` is the node type name,
+`mode` is `null`, `"bypass"` or `"mute"`, and `effectiveMode` also reflects a
+bypassed group. Call it again after a change: `revision` increases with every
+undo step.
+
+`editGraph` accepts two operations and returns `false` when a target is unknown:
+
+```js
+editGraph({ action: "mode", targets: ["sampler", "cluster-id/decode"], mode: "bypass" }); // or "mute" or null
+editGraph({ action: "groupBypass", group: "group-id", bypassed: true });
+```
+
+Each call is one undo step and clears the results of the affected nodes.
+Cluster ports cannot change mode. The graph structure itself (nodes, links)
+stays read-only.
+
 A `Node.prepare_queue(params)` callback may return changes to declared fields
 when a job is queued. SpaghUI keeps the changes in that job's workflow snapshot
 and returns them to the editor. Use it for controls such as prompt list seeds.
