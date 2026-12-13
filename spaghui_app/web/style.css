@@ -478,10 +478,14 @@ span.cluster-crumb { color: #c7e1e2; padding-inline: 5px; }
 
 .asset-panel { display: grid; gap: 3px; padding: 3px 9px 5px; }
 .inline-display {
-  width: 100%; min-width: 0; min-height: 56px; max-height: 400px; resize: vertical;
+  width: 100%; min-width: 0; min-height: 56px; max-height: 400px; resize: none;
   padding: 7px 8px; border-color: #465971; background: #202a38;
   color: #e2e8f2; font: 12px/1.4 ui-monospace, monospace;
 }
+/* A resized display node: the text box fills the node (the field is rebuilt on every run,
+   so its size follows the node instead of a handle of its own). */
+.node.has-height .node-body > .asset-panel:has(> .inline-display) { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+.node.has-height .inline-display { flex: 1 1 56px; height: auto; max-height: none; }
 .asset-preview, .preview-frame {
   background-color: #212a37; background-image: conic-gradient(#18212c 25%, transparent 0 50%, #18212c 0 75%, transparent 0);
   background-size: 18px 18px; border-radius: 5px; overflow: hidden;

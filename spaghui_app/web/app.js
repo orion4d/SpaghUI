@@ -3512,6 +3512,14 @@ async function refreshRunPreviews(run, status) {
         if (!current()) return;
         releasePreview(run.tab.previews.get(id));
         run.tab.previews.set(id, { comparison: [data.get("a"), data.get("b")].map(comparisonImageUrl) });
+      } else if (editor === "display") {
+        const response = await request(`/api/runs/${run.id}/result/${encodeURIComponent(id)}`);
+        if (!(response.headers.get("Content-Type") ?? "").includes("application/json")) continue;
+        const payload = await response.json();
+        if (!current()) return;
+        const length = response.headers.get("X-Series-Length");
+        releasePreview(run.tab.previews.get(id));
+        run.tab.previews.set(id, { value: payload.value, size: length === null ? "" : `${length} value(s)` });
       } else continue;
       run.previewVersions.set(id, version);
       changed = true;
@@ -3604,7 +3612,7 @@ async function render(target = null, save = false, output = undefined, batch = {
   }
   const template = { tab: activeTab, revision, cacheId: activeTab.root.cacheId, state: "starting",
     names: new Map([...manifest].map(([id, item]) => [id, item.definition.name])),
-    previewTypes: new Map([...manifest].filter(([, item]) => ["preview", "image-compare"].includes(item.definition.editor))
+    previewTypes: new Map([...manifest].filter(([, item]) => ["preview", "image-compare", "display"].includes(item.definition.editor))
       .map(([id, item]) => [id, item.node.type])) };
   try {
     const response = await request("/api/runs", {

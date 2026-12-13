@@ -477,7 +477,7 @@ def validate_acyclic(indexed):
 
 def evaluate(workflow, target, output=None, *, checkpoint=None, execution_number=1, multiple=False,
              skip_inactive=False, indexed=None, seed_updates=None, queued_seeds=None, on_step=None, on_progress=None,
-             on_item=None, on_batch=None, controls_only=False, preview_only=False):
+             on_item=None, on_batch=None, on_value=None, controls_only=False, preview_only=False):
     if indexed is None:
         indexed = index_workflow(workflow)
     validate_acyclic(indexed)
@@ -789,13 +789,19 @@ def evaluate(workflow, target, output=None, *, checkpoint=None, execution_number
     if multiple:
         values = {}
         inactive = None
-        for node_id in target:
+        # Display nodes first: their value can be shown while the other targets compute.
+        for node_id in sorted(target, key=lambda node_id: indexed.get(node_id, {}).get("_definition") is None
+                              or indexed[node_id]["_definition"].editor != "display"):
             try:
                 values[node_id] = result(node_id, output)
             except InactiveOutput as exc:
                 if not skip_inactive:
                     raise
                 inactive = exc
+                continue
+            if on_value:
+                on_value(node_id, values[node_id])
+        values = {node_id: values[node_id] for node_id in target if node_id in values}
         if not values and inactive is not None:
             raise inactive
         if on_item is not None:
@@ -1089,11 +1095,19 @@ def execute_run(run, payload):
                     for target, result in previews.items():
                         run.publish_preview(target, result)
 
+                def publish_display(target, value):
+                    # Show a display node's value as soon as it is known, before the rest of the run.
+                    # A sequence may still be computing item by item: it is shown at the end.
+                    if indexed[target]["_definition"].editor != "display" or isinstance(value, Series):
+                        return
+                    run.publish_preview(target, result_payload(value, payload.get("preview") is not False))
+
                 values, timing = evaluate(workflow, targets, target_output, checkpoint=run.checkpoint,
                                           execution_number=run.number, multiple=True, skip_inactive=bool(terminals),
                                           indexed=indexed, seed_updates=seed_updates if all_outputs else None,
                                           queued_seeds=payload.get("_queued_seeds"), on_step=report_step,
-                                          on_progress=run.report_progress, on_item=receive_item, on_batch=start_item)
+                                          on_progress=run.report_progress, on_item=receive_item, on_batch=start_item,
+                                          on_value=publish_display)
                 for step in timing:
                     previous = timings.get(step["id"])
                     if previous is None or previous["cached"]:
