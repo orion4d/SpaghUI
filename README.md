@@ -1,4 +1,4 @@
-# SpaghUI · V1.6 (in development)
+# SpaghUI · 0.1.6-dev
 
 <img width="2536" height="1300" alt="image" src="https://github.com/user-attachments/assets/e92cda1c-8145-4840-b02e-17090445ad7e" />
 
@@ -6,10 +6,10 @@ SpaghUI is a standalone node editor for image processing. The
 JavaScript interface runs in your browser, and the Python server executes
 workflows locally. TensorRT is optional.
 
-## V1.6 changes so far
+## Changes in 0.1.6-dev
 
-These changes are available on `main`. For the latest packaged version, see
-[Releases](https://github.com/orion4d/SpaghUI/releases). The V1.6 release is still in development.
+The `main` branch contains the development version. For the stable Windows build,
+download [SpaghUI 0.1.5](https://github.com/orion4d/SpaghUI/releases/tag/0.1.5).
 
 ### Workflow editor
 
