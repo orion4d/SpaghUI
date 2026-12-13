@@ -1225,7 +1225,11 @@ function renderInlinePreview(node) {
     return panel;
   }
   if (preview?.url) {
-    const original = preview.cached ? previewURL(tab, id, "image") : null;
+    // The full-size image keeps the same address from one run to the next: the browser would
+    // reuse the first one it loaded. The preview's own blob id makes the address unique.
+    const original = preview.cached
+      ? `${previewURL(tab, id, "image")}?v=${encodeURIComponent(preview.url.slice(preview.url.lastIndexOf("/") + 1))}`
+      : null;
     const { frame, zoom } = zoomablePreview(preview.url, original, "Rendered image", state);
     const controls = element("div", "preview-controls");
     controls.append(zoom);
