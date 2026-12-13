@@ -85,7 +85,15 @@ def partial_sigmas(steps, denoise, shift=12.0):
         raise ValueError("Denoise must be in (0, 1].")
     if denoise == 1:
         return simple_sigmas(steps, shift)
-    return validate_sigmas(simple_sigmas(max(steps, int(steps / denoise)), shift)[-(steps + 1):])
+    total = max(steps, int(steps / denoise))
+    if total <= 1000:
+        return validate_sigmas(simple_sigmas(total, shift)[-(steps + 1):])
+    # A longer schedule cannot use distinct points on the native 1000-step
+    # grid. Evaluate only its requested low-noise tail at full precision.
+    if type(steps) is not int or not 1 <= steps <= 1000 or not math.isfinite(shift) or shift <= 0:
+        raise ValueError("Invalid H3 schedule settings.")
+    return validate_sigmas([shift * i / (total + (shift - 1) * i)
+                            for i in range(steps, 0, -1)] + [0.0])
 
 
 def sample_euler_masked(latent, sigmas, predict, *, seed, device="cpu", checkpoint=lambda: None):
@@ -135,9 +143,19 @@ def h3_sigmas(scheduler, steps, denoise=1.0):
         raise ValueError("Invalid H3 schedule settings.")
     from ..sampling import flow_schedule
     total = steps if denoise == 1 else max(steps, int(steps / denoise))
-    values = np.asarray(flow_schedule(scheduler, total, math.log(VIDEO_SHIFT)), dtype=np.float64)
-    if denoise < 1:
-        values = values[-steps:]
+    if scheduler == "ddim_uniform":
+        # A fixed integer stride can omit sigma 1 or become zero for very
+        # long schedules. Space exactly 'total' times from 1 to 2/10000.
+        from ..sampling import flow_shift
+        t = 1.0 - np.arange(total - steps, total) * ((1.0 - 2 / 10000) / max(1, total - 1))
+        values = flow_shift(t, math.log(VIDEO_SHIFT))
+    else:
+        if total > 10000:
+            raise ValueError("Increase Denoise or reduce Steps. The expanded schedule exceeds 10,000 steps.")
+        values = np.asarray(flow_schedule(scheduler, total, math.log(VIDEO_SHIFT)), dtype=np.float64)[-steps:]
+    if denoise == 1:
+        # In particular, tan(atan(1)) may return 0.9999999999999999.
+        values[0] = 1.0
     return validate_sigmas([*np.minimum(values, 1.0).tolist(), 0.0])
 
 

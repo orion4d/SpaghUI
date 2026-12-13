@@ -1,10 +1,49 @@
-# SpaghUI · V 0.1.5
+# SpaghUI · V1.6 (in development)
 
 <img width="2536" height="1300" alt="image" src="https://github.com/user-attachments/assets/e92cda1c-8145-4840-b02e-17090445ad7e" />
 
 SpaghUI is a standalone node editor for image processing. The
 JavaScript interface runs in your browser, and the Python server executes
 workflows locally. TensorRT is optional.
+
+## V1.6 changes so far
+
+These changes are available on `main`. For the latest packaged version, see
+[Releases](https://github.com/orion4d/SpaghUI/releases). The V1.6 release is still in development.
+
+### Workflow editor
+
+- **Preview Image** keeps the current zoom level and shows the latest render
+  when you zoom in after another run. ([#10](https://github.com/orion4d/SpaghUI/pull/10))
+- **Show Text and Display Any** show individual values while the rest of the
+  workflow runs. Sequences appear at the end. Resize the node to change the
+  text area and save the workflow to keep its size. ([#9](https://github.com/orion4d/SpaghUI/pull/9))
+- **Larger nodes** can reach 4,000 px in width and height. Image previews
+  can reach 3,000 px in height. ([#7](https://github.com/orion4d/SpaghUI/pull/7))
+
+### MiniMax H3
+
+- **Motion Context** uses the end of a sampled clip to guide the next one.
+  Choose 5, 22, 39 or 56 frames and use **Trim frames** to remove the overlap
+  when joining clips. ([#8](https://github.com/orion4d/SpaghUI/pull/8))
+- **Latent Mask** lets you regenerate selected parts of a sampled video with
+  Euler while preserving its audio. White regenerates, black keeps the source
+  and gray blends the two.
+- **KSampler** supports Euler, Euler ancestral and Heun for unmasked sampling.
+  Use denoise 1 with an empty AV latent. For partial denoising, start with a
+  sampled AV latent. DDIM Uniform and KL Optimal now start correctly with an
+  empty latent. Simple and DDIM Uniform also handle very low denoise values.
+
+### Custom node development
+
+- **Graph API** lets web modules inspect nested workflows with
+  `getGraphSnapshot()` and change node modes or bypass groups with
+  `editGraph()`. These changes support undo. ([#6](https://github.com/orion4d/SpaghUI/pull/6))
+- **Dynamic inputs** can close gaps when a connection is removed. Set
+  `compact_dynamic_ports=True` to opt in. H3 Ref2VA keeps paired video and
+  audio inputs together when it moves them. ([#5](https://github.com/orion4d/SpaghUI/pull/5))
+
+Thanks to [tritant](https://github.com/tritant) for these six contributions.
 
 ## New in V 0.1.5
 
@@ -52,7 +91,7 @@ Thanks to tritant for the Manager and the independent community registry.
   Uses SpaghUI's existing KSampler, DynamicVRAM and LoRA support without a
   ComfyUI server or a Diffusers pipeline. Model checkpoints are obtained
   separately; video building requires FFmpeg, and video-file references also
-  require FFprobe on PATH. The current H3 sampler supports Euler / Simple
+  require FFprobe on PATH. V 0.1.3 introduced Euler / Simple sampling
   with denoise set to 1. NVFP4 support is implemented but has not been validated
   on Blackwell hardware.
 - **Krea 2 ConvRot compatibility** ([#2](https://github.com/orion4d/SpaghUI/pull/2)):
