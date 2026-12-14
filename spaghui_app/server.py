@@ -31,6 +31,7 @@ import preview_cache
 from app_paths import APP_ROOT, PROJECT_ROOT
 from color_models import CMYK_ALPHA, alpha_channel, display_image, model_of
 from diffusion.values import COMPONENT_FOLDERS, MODEL_ROOT
+import model_paths
 from execution import RunStopped, Runs
 from graph_values import ImageComparison, InactiveOutput, Lut3D, Series, check_type, json_value, kind_of, resolve_output
 from local_nodes import _argument
@@ -1304,6 +1305,12 @@ class Handler(BaseHTTPRequestHandler):
 
         address = urlsplit(self.path)
         path = address.path
+        if path == "/api/model-paths":
+            try:
+                self.json(200, model_paths.status(COMPONENT_FOLDERS.values()))
+            except (OSError, ValueError, RuntimeError) as exc:
+                self.json(400, {"error": str(exc)})
+            return
         if path == "/api/mcp":
             self.json(200, mcp_settings())
             return
@@ -1510,6 +1517,8 @@ class Handler(BaseHTTPRequestHandler):
             "/logonode.svg": ("logonode.svg", "image/svg+xml"),
             "/": ("index.html", "text/html; charset=utf-8"),
             "/app.js": ("app.js", "text/javascript; charset=utf-8"),
+            "/model-paths.js": ("model-paths.js", JS_MIME),
+            "/model-paths.css": ("model-paths.css", "text/css; charset=utf-8"),
             "/custom-nodes-manager.js": ("custom-nodes-manager.js", JS_MIME),
             "/custom-nodes-manager.css": ("custom-nodes-manager.css", "text/css; charset=utf-8"),
             "/updates.js": ("updates.js", "text/javascript; charset=utf-8"),
@@ -1676,6 +1685,33 @@ class Handler(BaseHTTPRequestHandler):
                 else:
                     raise ValueError("Directory path is missing.")
                 return
+            if path in {"/api/model-paths", "/api/model-paths/pick"}:
+                if self.headers.get_content_type() != "application/json" or not 0 < length <= 128 * 1024:
+                    raise ValueError("Invalid model paths request.")
+                payload = json.load(io.BytesIO(self.rfile.read(length)))
+                if path.endswith("/pick"):
+                    if not isinstance(payload, dict) or not isinstance(payload.get("key"), str):
+                        raise ValueError("Invalid model folder selection.")
+                    key = payload["key"]
+                    if key != "root" and key not in model_paths.categories(COMPONENT_FOLDERS.values()):
+                        raise ValueError("Unknown model folder.")
+                    current = payload.get("path", "")
+                    if not isinstance(current, str) or len(current) > 4096:
+                        raise ValueError("Invalid directory path.")
+                    initial = Path(current).expanduser() if current else None
+                    if initial is None or not initial.is_absolute() or not initial.is_dir():
+                        initial = MODELS if key == "root" else model_paths.preferred_directory(key)
+                    self.json(200, {"path": pick_directory(initial, "Choose Model Directory")})
+                else:
+                    if not RUN_LOCK.acquire(blocking=False):
+                        raise ValueError("Finish current workflows before changing model paths.")
+                    try:
+                        if update_jobs_busy():
+                            raise ValueError("Finish current workflows or installation before changing model paths.")
+                        self.json(200, model_paths.save_settings(payload, COMPONENT_FOLDERS.values()))
+                    finally:
+                        RUN_LOCK.release()
+                return
             if path in {"/api/checkpoints", "/api/checkpoints/pick"}:
                 if self.headers.get_content_type() != "application/json" or not 0 < length <= 32 * 1024:
                     raise ValueError("Invalid checkpoint request.")
@@ -1687,44 +1723,37 @@ class Handler(BaseHTTPRequestHandler):
                 if folder is None or not isinstance(raw, str):
                     raise ValueError("Invalid checkpoint selection.")
                 candidate = Path(raw).expanduser()
-                default_directory = MODELS / folder
-                # Resolve relative subfolders exactly as the checkpoint loader does.
-                selected_file = candidate if candidate.is_absolute() else default_directory / candidate
-                directory = selected_file.parent if raw.strip() else default_directory
+                absolute = candidate.is_absolute()
+                selected_file = model_paths.resolve_model(folder, raw) if raw.strip() else None
+                initial = selected_file.parent if selected_file and selected_file.is_file() else model_paths.preferred_directory(folder)
                 if path.endswith("/pick"):
-                    initial = directory if directory.is_dir() else MODELS
                     label = "VAE" if payload["kind"] == "vae" else "Model"
                     chosen = pick_directory(initial, f"Choose {label}", "checkpoint")
-                    if chosen:
-                        file = Path(chosen)
-                        # The native dialog may return the target of a Windows junction.
-                        try:
-                            if file.parent.samefile(default_directory):
-                                chosen = file.name
-                        except OSError:
-                            pass
-                    self.json(200, {"path": chosen})
-                else:
+                    self.json(200, {"path": model_paths.relative_choice(folder, chosen) if chosen else None})
+                elif absolute:
+                    directory = candidate.parent
                     files = sorted((entry.name for entry in directory.iterdir() if entry.is_file()
                                     and entry.suffix.lower() == ".safetensors"), key=str.casefold) if directory.is_dir() else []
                     self.json(200, {"directory": str(directory), "files": files,
-                                    "projectDefault": directory == default_directory})
+                                    "projectDefault": False, "selected": candidate.name})
+                else:
+                    files = model_paths.list_models(folder)
+                    self.json(200, {"directory": str(initial), "files": files,
+                                    "projectDefault": True, "selected": raw.replace("\\", "/")})
                 return
             if "model_only_lora_stack" in CATALOG and path == "/api/loras/pick":
-                from nodes.model_only_lora_stack.files import LORA_ROOT, lora_path
+                from nodes.model_only_lora_stack.files import lora_path
 
                 if self.headers.get_content_type() != "application/json" or not 0 < length <= 32 * 1024:
                     raise ValueError("Invalid LoRA picker request.")
                 payload = json.load(io.BytesIO(self.rfile.read(length)))
                 if not isinstance(payload, dict) or not isinstance(payload.get("path"), str):
                     raise ValueError("Invalid LoRA path.")
-                initial = Path(payload["path"])
-                directory = initial.parent if initial.is_absolute() else LORA_ROOT / initial.parent
+                initial = model_paths.resolve_model("loras", payload["path"]) if payload["path"] else None
+                directory = initial.parent if initial and initial.is_file() else model_paths.preferred_directory("loras")
                 chosen = pick_directory(directory, "Choose a LoRA", "checkpoint")
                 if chosen:
-                    file = lora_path(chosen)
-                    root = LORA_ROOT.resolve()
-                    chosen = file.relative_to(root).as_posix() if file.is_relative_to(root) else str(file)
+                    chosen = model_paths.relative_choice("loras", lora_path(chosen))
                 self.json(200, {"path": chosen})
                 return
             route = RUN_ROUTE.fullmatch(path)

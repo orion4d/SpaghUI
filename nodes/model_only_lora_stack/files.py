@@ -7,6 +7,7 @@ from math import isfinite
 from pathlib import Path
 
 from diffusion.values import MODEL_ROOT
+from model_paths import list_models, resolve_model
 
 
 LORA_ROOT = MODEL_ROOT / "loras"
@@ -28,28 +29,14 @@ def lora_path(name):
     if not isinstance(name, str) or not name or len(name) > 4096:
         raise ValueError("Choose a LoRA file.")
     path = Path(name)
-    root = LORA_ROOT.resolve()
-    if not path.is_absolute():
-        path = (root / path).resolve()
-        if not path.is_relative_to(root):
-            raise ValueError("Choose a LoRA inside models/loras or use Browse.")
-    else:
-        path = path.resolve()
+    path = resolve_model('loras', path)
     if path.suffix.lower() != ".safetensors" or not path.is_file():
         raise FileNotFoundError(f"LoRA file not found · {name}")
     return path
 
 
 def list_loras():
-    root = LORA_ROOT.resolve()
-    names = []
-    for folder, directories, files in root.walk():
-        directories[:] = [name for name in directories if not (folder / name).is_junction()]
-        for name in files:
-            file = folder / name
-            if file.suffix.lower() == ".safetensors" and not file.is_symlink() and file.is_file():
-                names.append(file.relative_to(root).as_posix())
-    return sorted(names, key=str.casefold)
+    return list_models('loras')
 
 
 def companion(path, extensions):

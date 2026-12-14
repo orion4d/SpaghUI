@@ -12,6 +12,8 @@
   <script src="/updates.js" defer></script>
   <script src="/app.js" defer></script>
   <script src="/custom-nodes-manager.js" defer></script>
+  <script src="/model-paths.js" defer></script>
+  <link rel="stylesheet" href="/model-paths.css">
   <link rel="stylesheet" href="/custom-nodes-manager.css">
 </head>
 <body>
@@ -123,6 +125,8 @@
           <p id="session-status" class="hint" role="status" aria-live="polite">Open workflows are saved in this browser.</p>
           <p class="hint">Workflows, canvas views and cached previews are restored after refresh or restart. Password fields must be re-entered. Export important workflows for a permanent backup.</p>
           <div id="session-recovery" hidden></div>
+          <h3>Model directories</h3>
+          <div id="model-paths-settings" aria-label="Model directories"></div>
           <h3>Updates</h3>
           <p id="updates-version">Version…</p>
           <p id="updates-source" class="hint"></p>

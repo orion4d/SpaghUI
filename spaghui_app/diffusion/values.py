@@ -5,6 +5,7 @@ from functools import lru_cache
 from pathlib import Path
 
 from app_paths import PROJECT_ROOT
+from model_paths import resolve_model
 from .extensions import detect_family
 
 
@@ -83,7 +84,7 @@ class QwenCheckpoint:
             raise ValueError("Choose a checkpoint file.")
         path = Path(filename.strip()).expanduser()
         if not path.is_absolute():
-            path = MODEL_ROOT / COMPONENT_FOLDERS[kind] / path
+            path = resolve_model(COMPONENT_FOLDERS[kind], path)
         if path.suffix.lower() != ".safetensors" or not path.is_file():
             raise ValueError(f"Checkpoint file not found · {path}")
         stamp = path.stat()
@@ -116,7 +117,8 @@ class QwenModels:
         root = Path(directory).expanduser() if directory else MODEL_ROOT
         if not root.is_absolute():
             root = MODEL_ROOT.parent / root
-        paths = tuple(root.joinpath(*checkpoint).absolute() for checkpoint in CHECKPOINTS)
+        paths = (tuple(root.joinpath(*checkpoint).absolute() for checkpoint in CHECKPOINTS) if directory
+                 else tuple(resolve_model(folder, name) for folder, name in CHECKPOINTS))
         for path in paths:
             if not path.is_file():
                 raise ValueError(f"Missing checkpoint: {path}")

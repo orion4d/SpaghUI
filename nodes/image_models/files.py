@@ -5,6 +5,7 @@ import json
 import subprocess
 import sys
 from app_paths import APP_ROOT
+from model_paths import list_models, resolve_project_model, preferred_directory
 
 ROOT=PROJECT_ROOT/"models"
 DEFAULTS={
@@ -32,10 +33,7 @@ def defaults(kind,variant):
 
 
 def path(value,default):
-    candidate=Path(value.strip() or default).expanduser()
-    if not candidate.is_absolute():
-        candidate=ROOT/candidate
-        if not candidate.resolve().is_relative_to(ROOT.resolve()):raise ValueError("Use a path inside models, or an absolute file path.")
+    candidate=resolve_project_model(value.strip() or default)
     if candidate.suffix.lower()!=".safetensors" or not candidate.is_file():
         raise ValueError(f"Model file not found: {candidate}. Select a local .safetensors file.")
     return candidate.resolve()
@@ -49,18 +47,16 @@ def listing(kind,variant):
            "text_encoder_path":("qwen",),"vae_path":("vae","ae.safetensors")}
     for component,roots in folders.items():
         names=[]
-        for folder in roots:
-            directory=ROOT/folder
-            if not directory.is_dir():continue
-            for file in directory.rglob("*.safetensors"):
-                if file.is_file() and any(term in file.name.lower() for term in terms[component]):
-                    names.append(file.relative_to(ROOT).as_posix())
+        for folder in roots[:1]:
+            for name in list_models(folder):
+                if any(term in Path(name).name.lower() for term in terms[component]):
+                    names.append(f"{folder}/{name}")
         result[component]=sorted(set(names),key=str.casefold)
     return {"files":result,"defaults":selected}
 
 
 def pick(value):
-    initial=Path(value).parent if value and Path(value).is_absolute() else ROOT
+    initial=resolve_project_model(value).parent if value else preferred_directory("diffusion_models")
     result=subprocess.run([sys.executable,str(APP_ROOT/"pick_directory.py"),str(initial),"Choose local model","checkpoint"],
                           capture_output=True,text=True,creationflags=getattr(subprocess,"CREATE_NO_WINDOW",0))
     if result.returncode:raise ValueError("The file picker could not be opened.")
