@@ -1,0 +1,177 @@
+{
+  "version": 1,
+  "nodes": [
+    {
+      "id": "dit",
+      "type": "load_diffusion_model",
+      "x": 0,
+      "y": 0,
+      "width": 360,
+      "params": {
+        "path": "ideogram_4.6_int8_convrot.safetensors",
+        "vram_budget": 0,
+        "ram_budget": 0,
+        "memory_mode": "dynamic"
+      },
+      "inputs": {}
+    },
+    {
+      "id": "text",
+      "type": "load_text_encoder",
+      "x": 0,
+      "y": 300,
+      "width": 360,
+      "params": {
+        "path": "qwen3vl_8b_int8_convrot.safetensors",
+        "vram_budget": 0,
+        "ram_budget": 0,
+        "memory_mode": "dynamic"
+      },
+      "inputs": {}
+    },
+    {
+      "id": "vae",
+      "type": "load_vae",
+      "x": 0,
+      "y": 600,
+      "width": 360,
+      "params": {
+        "path": "flux2-vae.safetensors",
+        "vram_budget": 0,
+        "ram_budget": 0,
+        "memory_mode": "dynamic"
+      },
+      "inputs": {}
+    },
+    {
+      "id": "seed",
+      "type": "seed",
+      "x": 400,
+      "y": 0,
+      "width": 290,
+      "params": {
+        "seed": 42,
+        "seed_mode": "fixed"
+      },
+      "inputs": {}
+    },
+    {
+      "id": "gen",
+      "type": "ideogram46_generate",
+      "x": 1040,
+      "y": 300,
+      "width": 520,
+      "params": {
+        "prompt": "",
+        "width": 1024,
+        "height": 1024,
+        "seed": 42,
+        "steps": 12,
+        "size_mode": "reference",
+        "sampler": "euler"
+      },
+      "inputs": {
+        "dit": "dit",
+        "encoder": "text",
+        "vae": "vae",
+        "seed": "seed",
+        "image1": "reference",
+        "prompt": "magic"
+      }
+    },
+    {
+      "id": "preview",
+      "type": "output",
+      "x": 2040,
+      "y": 210,
+      "width": 470,
+      "params": {},
+      "inputs": {
+        "image": "snapback"
+      }
+    },
+    {
+      "id": "reference",
+      "type": "source",
+      "x": 0,
+      "y": 900,
+      "width": 360,
+      "params": {
+        "asset": "demo"
+      },
+      "inputs": {}
+    },
+    {
+      "id": "snapback",
+      "type": "ideogram46_snapback",
+      "x": 1630,
+      "y": 210,
+      "width": 350,
+      "params": {
+        "enabled": true,
+        "threshold": 15,
+        "blur": 8,
+        "feather": 60,
+        "shade_match": true
+      },
+      "inputs": {
+        "image": "gen",
+        "reference": "reference"
+      }
+    },
+    {
+      "id": "save",
+      "type": "save_image",
+      "x": 2560,
+      "y": 210,
+      "width": 330,
+      "params": {
+        "filename": "Ideogram_4.6",
+        "subfolder": "Ideogram 4.6",
+        "naming": "increment",
+        "format": "PNG",
+        "quality": 92
+      },
+      "inputs": {
+        "image": "snapback"
+      }
+    },
+    {
+      "id": "magic",
+      "type": "ideogram46_magic_prompt",
+      "x": 430,
+      "y": 210,
+      "width": 520,
+      "params": {
+        "prompt": "Change the chair to blue, keep the rest of the room unchanged.",
+        "lora": "qwen3vl_8b_ideogram_4.6_magic_prompt_lora_bf16.safetensors",
+        "width": 1024,
+        "height": 1024,
+        "seed": 42,
+        "max_new": 2048,
+        "temperature": 0.7,
+        "top_k": 20,
+        "top_p": 0.8,
+        "fused": true,
+        "fused_swiglu": true,
+        "cuda_graph": true
+      },
+      "inputs": {
+        "encoder": "text",
+        "image1": "reference"
+      }
+    },
+    {
+      "id": "caption",
+      "type": "show_text",
+      "x": 430,
+      "y": 880,
+      "width": 520,
+      "params": {},
+      "inputs": {
+        "text": "magic"
+      }
+    }
+  ],
+  "groups": []
+}

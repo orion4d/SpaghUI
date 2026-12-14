@@ -1,0 +1,134 @@
+{
+  "version": 1,
+  "nodes": [
+    {
+      "id": "dit",
+      "type": "load_diffusion_model",
+      "x": 0,
+      "y": 0,
+      "width": 360,
+      "params": {
+        "path": "ideogram_4.6_int8_convrot.safetensors",
+        "vram_budget": 0,
+        "ram_budget": 0,
+        "memory_mode": "dynamic"
+      },
+      "inputs": {}
+    },
+    {
+      "id": "text",
+      "type": "load_text_encoder",
+      "x": 0,
+      "y": 300,
+      "width": 360,
+      "params": {
+        "path": "qwen3vl_8b_int8_convrot.safetensors",
+        "vram_budget": 0,
+        "ram_budget": 0,
+        "memory_mode": "dynamic"
+      },
+      "inputs": {}
+    },
+    {
+      "id": "vae",
+      "type": "load_vae",
+      "x": 0,
+      "y": 600,
+      "width": 360,
+      "params": {
+        "path": "flux2-vae.safetensors",
+        "vram_budget": 0,
+        "ram_budget": 0,
+        "memory_mode": "dynamic"
+      },
+      "inputs": {}
+    },
+    {
+      "id": "seed",
+      "type": "seed",
+      "x": 400,
+      "y": 0,
+      "width": 290,
+      "params": {
+        "seed": 42,
+        "seed_mode": "fixed"
+      },
+      "inputs": {}
+    },
+    {
+      "id": "gen",
+      "type": "ideogram46_generate",
+      "x": 430,
+      "y": 210,
+      "width": 520,
+      "params": {
+        "prompt": "{\"instruction_caption\":{\"high_level_instruction\":\"Place the object from image 2 on the table in image 1.\",\"content_change_instructions\":[{\"type\":\"obj\",\"desc\":\"Place the main object from image 2 on the table in image 1.\"}],\"content_that_stay_the_same\":[{\"type\":\"obj\",\"desc\":\"Preserve the room and furniture of image 1.\"}],\"style_change_instructions\":[],\"style_that_stay_the_same\":[]}}",
+        "width": 512,
+        "height": 512,
+        "seed": 42,
+        "steps": 12,
+        "size_mode": "reference",
+        "sampler": "euler"
+      },
+      "inputs": {
+        "dit": "dit",
+        "encoder": "text",
+        "vae": "vae",
+        "seed": "seed",
+        "image1": "reference",
+        "image2": "reference2"
+      }
+    },
+    {
+      "id": "preview",
+      "type": "output",
+      "x": 1010,
+      "y": 210,
+      "width": 470,
+      "params": {},
+      "inputs": {
+        "image": "gen"
+      }
+    },
+    {
+      "id": "reference",
+      "type": "source",
+      "x": 0,
+      "y": 900,
+      "width": 360,
+      "params": {
+        "asset": "demo"
+      },
+      "inputs": {}
+    },
+    {
+      "id": "reference2",
+      "type": "source",
+      "x": 430,
+      "y": 900,
+      "width": 360,
+      "params": {
+        "asset": "demo"
+      },
+      "inputs": {}
+    },
+    {
+      "id": "save",
+      "type": "save_image",
+      "x": 1530,
+      "y": 210,
+      "width": 330,
+      "params": {
+        "filename": "Ideogram_4.6",
+        "subfolder": "Ideogram 4.6",
+        "naming": "increment",
+        "format": "PNG",
+        "quality": 92
+      },
+      "inputs": {
+        "image": "gen"
+      }
+    }
+  ],
+  "groups": []
+}
