@@ -54,7 +54,8 @@ async def listing(request):
 @ROUTES.post("/api/ultimate-sd-upscale/pick")
 async def pick(request):
     data = await request.json()
-    current = Path(data.get("path") or PROJECT_ROOT / "models/upscale_models")
+    from model_paths import preferred_directory, resolve_project_model
+    current = resolve_project_model(data["path"]) if data.get("path") else preferred_directory("upscale_models")
     directory = current.parent if current.suffix else current
     result = subprocess.run([sys.executable, str(Path(__file__).with_name("pick_model.py")), str(directory)],
         capture_output=True, text=True, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))

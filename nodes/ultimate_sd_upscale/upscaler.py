@@ -4,6 +4,7 @@ from pathlib import Path
 from math import ceil, log
 
 from app_paths import PROJECT_ROOT
+from model_paths import list_models, resolve_model, resolve_project_model
 from PIL import Image
 
 
@@ -12,26 +13,16 @@ EXTENSIONS = {".pth", ".pt", ".safetensors"}
 
 
 def model_path(value):
-    candidate = Path(value.strip()).expanduser()
-    if not candidate.is_absolute():
-        candidate = ROOT / candidate
-        if not candidate.is_file():
-            candidate = ROOT / "upscale_models" / value.strip()
-        if not candidate.resolve().is_relative_to(ROOT.resolve()):
-            raise ValueError("Use an upscale-model path inside models/, or an absolute file path.")
+    candidate = resolve_project_model(value)
+    if not candidate.is_file() and not Path(value).is_absolute():
+        candidate = resolve_model("upscale_models", value)
     if candidate.suffix.lower() not in EXTENSIONS or not candidate.is_file():
         raise ValueError(f"Upscale model not found: {candidate}")
     return candidate.resolve()
 
 
 def files():
-    result = []
-    for folder in ("upscale_models", "upscale"):
-        directory = ROOT / folder
-        if directory.is_dir():
-            result.extend(path.relative_to(ROOT).as_posix() for path in directory.rglob("*")
-                          if path.is_file() and path.suffix.lower() in EXTENSIONS)
-    return sorted(set(result), key=str.casefold)
+    return [f"upscale_models/{name}" for name in list_models("upscale_models", EXTENSIONS)]
 
 
 def neural_upscale(image, target, filename, checkpoint):

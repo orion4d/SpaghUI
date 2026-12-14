@@ -27,7 +27,11 @@ const nodeMime = "application/x-orion4d-node";
 const workflowMime = "application/x-orion4d-workflow";
 const assetUploads = new WeakMap();
 const thumbnails = new WeakMap();
-const checkpointLists = new WeakMap();
+let checkpointLists = new WeakMap();
+window.addEventListener("spaghui:model-paths-changed", () => {
+  checkpointLists = new WeakMap();
+  if (activeTab) redraw();
+});
 const nodeWeb = new Map();
 const nodeWebDisposers = new WeakMap();
 const tabs = [];
@@ -884,16 +888,16 @@ function renderCheckpointPicker(node, host = node, caption = nodeDefinition(node
     checkpointLists.set(node, listing = { path, result });
     result.catch(() => { if (checkpointLists.get(node)?.result === result) checkpointLists.delete(node); });
   }
-  listing.result.then(({ directory, files, projectDefault }) => {
-    const entries = [...new Set(["", ...(fileName ? [fileName] : []), ...files])];
+  listing.result.then(({ directory, files, projectDefault, selected = fileName }) => {
+    const entries = [...new Set(["", ...(selected ? [selected] : []), ...files])];
     menu.replaceChildren(...entries.map(name => {
       const option = element("option", "", name || (projectDefault ? `Choose ${caption.split(" · ").at(-1)}…` : "Use project models folder"));
       option.value = name;
       return option;
     }));
-    menu.value = fileName;
+    menu.value = selected;
     menu.title = projectDefault ? directory : path;
-    menu.disabled = !files.length && !fileName;
+    menu.disabled = !files.length && !selected;
     menu.addEventListener("change", () => {
       const selected = menu.value;
       setPath(selected && !projectDefault ? `${directory}/${selected}` : selected);

@@ -1,0 +1,10 @@
+#model-paths-settings { display: grid; gap: 8px; min-width: 0; }
+#model-paths-settings .model-path-field { display: grid; gap: 4px; min-width: 0; }
+#model-paths-settings .model-path-row { display: flex; gap: 5px; min-width: 0; }
+#model-paths-settings .model-path-row input { flex: 1 1 0; min-width: 0; width: 100%; }
+#model-paths-settings .model-path-row button { flex: 0 0 auto; }
+#model-paths-settings details > summary { cursor: pointer; margin: 4px 0 8px; }
+#model-paths-settings .model-path-effective { overflow-wrap: anywhere; margin: 4px 0 10px; }
+#model-paths-settings .model-path-actions { display: flex; flex-wrap: wrap; gap: 5px; }
+#model-paths-settings .model-path-actions button { flex: 1 0 auto; }
+#model-paths-settings .model-paths-message { overflow-wrap: anywhere; }
