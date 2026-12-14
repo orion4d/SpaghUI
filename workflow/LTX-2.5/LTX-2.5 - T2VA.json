@@ -1,0 +1,178 @@
+{
+  "version": 1,
+  "nodes": [
+    {
+      "id": "dit",
+      "type": "load_diffusion_model",
+      "x": 0,
+      "y": 340,
+      "width": 390,
+      "params": {
+        "path": "ltx-2.5-22b-distilled-transformer-comfy-int8-convrot.safetensors",
+        "vram_budget": 0,
+        "ram_budget": 0,
+        "memory_mode": "dynamic"
+      },
+      "inputs": {}
+    },
+    {
+      "id": "encoder",
+      "type": "load_text_encoder",
+      "x": 0,
+      "y": 640,
+      "width": 390,
+      "params": {
+        "path": "gemma4-12b-with-proj-ltx-2.5-comfy-int8-convrot.safetensors",
+        "vram_budget": 0,
+        "ram_budget": 0,
+        "memory_mode": "dynamic"
+      },
+      "inputs": {}
+    },
+    {
+      "id": "video",
+      "type": "load_vae",
+      "x": 0,
+      "y": 940,
+      "width": 390,
+      "params": {
+        "path": "ltx-2.5-video-vae-bf16.safetensors",
+        "vram_budget": 0,
+        "ram_budget": 0,
+        "memory_mode": "dynamic"
+      },
+      "inputs": {}
+    },
+    {
+      "id": "audio",
+      "type": "load_vae",
+      "x": 0,
+      "y": 1240,
+      "width": 390,
+      "params": {
+        "path": "ltx-2.5-audio-vae-bf16.safetensors",
+        "vram_budget": 0,
+        "ram_budget": 0,
+        "memory_mode": "dynamic"
+      },
+      "inputs": {}
+    },
+    {
+      "id": "upscaler",
+      "type": "ltx25_load_upscaler",
+      "x": 0,
+      "y": 1540,
+      "width": 390,
+      "params": {
+        "path": "ltx-2.5-latent-spatial-upscaler-x2-bf16-1.0.safetensors",
+        "vram_budget": 0,
+        "ram_budget": 0,
+        "memory_mode": "dynamic"
+      },
+      "inputs": {}
+    },
+    {
+      "id": "text",
+      "type": "ltx25_text_encode",
+      "x": 460,
+      "y": 340,
+      "width": 440,
+      "params": {
+        "prompt": "A small orange cat meows."
+      },
+      "inputs": {
+        "encoder": "encoder"
+      }
+    },
+    {
+      "id": "latent",
+      "type": "ltx25_av_latent_t2va",
+      "x": 460,
+      "y": 770,
+      "width": 440,
+      "params": {
+        "width": 1024,
+        "height": 640,
+        "frames": 49,
+        "fps": 24
+      },
+      "inputs": {
+        "video": "video",
+        "audio": "audio"
+      }
+    },
+    {
+      "id": "seed",
+      "type": "seed",
+      "x": 970,
+      "y": 950,
+      "width": 290,
+      "params": {
+        "seed": 12345,
+        "seed_mode": "random"
+      },
+      "inputs": {}
+    },
+    {
+      "id": "sampler",
+      "type": "ltx25_av_sampler",
+      "x": 970,
+      "y": 490,
+      "width": 360,
+      "params": {
+        "seed": 12345,
+        "finish_seed": 42
+      },
+      "inputs": {
+        "dit": "dit",
+        "latent": "latent",
+        "conditioning": "text",
+        "upscaler": "upscaler",
+        "seed": "seed"
+      }
+    },
+    {
+      "id": "decode",
+      "type": "ltx25_av_decode",
+      "x": 1400,
+      "y": 490,
+      "width": 360,
+      "params": {
+        "decode_seed": 0,
+        "decode_policy": "auto"
+      },
+      "inputs": {
+        "video": "video",
+        "audio": "audio",
+        "latent": "sampler"
+      }
+    },
+    {
+      "id": "build",
+      "type": "build_video",
+      "x": 1830,
+      "y": 490,
+      "width": 460,
+      "params": {
+        "fps": 24,
+        "filename": "LTX-2.5-T2VA",
+        "save_video": true
+      },
+      "inputs": {
+        "frames": {
+          "node": "decode",
+          "port": "frames"
+        },
+        "audio": {
+          "node": "decode",
+          "port": "audio"
+        },
+        "fps": {
+          "node": "decode",
+          "port": "fps"
+        }
+      }
+    }
+  ],
+  "groups": []
+}
