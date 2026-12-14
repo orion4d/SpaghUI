@@ -240,6 +240,7 @@ class Reader:
             quant_config(self.ck,name)
             module=ConvRotLinear.from_checkpoint(self.ck,name)
             self.used.update(name+s for s in ('.weight','.weight_scale','.comfy_quant','.bias') if name+s in self.keys)
+            module._ltx_checkpoint_name=name
             return module
         w=self.get(name+'.weight'); b=self.get(name+'.bias') if name+'.bias' in self.keys else None
         if w.ndim!=2 or not w.is_floating_point() or (b is not None and (not b.is_floating_point() or tuple(b.shape)!=(w.shape[0],))):
@@ -250,6 +251,7 @@ class Reader:
         module=Dense(w.shape[1],w.shape[0],bias=b is not None,device='meta',dtype=w.dtype)
         module.weight=nn.Parameter(w,requires_grad=False)
         if b is not None: module.bias=nn.Parameter(b,requires_grad=False)
+        module._ltx_checkpoint_name=name
         return module
 
     def strict(self,prefix):

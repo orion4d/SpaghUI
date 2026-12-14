@@ -133,17 +133,20 @@ def encode_text(manifest,prompt,budget,mode,check):
 
 
 @torch.inference_mode()
-def connect_text(manifest,text,budget,mode,check):
+def connect_text(manifest,text,budget,mode,check,*,lora_plan=()):
+    from .lora import mounted, workspace_bytes
     park_other_models();check_identity(manifest);out=[]
     with opened(manifest.path,'dit') as (ck,p):
         cfg=AVConfig.from_checkpoint(ck)
         for name,value in [('video',text.video),('audio',text.audio)]:
             model=load_connector(ck,p,name,cfg,check)
             n=max(cfg.connector_min,value.shape[1]);workspace=max(384*MIB,n*model.width*24)
-            with stage_model(model,'ltx25.connector.'+name,budget,workspace,mode,check):
-                chunk=attention_chunk(min(free_bytes(budget),workspace//2),n,model.heads,n)
-                x=model(value.to('cuda:0',torch.bfloat16),chunk=chunk,check=check)
-                out.append(x.cpu())
+            with mounted(model,lora_plan,name,p,check) as scratch:
+                reserve=workspace+workspace_bytes(n,scratch)
+                with stage_model(model,'ltx25.connector.'+name,budget,reserve,mode,check):
+                    chunk=attention_chunk(min(free_bytes(budget),workspace//2),n,model.heads,n)
+                    x=model(value.to('cuda:0',torch.bfloat16),chunk=chunk,check=check)
+                    out.append(x.cpu())
             del model,x
     check_identity(manifest);return tuple(out)
 
@@ -220,8 +223,9 @@ def sample_model(model,context,g,profile,seed,*,initial=None,guidance=(None,None
 
 
 @torch.inference_mode()
-def run_dit(manifest,context,g,budget,mode,check,*,steps=1,seed=12345,profile=None,initial=None,guides=(),guide_mode=None,progress=None):
+def run_dit(manifest,context,g,budget,mode,check,*,steps=1,seed=12345,profile=None,initial=None,guides=(),guide_mode=None,progress=None,lora_plan=()):
     from .memory import tensor_result
+    from .lora import mounted, workspace_bytes
     if profile is None:
         if steps not in (1,8):raise ValueError('Diagnostic permits one velocity evaluation or eight distilled steps.')
         if steps==8:profile=PROFILES['direct'][0]
@@ -238,11 +242,13 @@ def run_dit(manifest,context,g,budget,mode,check,*,steps=1,seed=12345,profile=No
     first=model.blocks[0];v,a=first.vdim,first.adim;nv=g.video_tokens+len(guidance[2])*g.video_shape[3]*g.video_shape[4];na=g.audio_shape[2]
     text_n=max(x.shape[1] for x in context)
     workspace=dit_workspace(nv,v,na,a,text_n,guidance[1] is not None)
-    with stage_model(model,'ltx25.dit',budget,workspace,mode,check):
-        chunk=attention_chunk(min(free_bytes(budget),workspace//2),max(nv,na,text_n),max(model.cfg.video_heads,model.cfg.audio_heads),max(nv,na))
-        latent=sample_model(model,context,g,profile,seed,initial=initial,guidance=guidance,device='cuda:0',dtype=torch.bfloat16,chunk=chunk,check=check,progress=progress)
-        result={'blocks':len(model.blocks),'attention_chunk':chunk,'evaluations':steps,
-                'video':tensor_result(latent.video),'audio':tensor_result(latent.audio),'seed':seed,
-                'output':'velocity at sigma=1' if profile is None else 'sampled AV latents; no VAE decode', 'sigmas':list(profile.sigmas) if profile else [1.]}
+    with mounted(model,lora_plan,'dit',p,check) as scratch:
+        reserve=workspace+workspace_bytes(max(nv,na,text_n),scratch)
+        with stage_model(model,'ltx25.dit',budget,reserve,mode,check):
+            chunk=attention_chunk(min(free_bytes(budget),workspace//2),max(nv,na,text_n),max(model.cfg.video_heads,model.cfg.audio_heads),max(nv,na))
+            latent=sample_model(model,context,g,profile,seed,initial=initial,guidance=guidance,device='cuda:0',dtype=torch.bfloat16,chunk=chunk,check=check,progress=progress)
+            result={'blocks':len(model.blocks),'attention_chunk':chunk,'evaluations':steps,
+                    'video':tensor_result(latent.video),'audio':tensor_result(latent.audio),'seed':seed,
+                    'output':'velocity at sigma=1' if profile is None else 'sampled AV latents; no VAE decode', 'sigmas':list(profile.sigmas) if profile else [1.]}
     del model
     check_identity(manifest);return latent,result

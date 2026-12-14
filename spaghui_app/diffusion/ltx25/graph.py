@@ -40,7 +40,7 @@ def verified(value,kind,role,check):
     if not isinstance(value,QwenCheckpoint):raise ValueError(f'Connect the LTX {role} checkpoint.')
     ref=component(value,kind)
     check();stamp=ref.path.stat()
-    if ref.loras:raise ValueError(f'LTX {role}: LoRA is outside the current distilled profile.')
+    if ref.loras and role!='dit':raise ValueError(f'LTX {role}: only diffusion-model LoRAs are supported.')
     if (stamp.st_mtime_ns,stamp.st_size)!=tuple(ref.signature[:2]):raise ValueError(f'Checkpoint changed: {ref.path}. Reselect it.')
     key=(role,str(ref.path.resolve()),stamp.st_mtime_ns,stamp.st_ctime_ns,stamp.st_size)
     with _LOCK:
@@ -187,7 +187,9 @@ def sample(dit,request,conditioning,upscaler,seed,finish_seed,*,checkpoint):
         for name,value in (('video',conditioning.embeddings.video),('audio',conditioning.embeddings.audio)):
             expected=shape(ck,p+name+'_embeddings_connector.transformer_1d_blocks.0.attn1.to_q.weight')[1]
             if value.shape[-1]!=expected:raise ValueError(f'LTX {name} text projection width does not match the selected DiT.')
-    ctx=connect_text(dm,conditioning.embeddings,*args(dr))
+        from .lora import plan
+        lora_plan=plan(ck,p,dr.loras,check) if dr.loras else ()
+    ctx=connect_text(dm,conditioning.embeddings,*args(dr),lora_plan=lora_plan)
     images=tuple(compress_image(im,check) for im in request.images)
     def guides(geometry,finish=False):
         if mode=='i2va':return (Guide(encode_guide(vm,images[0],geometry,*args(vr)),0,request.strengths[int(finish)]),)
@@ -199,11 +201,11 @@ def sample(dit,request,conditioning,upscaler,seed,finish_seed,*,checkpoint):
     report=getattr(checkpoint,'report',lambda _:None)
     report(0.)
     steps=sum(len(p.sigmas)-1 for p in profile)
-    latent,_=run_dit(dm,ctx,low,*args(dr),profile=profile[0],seed=int(seed),guides=guides(low),guide_mode=guide_mode,progress=lambda i:report(i/steps))
+    latent,_=run_dit(dm,ctx,low,*args(dr),profile=profile[0],seed=int(seed),guides=guides(low),guide_mode=guide_mode,lora_plan=lora_plan,progress=lambda i:report(i/steps))
     if len(profile)==2:
         latent=upscale_pass(um,vm,latent,g,*args(ur))
         log.info('LTX %s · pass 2/2 · %dx%d · %d steps · seed %d',mode.upper(),g.width,g.height,len(profile[1].sigmas)-1,finish_seed)
-        latent,_=run_dit(dm,ctx,g,*args(dr),profile=profile[1],seed=int(finish_seed),initial=latent,guides=guides(g,True),guide_mode=guide_mode,progress=lambda i:report((len(profile[0].sigmas)-1+i)/steps))
+        latent,_=run_dit(dm,ctx,g,*args(dr),profile=profile[1],seed=int(finish_seed),initial=latent,guides=guides(g,True),guide_mode=guide_mode,lora_plan=lora_plan,progress=lambda i:report((len(profile[0].sigmas)-1+i)/steps))
     report(1.)
     return SampledLatent(g.width,g.height,latent,'ltx25',g,vr,request.audio_vae)
 
