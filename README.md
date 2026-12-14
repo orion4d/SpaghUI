@@ -2,7 +2,7 @@
 
 <img width="2536" height="1300" alt="image" src="https://github.com/user-attachments/assets/e92cda1c-8145-4840-b02e-17090445ad7e" />
 
-SpaghUI is a standalone node editor for image processing. The
+SpaghUI is a standalone node editor for image, video and audio workflows. The
 JavaScript interface runs in your browser, and the Python server executes
 workflows locally. TensorRT is optional.
 
@@ -13,6 +13,11 @@ download [SpaghUI 0.1.5](https://github.com/orion4d/SpaghUI/releases/tag/0.1.5).
 
 ### Workflow editor
 
+- **Preview Image** keeps its height when you resize the node after switching
+  images in a batch. Select the node and use the left and right arrows to move
+  between images or grid pages. Double-click an image or thumbnail to open it
+  full screen. Use the arrows to browse, then press Esc or double-click to exit.
+  ([#11](https://github.com/orion4d/SpaghUI/pull/11))
 - **Preview Image** keeps the current zoom level and shows the latest render
   when you zoom in after another run. ([#10](https://github.com/orion4d/SpaghUI/pull/10))
 - **Show Text and Display Any** show individual values while the rest of the
@@ -20,6 +25,46 @@ download [SpaghUI 0.1.5](https://github.com/orion4d/SpaghUI/releases/tag/0.1.5).
   text area and save the workflow to keep its size. ([#9](https://github.com/orion4d/SpaghUI/pull/9))
 - **Larger nodes** can reach 4,000 px in width and height. Image previews
   can reach 3,000 px in height. ([#7](https://github.com/orion4d/SpaghUI/pull/7))
+
+### Shared model directories
+
+Open **Settings > Model directories** and select a **Shared models root** such
+as `ComfyUI/models`. Click **Save directories** to refresh the model pickers.
+SpaghUI searches subfolders, including the legacy `unet` and `clip` folders,
+without copying weights. A local file under `models/` wins when two files have
+the same relative path. ([#14](https://github.com/orion4d/SpaghUI/pull/14))
+
+You can override the shared root for individual categories such as VAEs, LoRAs,
+upscalers and BiRefNet. Settings are saved in `data/model_paths.json` on the
+server and survive restarts.
+
+### New image and video workflows
+
+The 14 examples below use local checkpoints and support Dynamic VRAM. Model
+weights are separate. Select your files in the loaders before running an
+example. **Build Video** requires FFmpeg.
+
+- **[Wan 2.2 TI2V 5B](workflow/Wan%202.2)** generates video from text or a
+  starting image using UMT5 XXL, the Wan 2.2 VAE and **KSampler**. Use
+  dimensions divisible by 32 and a frame count such as 33, 49 or 81.
+  ([#12](https://github.com/orion4d/SpaghUI/pull/12))
+- **[RelayVSR](workflow/RelayVSR)** upscales video or image sequences by
+  2× or 4×. Match the model and Flash VAE to the same scale. Adjust detail
+  from 0 to 100%. For video files you can keep the source frame rate and audio.
+  ([#12](https://github.com/orion4d/SpaghUI/pull/12))
+- **[LTX-2.5 Distilled](workflow/LTX-2.5)** generates video and audio together.
+  Start with **T2VA Direct** for a single pass or **FL2VA** to guide the first
+  and last frames. **T2VA** and **I2VA** use a second pass with 2× latent
+  upscaling. This profile requires INT8 ConvRot for the transformer and Gemma 4
+  12B text encoder. The examples use BF16 video and audio VAEs and a BF16
+  spatial upscaler for two-pass workflows.
+  ([#13](https://github.com/orion4d/SpaghUI/pull/13))
+- **[Ideogram 4.6](workflow/Ideogram%204.6)** generates images, edits an image
+  or combines multiple references. Each example has a **Magic Prompt** variant
+  that expands prompts locally using Qwen3-VL 8B and a dedicated LoRA, with
+  GPU acceleration on compatible hardware. Enable **Snapback** to restore
+  unchanged areas from the first reference.
+  ([#15](https://github.com/orion4d/SpaghUI/pull/15))
 
 ### MiniMax H3
 
@@ -43,7 +88,7 @@ download [SpaghUI 0.1.5](https://github.com/orion4d/SpaghUI/releases/tag/0.1.5).
   `compact_dynamic_ports=True` to opt in. H3 Ref2VA keeps paired video and
   audio inputs together when it moves them. ([#5](https://github.com/orion4d/SpaghUI/pull/5))
 
-Thanks to [tritant](https://github.com/tritant) for these six contributions.
+Thanks to [tritant](https://github.com/tritant) for these contributions.
 
 ## New in V 0.1.5
 
@@ -418,8 +463,8 @@ On Windows it can be a directory junction pointing to a model library on another
 drive. The runtime assets come from the [Qwen release](https://huggingface.co/Qwen/Qwen-Image-2.1-Turbo/tree/066a07d).
 
 **Load Diffusion Model**, **Load Text Encoder**, and **Load VAE** list the files
-in their respective folders under `models/`. Use **Browse** to select a checkpoint
-elsewhere. The bundled workflows look for these files by default.
+in their respective local and [shared model directories](#shared-model-directories).
+Use **Browse** to select a checkpoint elsewhere. The bundled workflows look for these files by default.
 
 - `models/diffusion_models/qwen_image_2.1_turbo_int8_convrot.safetensors`
 - `models/text_encoders/qwen3vl_8b_int8_convrot.safetensors`
