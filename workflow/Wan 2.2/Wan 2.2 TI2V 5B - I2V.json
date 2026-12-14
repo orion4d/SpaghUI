@@ -1,0 +1,172 @@
+{
+  "version": 1,
+  "nodes": [
+    {
+      "id": "wanmodel",
+      "type": "load_diffusion_model",
+      "x": 0,
+      "y": 0,
+      "width": 410,
+      "params": {
+        "path": "wan2.2_ti2v_5B_int8_convrot-bf16 rotations.safetensors",
+        "vram_budget": 12,
+        "ram_budget": 0,
+        "memory_mode": "dynamic"
+      },
+      "inputs": {}
+    },
+    {
+      "id": "wantext",
+      "type": "load_text_encoder",
+      "x": 0,
+      "y": 310,
+      "width": 410,
+      "params": {
+        "path": "umt5_xxl_int8_convrot.safetensors",
+        "vram_budget": 12,
+        "ram_budget": 0,
+        "memory_mode": "dynamic"
+      },
+      "inputs": {}
+    },
+    {
+      "id": "wanvae",
+      "type": "load_vae",
+      "x": 0,
+      "y": 1160,
+      "width": 410,
+      "params": {
+        "path": "wan2.2_vae.safetensors",
+        "vram_budget": 12,
+        "ram_budget": 0,
+        "memory_mode": "dynamic"
+      },
+      "inputs": {}
+    },
+    {
+      "id": "wanlora",
+      "type": "model_only_lora_stack",
+      "x": 490,
+      "y": 0,
+      "width": 410,
+      "params": {
+        "stack": "{\"stack_enabled\":true,\"rows\":[]}"
+      },
+      "inputs": {
+        "model": "wanmodel"
+      }
+    },
+    {
+      "id": "wanpositive",
+      "type": "wan22_text_encode",
+      "x": 490,
+      "y": 310,
+      "width": 410,
+      "params": {
+        "prompt": "The subject moves gently. The camera slowly pushes in, with steady natural light."
+      },
+      "inputs": {
+        "encoder": "wantext"
+      },
+      "title": "Wan 2.2 · Positive prompt"
+    },
+    {
+      "id": "wannegative",
+      "type": "wan22_text_encode",
+      "x": 490,
+      "y": 640,
+      "width": 410,
+      "params": {
+        "prompt": "overexposed, blurry details, distorted motion, subtitles, watermark, still image"
+      },
+      "inputs": {
+        "encoder": "wantext"
+      },
+      "title": "Wan 2.2 · Negative prompt"
+    },
+    {
+      "id": "wanfirst",
+      "type": "source",
+      "x": 0,
+      "y": 620,
+      "width": 410,
+      "params": {
+        "asset": null
+      },
+      "inputs": {},
+      "previewHeight": 190,
+      "title": "Load Image · First frame"
+    },
+    {
+      "id": "wanlatent",
+      "type": "wan22_video_latent",
+      "x": 490,
+      "y": 970,
+      "width": 410,
+      "params": {
+        "width": 1280,
+        "height": 704,
+        "frames": 33,
+        "shift": 8
+      },
+      "inputs": {
+        "first": "wanfirst",
+        "vae": "wanvae"
+      }
+    },
+    {
+      "id": "wansample",
+      "type": "ksampler",
+      "x": 990,
+      "y": 310,
+      "width": 330,
+      "params": {
+        "seed": 12345,
+        "steps": 20,
+        "cfg": 5,
+        "sampler_name": "euler",
+        "scheduler": "simple",
+        "denoise": 1
+      },
+      "inputs": {
+        "model": "wanlora",
+        "positive": "wanpositive",
+        "negative": "wannegative",
+        "latent": "wanlatent"
+      }
+    },
+    {
+      "id": "wandecode",
+      "type": "wan22_vae_decode",
+      "x": 1410,
+      "y": 1220,
+      "width": 320,
+      "params": {},
+      "inputs": {
+        "vae": "wanvae",
+        "latent": "wansample"
+      }
+    },
+    {
+      "id": "wanbuild",
+      "type": "build_video",
+      "x": 1810,
+      "y": 440,
+      "width": 640,
+      "params": {
+        "fps": 24,
+        "quality": 18,
+        "bitrate": 192,
+        "codec": "libx264",
+        "preset": "fast",
+        "filename": "Wan22_I2V",
+        "subfolder": "Wan22",
+        "save_video": true
+      },
+      "inputs": {
+        "frames": "wandecode"
+      }
+    }
+  ],
+  "groups": []
+}

@@ -105,7 +105,7 @@ def json_value(value):
     if isinstance(value, QwenCheckpoint):
         return value.path.name
     if isinstance(value, QwenConditioning):
-        label = {"zimage": "Z-Image", "moss": "MOSS-Image", "krea2": "Krea 2", "minimax_h3": "MiniMax H3"}.get(value.family, "Qwen")
+        label = {"relayvsr": "RelayVSR", "wan22": "Wan 2.2", "zimage": "Z-Image", "moss": "MOSS-Image", "krea2": "Krea 2", "minimax_h3": "MiniMax H3"}.get(value.family, "Qwen")
         if value.family == "minimax_h3" and value.embeddings is None:
             return "MiniMax H3 Ref2VA conditioning · prepared at sampling"
         return f"{label} conditioning · {value.embeddings.shape[1]} tokens"
@@ -115,6 +115,10 @@ def json_value(value):
         g = value.geometry
         return f"MiniMax H3 AV latent · {g.width} × {g.height} · {g.frames} frames"
     if isinstance(value, QwenLatent):
+        if value.family == "relayvsr":
+            return f"RelayVSR x{value.scale} · {value.width} × {value.height} · {len(value.indices)} keyframes"
+        if value.family == "wan22" and hasattr(value, "frames"):
+            return f"Wan 2.2 latent · {value.width} × {value.height} · {value.frames} frames"
         label = {"seedvr2": "SeedVR2", "krea2": "Krea 2", "zimage": "Z-Image", "moss": "MOSS-Image"}.get(value.family, "Qwen")
         return f"{label} latent · {value.width} × {value.height}"
     if isinstance(value, Lut3D):
