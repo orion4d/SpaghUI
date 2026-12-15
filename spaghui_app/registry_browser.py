@@ -87,7 +87,8 @@ def validate_releases(data, catalog):
     for pid, entry in data['packs'].items():
         if pid not in known:
             continue
-        if not isinstance(entry, dict) or set(entry) != {'latest', 'versions'}:
+        # Unknown fields are ignored so the Registry can publish more per-pack data later.
+        if not isinstance(entry, dict) or not {'latest', 'versions'} <= set(entry):
             raise ValueError('Invalid releases entry.')
         versions, latest = entry['versions'], entry['latest']
         if (not isinstance(versions, list) or len(versions) > 1000 or not all(release_tag(v) for v in versions)
