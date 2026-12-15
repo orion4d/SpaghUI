@@ -203,9 +203,11 @@
     }
   }
   function compatibility(current, minimum) {
-    // Do not infer compatibility for development builds or unknown versions.
-    if (!/^\d+\.\d+\.\d+$/.test(current || "")) return "Compatibility unknown";
-    const a = current.split(".").map(BigInt), b = minimum.split(".").map(BigInt);
+    // A build named x.y.z-anything (0.1.6-dev, 1.0.0-rc1, 1.0.0+local…) is compared as x.y.z:
+    // it carries that version's features. Unknown versions stay unknown.
+    const match = /^(\d+\.\d+\.\d+)(?:[-+].*)?$/.exec(current || "");
+    if (!match) return "Compatibility unknown";
+    const a = match[1].split(".").map(BigInt), b = minimum.split(".").map(BigInt);
     for (let i = 0; i < 3; i++) {
       if (a[i] < b[i]) return "Requires newer SpaghUI";
       if (a[i] > b[i]) break;
