@@ -106,12 +106,9 @@ def stable_tag(release):
 def list_versions(url):
     # Public release endpoints suffice for browsing; resolve() still validates
     # the repository identity and exact tag before any installation.
+    # One request per page: GitHub lists releases newest first, so the first stable tag is the latest.
     owner, name = repo_parts(url)
     repo, base = f'https://github.com/{owner}/{name}', f'repos/{owner}/{name}'
-    try: latest = stable_tag(api(base + '/releases/latest'))
-    except HTTPError as exc:
-        if exc.code != 404: raise
-        latest = None
     tags = []
     # Bounded pagination, with explicit truncation indication.
     for page in range(1, 11):
@@ -120,7 +117,7 @@ def list_versions(url):
             tag = stable_tag(release)
             if tag and tag not in tags: tags.append(tag)
         if len(releases) < 100: break
-    if latest and latest not in tags: tags.insert(0, latest)
+    latest = tags[0] if tags else None
     return {'repository':repo, 'latest':latest, 'versions':tags, 'truncated':len(releases) == 100 and page == 10}
 
 

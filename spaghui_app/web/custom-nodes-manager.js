@@ -330,6 +330,12 @@
     }
     // A managed pack may use different capitalization from the Registry URL.
     for (const pack of registry.packs) {
+      // Release tags published with the Registry need no GitHub API request.
+      const published = registry.releases?.[pack.id];
+      if (published && !registryReleases.get(pack.repository)?.data) {
+        registryReleases.set(pack.repository, {data:{repository:pack.repository, latest:published.latest,
+          versions:published.versions, truncated:false, source:"registry"}});
+      }
       if (!registryReleases.has(pack.repository)) {
         const existing = [...registryReleases.keys()].find(url => repositoryKey(url) === repositoryKey(pack.repository));
         if (existing && (registryReleases.get(existing)?.data || registryReleases.get(existing)?.error)) registryReleases.set(pack.repository, registryReleases.get(existing));
@@ -645,10 +651,19 @@
     if (!urls.size) return;
     checkingVersions = true; drawRefresh();
     try {
+      // Packs listed in the Registry take their versions from its releases.json: no GitHub API request.
+      // The server keeps the Registry for an hour, so this only downloads it when that copy is older.
+      if (!force) await requestRegistry();
+      const published = new Map((registry?.packs || []).filter(pack => registry.releases?.[pack.id])
+        .map(pack => [repositoryKey(pack.repository), registry.releases[pack.id]]));
       for (const url of urls.values()) {
         if (!dialog.open || restarting) break;
         let entry;
-        try { entry = {data: await fetchVersions(url, force)}; }
+        const release = published.get(repositoryKey(url));
+        if (release) {
+          const data = {repository:url, latest:release.latest, versions:release.versions, truncated:false, source:"registry"};
+          versionResults.set(repositoryKey(url), data); entry = {data};
+        } else try { entry = {data: await fetchVersions(url, force)}; }
         catch (error) {
           const previous = versionResults.get(repositoryKey(url));
           if (previous?.versions) {
@@ -684,8 +699,15 @@
       drawInstall();
     }
   }
-  async function requestRegistry(refresh = false) {
-    if (registryBusy || restarting) return;
+  let registryRequest = null;
+  function requestRegistry(refresh = false) {
+    // Callers share the request in flight, so they all wait for the same Registry data.
+    if (registryRequest) return registryRequest;
+    if (restarting) return Promise.resolve();
+    registryRequest = loadRegistry(refresh).finally(() => { registryRequest = null; });
+    return registryRequest;
+  }
+  async function loadRegistry(refresh) {
     registryBusy = true; registryError = ""; drawRegistry();
     try {
       const response = await fetch(`/api/manager/registry${refresh ? "?refresh=1" : ""}`, {cache:"no-store"});
