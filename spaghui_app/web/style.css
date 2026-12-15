@@ -252,6 +252,9 @@ span.cluster-crumb { color: #c7e1e2; padding-inline: 5px; }
   box-shadow: 0 6px 18px #10151dbb;
 }
 :is(.cluster-port-menu, .workflow-menu) :is(button, select) { text-align: left; min-height: 27px; font-size: 12px; }
+.node-context-menu button { display: flex; align-items: center; justify-content: space-between; gap: 18px; }
+.node-context-menu .menu-shortcut { color: #8698ad; font-size: 11px; }
+.node-context-menu .menu-separator { width: 100%; margin: 2px 0; border: 0; border-top: 1px solid #34445a; }
 .graph-label-edit[type=text] {
   width: 100%; flex: 1 1 0; min-width: 0; min-height: 24px; padding: 2px 5px;
   text-align: left; text-transform: none; font-size: 12px;

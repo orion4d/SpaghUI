@@ -609,19 +609,6 @@ function dissolveCluster(cluster) {
   notice("Cluster dissolved.");
 }
 
-function openClusterNodeMenu(event, cluster) {
-  const menu = element("div", "cluster-port-menu");
-  menu.setAttribute("aria-label", "Cluster actions");
-  menu.append(
-    button("Open cluster", () => openCanvas([...activeTab.path, cluster.id])),
-    button("Dissolve cluster", () => {
-      closeClusterPortMenu();
-      dissolveCluster(cluster);
-    })
-  );
-  showClusterMenu(event, menu);
-}
-
 function removeExternalPorts(removed) {
   if (!activeTab.path.length) return;
   const path = activeTab.path;

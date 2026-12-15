@@ -2623,7 +2623,6 @@ function renderGraph() {
     if (node.type === "cluster") {
       const open = () => openCanvas([...activeTab.path, node.id]);
       title.append(iconButton("Open cluster", "M3 8V5h18v14H3v-3m0-4h10m-4-4 4 4-4 4", open, "node-cluster-open"));
-      title.addEventListener("contextmenu", event => openClusterNodeMenu(event, node));
       card.addEventListener("dblclick", event => {
         if (!event.target.closest("button, input, select, textarea")) open();
       });
@@ -2642,6 +2641,7 @@ function renderGraph() {
     card.addEventListener("pointerdown", event => {
       if (event.altKey && !title.contains(event.target)) moveNode(event);
     });
+    card.addEventListener("contextmenu", event => openNodeContextMenu(event, node, caption));
     if (node.collapsed) {
       card.append(title);
       nodesLayer.append(card);
@@ -2848,6 +2848,91 @@ function toggleNodeMode(mode) {
   const targets = nodes.filter(node => selection.has(node.id) && !clusterPorts.has(node.type));
   if (!targets.length) return;
   changeNodeModes(targets, targets.every(node => node.mode === mode) ? null : mode);
+}
+
+// Right-click menu of a node. When the node is part of the selection, the actions apply to the whole selection.
+function openNodeContextMenu(event, node, caption) {
+  if (event.defaultPrevented || editing(event.target) || event.target.closest("canvas")) return;
+  if (!selection.has(node.id)) select(node.id);
+  const targets = nodes.filter(item => selection.has(item.id) && !clusterPorts.has(item.type));
+  if (!targets.length) return;
+  const several = targets.length > 1;
+  const def = nodeDefinition(node);
+  const menu = element("div", "cluster-port-menu node-context-menu");
+  menu.setAttribute("role", "group");
+  menu.setAttribute("aria-label", several ? `${targets.length} selected nodes` : `Actions for ${def.name}`);
+  const item = (label, action, shortcut = "", disabled = false) => {
+    const entry = button(label, () => { closeClusterPortMenu(); action(); });
+    if (shortcut) entry.append(element("span", "menu-shortcut", shortcut));
+    entry.disabled = disabled;
+    return entry;
+  };
+  const separator = () => element("hr", "menu-separator");
+  const edit = change => {
+    const before = snapshot();
+    change();
+    recordChange(before);
+    redraw();
+  };
+  const ids = new Set(targets.map(target => target.id));
+  const linked = targets.some(target => Object.keys(target.inputs).length) ||
+    nodes.some(other => Object.values(other.inputs).some(from => ids.has(connection(from).node)));
+  const sized = targets.some(target => target.width || target.height || target.previewHeight);
+  const collapsed = targets.every(target => target.collapsed);
+  const missing = targets.some(missingNode);
+  const clone = keepInputs => duplicateSelection({
+    items: targets.map(target => [target]), dx: 30, dy: 30, primary: node.id, keepInputs,
+  });
+  if (!several && node.type === "cluster") {
+    menu.append(
+      item("Open cluster", () => openCanvas([...activeTab.path, node.id])),
+      item("Dissolve cluster", () => dissolveCluster(node)),
+      separator(),
+    );
+  }
+  if (!several) {
+    if (Object.keys(def.outputTypes).length) {
+      menu.append(item("Run to this node", () => render(node.id), "", missing || nodeMode(node) === "mute"));
+    }
+    menu.append(item("Rename", () => beginNodeRename(node, caption), "F2"));
+  }
+  menu.append(
+    item("Clone", () => clone(false), "Alt+drag"),
+    item("Clone with inputs", () => clone(true), "", !targets.some(target => Object.keys(target.inputs).length)),
+    item("Copy", () => document.execCommand("copy"), "Ctrl+C"),
+    separator(),
+    item(targets.every(target => target.mode === "bypass") ? "Enable" : "Bypass", () => toggleNodeMode("bypass"), "Ctrl+B", missing),
+    item(targets.every(target => target.mode === "mute") ? "Unmute" : "Mute", () => toggleNodeMode("mute"), "Ctrl+M", missing),
+    item(collapsed ? "Expand" : "Collapse", () => edit(() => {
+      for (const target of targets) {
+        if (collapsed) delete target.collapsed;
+        else target.collapsed = true;
+      }
+    })),
+    item("Reset size", () => edit(() => {
+      for (const target of targets) {
+        delete target.width;
+        delete target.height;
+        delete target.previewHeight;
+      }
+    }), "", !sized),
+    item("Disconnect all links", () => {
+      edit(() => {
+        for (const target of targets) target.inputs = {};
+        for (const other of nodes) {
+          for (const [port, from] of Object.entries(other.inputs)) if (ids.has(connection(from).node)) delete other.inputs[port];
+        }
+      });
+      invalidateDownstream([...ids]);
+      updateViewer(activeTab);
+    }, "", !linked),
+    separator(),
+    item("Group", groupSelection, "Ctrl+G"),
+    item("Create cluster", encapsulateSelection),
+    separator(),
+    item(several ? `Delete ${targets.length} nodes` : "Delete", removeSelected, "Del"),
+  );
+  showClusterMenu(event, menu);
 }
 
 function changeNodeModes(targets, mode) {
@@ -3991,7 +4076,7 @@ function duplicateSelection(state) {
     copy.inputs = {};
     for (const [port, value] of Object.entries(item.inputs)) {
       const reference = connection(value);
-      const source = ids.get(reference?.node);
+      const source = ids.get(reference?.node) ?? (state.keepInputs ? reference?.node : null);
       if (source) copy.inputs[port] = reference.port === "out" ? source : { node: source, port: reference.port };
     }
     return copy;
