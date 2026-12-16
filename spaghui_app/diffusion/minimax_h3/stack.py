@@ -9,7 +9,7 @@ from torch import nn
 
 from ..dynamic_vram import DynamicVRAM
 from .checkpoint import inspect_dit
-from .layers import load_block, interpolate_curve
+from .layers import load_block, interpolate_curve, row_spans, PreparedRotary
 
 
 class H3BlockStack(nn.Module):
@@ -27,10 +27,15 @@ class H3BlockStack(nn.Module):
         if rows.ndim != 2 or rows.shape[1] != self.config.hidden:
             raise ValueError("Invalid H3 trunk input.")
         basis = interpolate_curve(self.time_table, times)
+        # Identical for every block: read the modulation runs from the device once
+        # (no per-block GPU->CPU synchronization) and build the RoPE table once.
+        spans = row_spans(row_ids, 3 * basis.shape[0])
+        rotary = None if angles is None else PreparedRotary(angles)
         for index, block in enumerate(self.blocks):
             check()
-            rows = block(rows, basis, row_ids, angles)
+            rows = block(rows, basis, row_ids, rotary, spans=spans)
             progress(index + 1, len(self.blocks))
+        del rotary
         return rows
 
 

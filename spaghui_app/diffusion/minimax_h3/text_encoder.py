@@ -5,6 +5,7 @@ Vision and DeepStack conditioning are handled by vision.py and multimodal.py.
 Architecture parameters: Qwen/Qwen3-VL-32B-Instruct config.json (Apache-2.0).
 """
 from dataclasses import dataclass
+from functools import lru_cache
 import re
 from pathlib import Path
 
@@ -35,14 +36,23 @@ EXTRA_TOKENS = ('<d>', '</d>', '<|cutoff|>', '<|lyrics_start|>', '<|lyrics_end|>
                 '<|caption_start|>', '<|caption_end|>')
 
 
-def tokenize_prompt(prompt, tokenizer_path=None):
+@lru_cache(maxsize=1)
+def _tokenizer(path, mtime_ns, size):
+    # Keep one validated vocabulary, never prompts or conditioning tensors.
     from tokenizers import Tokenizer, AddedToken
-    if tokenizer_path is None:
-        tokenizer_path = Path(__file__).resolve().parents[1] / 'assets/qwen-image-2.1/processor/tokenizer.json'
-    tok = Tokenizer.from_file(str(tokenizer_path))
+    tok = Tokenizer.from_file(str(path))
     tok.add_special_tokens([AddedToken(s, normalized=False, special=True) for s in EXTRA_TOKENS])
     if any(tok.token_to_id(s) != 151669+i for i,s in enumerate(EXTRA_TOKENS)):
         raise ValueError('H3 tokenizer special token IDs differ from the expected vocabulary.')
+    return tok
+
+
+def tokenize_prompt(prompt, tokenizer_path=None):
+    if tokenizer_path is None:
+        tokenizer_path = Path(__file__).resolve().parents[1] / 'assets/qwen-image-2.1/processor/tokenizer.json'
+    path = Path(tokenizer_path).resolve()
+    stat = path.stat()
+    tok = _tokenizer(path, stat.st_mtime_ns, stat.st_size)
     ids = tok.encode(prompt, add_special_tokens=False).ids or [151643]
     if len(ids) > 4096:
         raise ValueError('H3 text-only conditioning limits prompts to 4096 tokens.')
@@ -175,9 +185,39 @@ class H3TextTower(nn.Module):
         return x  # Intentionally unnormalized.
 
 
+class _TextReader:
+    """Index the open checkpoint once. Only small quantization records are reused."""
+    def __init__(self, source):
+        self.source = source
+        self._read = source.get_tensor
+        # Opt in only for this tower. Leave safe_open and all other models alone.
+        open_private = getattr(source, 'private_weight_reader', None)
+        if open_private is not None:
+            mapped_read = open_private()
+            if mapped_read is not None:
+                self._read = mapped_read
+        self.names = frozenset(source.keys())
+        self.metadata_tensors = {}
+
+    def keys(self):
+        return self.names
+
+    def get_slice(self, name):
+        return self.source.get_slice(name)
+
+    def get_tensor(self, name):
+        if name in self.metadata_tensors:
+            return self.metadata_tensors[name]
+        value = self._read(name)
+        if name.endswith('.comfy_quant') and value.numel() <= 4096:
+            self.metadata_tensors[name] = value
+        return value
+
+
 def load_text_tower(checkpoint,*,spec=H3_TEXT,dtype=torch.bfloat16,check=lambda:None,progress=lambda i,n:None):
     if spec.heads%spec.kv_heads or spec.head_dim%2:
         raise ValueError('Invalid Qwen attention dimensions.')
+    checkpoint = _TextReader(checkpoint)
     prefix=text_prefix(checkpoint.keys())
     indices={int(m.group(1)) for k in checkpoint.keys() if (m:=re.match(re.escape(prefix)+r'layers\.(\d+)\.',k))}
     if not set(range(spec.layers)).issubset(indices):

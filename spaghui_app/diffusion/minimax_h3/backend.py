@@ -28,7 +28,7 @@ def vae_kind(keys):
 
 
 @contextmanager
-def residency(runtime, component_model, model, name, workspace, check):
+def residency(runtime, component_model, model, name, workspace, check, *, reuse_windows=True):
     """Use exactly the existing runtime manager; never leave H3 hooks behind."""
     memory = runtime.memory
     memory.add(name, model)
@@ -36,8 +36,16 @@ def residency(runtime, component_model, model, name, workspace, check):
         base, groups = memory.models[name]
         if component_model.memory_mode == 'resident':
             runtime.require_vram(workspace + base.size + sum(g.size for g in groups), name)
-        memory.activate(name, workspace, check)
-        yield model
+        from .transfers import activate_h3
+        with activate_h3(memory, component_model, name, model, workspace, check):
+            if reuse_windows and name.endswith('_video_vae'):
+                model._h3_window_owner = component_model
+                try:
+                    yield model
+                finally:
+                    del model._h3_window_owner
+            else:
+                yield model
     finally:
         memory.remove(name)
 
@@ -106,7 +114,7 @@ class H3Backend:
     def sample(self,runtime,model,positive,negative,latent,seed,cfg,checkpoint,*,steps=8,sampler_name='euler',scheduler='simple',denoise=1):
         import torch
         from .model import load_target_dit
-        from .layers import attention_backend, TOKEN_CHUNK, HEAD_CHUNK
+        from .layers import attention_backend, TOKEN_CHUNK
         from .sampling import h3_sigmas, sample_av, sample_euler_masked, SAMPLERS, SCHEDULERS
         from .safetensors_io import open_h3_checkpoint
         from .lora import mounted_loras
@@ -172,25 +180,17 @@ class H3Backend:
                 # Drop inactive allocator cache from the preceding encoder phase,
                 # not live weights or the DynamicVRAM residency policy.
                 torch.cuda.empty_cache()
-            log.info('MiniMax H3 · Attention %s · %d heads/group · %d tokens/tile',attention_backend(device),HEAD_CHUNK,TOKEN_CHUNK)
+            log.info('MiniMax H3 · Attention %s · %d tokens/tile',attention_backend(device),TOKEN_CHUNK)
             # Do not impose a speculative per-token workspace on H3 sampling.
             # Native DynamicVRAM still checks and manages actual layer residency.
             with mounted_loras(dit,model.loras,progress=log.info,check=check), residency(
                     runtime,model,dit,'h3_dit',0,check):
-                def block_progress(i,n):
-                    if i == 1 or i % 5 == 0 or i == n:
-                        if cuda:
-                            log.info('MiniMax H3 · Block %d/%d · CUDA %.0f MiB allocated / %.0f MiB reserved / %.0f MiB peak allocated',
-                                     i,n,torch.cuda.memory_allocated(device)/MIB,torch.cuda.memory_reserved(device)/MIB,
-                                     torch.cuda.max_memory_allocated(device)/MIB)
-                        else:
-                            log.info('MiniMax H3 · Block %d/%d',i,n)
                 def predictor(cond,guides):
                     text=dit.refine_text(cond.embeddings[0].to(device))
                     guides=dict(guides)
                     if guides.get('text_tags') is not None:
                         guides['text_tags']=guides['text_tags'].to(device)
-                    return lambda v,a,sv,sa,schedule:dit(v,a,text,sv,sa,refined=True,audio_held=masked,check=check,progress=block_progress,**guides)
+                    return lambda v,a,sv,sa,schedule:dit(v,a,text,sv,sa,refined=True,audio_held=masked,check=check,**guides)
                 predict=cfg_predict(predictor(positive,positive_guides),predictor(negative,negative_guides) if cfg != 1 else None,cfg)
                 index=0
                 def step(v,a,sv,sa,schedule):
@@ -199,8 +199,6 @@ class H3Backend:
                     # Heun evaluates the model twice per step, except on the last one.
                     calls = 2*(len(sigmas)-1)-1 if sampler_name == 'heun' else len(sigmas)-1
                     log.info('MiniMax H3 · Step %d/%d · sigma_v %.6f · sigma_a %.6f',index,calls,sv,sa)
-                    if cuda:
-                        torch.cuda.reset_peak_memory_stats(device)
                     result=predict(v,a,sv,sa,schedule)
                     if not all(torch.isfinite(z).all() for z in result):
                         raise ValueError('Nonfinite H3 velocity.')
@@ -232,16 +230,11 @@ def decode_av(runtime, video_vae, audio_vae, latent, checkpoint):
     device = torch.device(runtime.memory.device)
     if device.type == 'cuda':
         import gc
-        from studio_log import log
         # All H3 residency contexts have exited and the decode frame is gone.
         # Do not evict other backends or clear the CPU conditioning cache.
         gc.collect()
         with torch.cuda.device(device):
-            before = torch.cuda.memory_reserved(device)
             torch.cuda.empty_cache()
-            log.info('MiniMax H3 · Decode complete · CUDA %.0f MiB allocated / %.0f MiB reserved (released %.0f MiB cached)',
-                     torch.cuda.memory_allocated(device)/MIB, torch.cuda.memory_reserved(device)/MIB,
-                     max(0, before-torch.cuda.memory_reserved(device))/MIB)
     return result
 
 
@@ -256,7 +249,6 @@ def _decode_av(runtime, video_vae, audio_vae, latent, checkpoint):
     from .video_vae import load_video_decoder
     from .audio_vae import load_audio_decoder
     from .t2va import audio_for_video
-    from studio_log import log
     if not isinstance(latent, AVLatent) or latent.video is None:
         raise ValueError('Connect a sampled H3 AV latent.')
     g = checked_geometry(latent.width, latent.height, latent.geometry.frames)
@@ -282,7 +274,8 @@ def _decode_av(runtime, video_vae, audio_vae, latent, checkpoint):
             if vae_kind(set(ckpt.keys())) != 'video':
                 raise ValueError('Video VAE socket needs the H3 video VAE.')
             model = load_video_decoder(ckpt, check=check)
-        with residency(runtime, video_vae, model, 'h3_video_vae', 1024*MIB, check):
+        # A standalone graph decode never needs the preceding segment's windows.
+        with residency(runtime, video_vae, model, 'h3_video_vae', 1024*MIB, check, reuse_windows=False):
             for chunk in model.iter_decode(latent.video, check=check):
                 check()
                 if (chunk.ndim != 5 or chunk.shape[:2] != (1, 3)
@@ -293,7 +286,6 @@ def _decode_av(runtime, video_vae, audio_vae, latent, checkpoint):
                 rgb = chunk[0].detach().cpu().float().clamp(0, 1).permute(1, 2, 3, 0)
                 frames[count:count+len(rgb)] = (rgb*255).round().to(torch.uint8).contiguous().numpy()
                 count += len(rgb)
-                log.info('Decoded %d/%d video frames', count, g.frames)
         del model
     if count != g.frames:
         raise ValueError(f'Incomplete video: {count}/{g.frames} frames.')

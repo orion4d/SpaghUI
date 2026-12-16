@@ -87,8 +87,55 @@ def rotate_half(x, angles):
 
 
 # Bound transient projection and normalization buffers independently of sequence length.
-TOKEN_CHUNK = 1024
+# Rows per projection/SwiGLU tile. ComfyUI runs whole-sequence projections;
+# larger tiles mean fewer, larger GEMMs at the cost of some activation memory.
+_chunk = os.environ.get('SPAGHUI_H3_TOKEN_CHUNK', '1024').strip()
+TOKEN_CHUNK = max(256, min(65536, int(_chunk))) if _chunk.isdigit() else 1024
 HEAD_CHUNK = 2
+# Attention runs over several heads per kernel call when their transient output and
+# kernel buffers fit this budget (all K/V groups are allocated before attention anyway).
+HEAD_GROUP_BYTES = 512 * 2**20
+
+
+def head_group(heads, n, head_dim, itemsize):
+    """Heads per attention call: HEAD_CHUNK at least, more while the budget allows."""
+    limit = max(1, (2**31-1)//(n*head_dim))
+    override = os.environ.get('SPAGHUI_H3_HEAD_GROUP', 'auto').strip().lower()
+    if override.isdigit() and int(override) > 0:
+        return max(1, min(int(override), heads, limit))
+    # Per head: the call's output plus the kernel's quantized copies of Q/K/V.
+    per_head = 3 * n * head_dim * itemsize
+    return max(1, min(heads, limit, max(HEAD_CHUNK, HEAD_GROUP_BYTES // max(1, per_head))))
+
+
+class PreparedRotary:
+    """Rotary angles of one forward pass; the fused-kernel table is built once for all blocks."""
+    def __init__(self, angles):
+        self.angles = angles
+        self._tables = {}
+
+    def table(self, dtype):
+        table = self._tables.get(dtype)
+        if table is None:
+            c, s = self.angles.cos(), self.angles.sin()
+            table = torch.stack((c, -s, s, c), dim=-1).reshape(
+                1, len(self.angles), 1, self.angles.shape[1], 2, 2).to(dtype)
+            self._tables[dtype] = table
+        return table
+
+
+def row_spans(row_ids, rows):
+    """Contiguous runs of equal modulation rows, read from the device once per forward pass."""
+    ids = row_ids.detach().cpu().tolist()
+    if ids and (min(ids) < 0 or max(ids) >= rows):
+        raise ValueError("Invalid H3 modulation row range.")
+    spans = []
+    start = 0
+    for i in range(1,len(ids)+1):
+        if i == len(ids) or ids[i] != ids[start]:
+            spans.append((start,i,ids[start]))
+            start = i
+    return spans
 
 
 def token_spans(length):
@@ -156,13 +203,18 @@ def kitchen_rope(device):
     return fused if callable(fused) else None
 
 
-def normalize_qk(q, k, q_norm, k_norm, angles):
-    """Q/K are small views into a fresh projected tile; use Kitchen in-place where supported."""
+def normalize_qk(q, k, q_norm, k_norm, angles, table=None):
+    """Q/K are small views into a fresh projected tile; use Kitchen in-place where supported.
+
+    ``table``: optional callable returning this tile's prebuilt fused-RoPE table."""
     if angles is not None and angles.shape[1] and not torch.is_grad_enabled() and q_norm.eps == k_norm.eps:
         fused = kitchen_rope(q.device)
         if fused is not None:
-            c, s = angles.cos(), angles.sin()
-            table = torch.stack((c, -s, s, c), dim=-1).reshape(1, len(angles), 1, angles.shape[1], 2, 2).to(q.dtype)
+            if table is not None:
+                table = table()
+            else:
+                c, s = angles.cos(), angles.sin()
+                table = torch.stack((c, -s, s, c), dim=-1).reshape(1, len(angles), 1, angles.shape[1], 2, 2).to(q.dtype)
             # The API accepts [B,S,H,D] and an explicit partial rotation width.
             fused(q.unsqueeze(0), k.unsqueeze(0), table, q_norm.weight, k_norm.weight,
                   epsilon=q_norm.eps, rot_dim=2*angles.shape[1])
@@ -185,9 +237,12 @@ class PackedAttention(nn.Module):
 
     def forward(self, x, angles=None, *, prepared_tiles=None):
         n = len(x)
+        rotary = angles if isinstance(angles, PreparedRotary) else None
+        if rotary is not None:
+            angles = rotary.angles
         # Q is also the final attention output. K/V are independently owned by
         # head group, so completed groups release their backing storage early.
-        group = max(1, min(HEAD_CHUNK, (2**31-1)//(n*self.head_dim)))
+        group = head_group(self.heads, n, self.head_dim, x.element_size())
         head_spans = [(a, min(a+group,self.heads)) for a in range(0,self.heads,group)]
         q = x.new_empty((self.heads,n,self.head_dim))
         kv = [(x.new_empty((b-a,n,self.head_dim)), x.new_empty((b-a,n,self.head_dim)))
@@ -198,7 +253,8 @@ class PackedAttention(nn.Module):
         for a,b,z in tiles:
             tile = self.qkv(z).reshape(b-a,3,self.heads,self.head_dim)
             qt,kt = normalize_qk(tile[:,0],tile[:,1],self.q_norm,self.k_norm,
-                                 None if angles is None else angles[a:b])
+                                 None if angles is None else angles[a:b],
+                                 None if rotary is None else (lambda a=a,b=b,t=tile.dtype: rotary.table(t)[:,a:b]))
             q[:,a:b].copy_(qt.transpose(0,1))
             for i,(h0,h1) in enumerate(head_spans):
                 kv[i][0][:,a:b].copy_(kt[:,h0:h1].transpose(0,1))
@@ -254,7 +310,7 @@ class ModulatedBlock(nn.Module):
         if modulation.out_features != 18*hidden:
             raise ValueError("Expected six AdaLN vectors for each of three modalities.")
 
-    def forward(self, x, time_basis, row_ids, angles=None):
+    def forward(self, x, time_basis, row_ids, angles=None, spans=None):
         if x.ndim != 2 or x.shape[0] == 0 or x.shape[1] != self.hidden:
             raise ValueError("Invalid H3 hidden rows.")
         if row_ids.ndim != 1 or row_ids.shape[0] != x.shape[0] or row_ids.dtype != torch.long:
@@ -264,15 +320,9 @@ class ModulatedBlock(nn.Module):
         basis = basis.to(self.modulation.weight.dtype) if isinstance(self.modulation, nn.Linear) else basis.to(x.dtype)
         vectors = self.modulation(basis).reshape(-1,6,self.hidden).to(x.dtype)
         # Group equal rows by contiguous runs to avoid expanding the table to [tokens,6,hidden].
-        ids = row_ids.detach().cpu().tolist()
-        if ids and (min(ids) < 0 or max(ids) >= vectors.shape[0]):
-            raise ValueError("Invalid H3 modulation row range.")
-        spans = []
-        start = 0
-        for i in range(1,len(ids)+1):
-            if i == len(ids) or ids[i] != ids[start]:
-                spans.append((start,i,ids[start]))
-                start = i
+        # The stack passes the runs it read once; a lone block reads them itself.
+        if spans is None:
+            spans = row_spans(row_ids, vectors.shape[0])
         # Normalization and AdaLN operate on fresh tiles, preserving the caller's
         # input and avoiding full-stream FP32 RMSNorm and torch.cat temporaries.
         def tiles():

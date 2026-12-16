@@ -6,7 +6,12 @@ Checkpoint naming and packed QKV layout follow the public Comfy checkpoint forma
 This module implements the stock video decoder; the CNN encoder is in video_encoder.py. Sol/image VAEs are not supported.
 """
 from dataclasses import dataclass
+from collections import OrderedDict
 import math
+import os
+from threading import RLock
+from time import perf_counter
+from weakref import WeakKeyDictionary
 import torch
 from torch import nn
 from torch.nn import functional as F
@@ -65,6 +70,63 @@ def tile_angles(t,h,w,spec,device):
     return (xyz[:,:,None]*freq[None,None,:]*(2*math.pi)).flatten(1)
 
 
+def _tile_limit(device):
+    # A cap, never a request to exceed the current free memory. 1 selects
+    # the original implementation, including its original CPU composites.
+    if device.type != 'cuda':
+        return 1
+    try:
+        cap = int(os.getenv('SPAGHUI_H3_VAE_BATCH', '4'))
+    except ValueError:
+        cap = 4
+    return min(4, max(1, cap))
+
+
+def _budget(device):
+    # Driver free memory plus unused blocks already held by this allocator.
+    # Fragmentation and other processes can still change this estimate.
+    free, _ = torch.cuda.mem_get_info(device)
+    cached = torch.cuda.memory_reserved(device) - torch.cuda.memory_allocated(device)
+    return max(0, free + max(0, cached) - 512 * 2**20)
+
+
+def _plan(z, spec, limit, available):
+    # One spatial pass sees five latent frames for a still, seven for video.
+    t = 5 if z.shape[2] == 1 else 7
+    h, w = z.shape[-2:]
+    tile, pad, p = spec.tile_latents, spec.overlap_latents, spec.patch
+    count = len(tile_starts(h, tile, pad)) * len(tile_starts(w, tile, pad))
+    row = 3 * 4 * t * p * p * min(h, tile) * w * 4
+    canvas = 3 * 4 * t * p * p * h * w * 4
+    # Allow for projections, SwiGLU, attention scratch and RGB unpacking.
+    per_tile = 256 * 2**20
+    batch = min(limit, count, max(1, (available - row) // per_tile))
+    return batch, canvas + row + batch * per_tile <= available
+
+
+def _rotate_tiles(x, cos, sin):
+    # Same split-half rotation as rotate_half. Share coefficients across
+    # heads, tiles, Q/K and all blocks, never across different geometries.
+    d = cos.shape[-1]
+    a, b = x[..., :d], x[..., d:2*d]
+    return torch.cat((a*cos - b*sin, b*cos + a*sin, x[..., 2*d:]), dim=-1)
+
+
+def _place(target, part, start, overlap, axis, ramps):
+    """Append to a preallocated row/canvas, preserving left-then-top blending."""
+    size = part.shape[axis]
+    if overlap:
+        key = (overlap, axis, target.device)
+        if key not in ramps:
+            shape = [1] * target.ndim
+            shape[axis] = overlap
+            ramps[key] = (torch.arange(overlap, device=target.device,
+                                       dtype=torch.float32) / overlap).reshape(shape)
+        target.narrow(axis, start, overlap).lerp_(part.narrow(axis, 0, overlap), ramps[key])
+    target.narrow(axis, start + overlap, size - overlap).copy_(
+        part.narrow(axis, overlap, size - overlap))
+
+
 class VideoBlock(nn.Module):
     def __init__(self,norm1,norm2,scale1,scale2,qkv,out,ff,spec):
         super().__init__();self.norm1=norm1;self.norm2=norm2;self.qkv=qkv;self.out=out;self.ff=ff;self.spec=spec
@@ -72,6 +134,21 @@ class VideoBlock(nn.Module):
 
     def forward(self,x,angles):
         s=self.spec
+        if isinstance(angles, tuple):
+            # Keep projections 2-D for packed INT8 kernels, but use an independent
+            # attention batch axis so one tile can never attend to another.
+            cos, sin = angles
+            length = cos.shape[1]
+            q, k, v = self.qkv(self.norm1(x)).reshape(
+                -1, length, s.heads, 3*s.head_dim).chunk(3, -1)
+            q = _rotate_tiles(F.rms_norm(q, (s.head_dim,), eps=1e-5), cos, sin)
+            k = _rotate_tiles(F.rms_norm(k, (s.head_dim,), eps=1e-5), cos, sin)
+            y = F.scaled_dot_product_attention(
+                q.transpose(1, 2), k.transpose(1, 2), v.transpose(1, 2), dropout_p=0.)
+            del q, k, v
+            x = x + self.out(y.transpose(1, 2).reshape(-1, s.hidden)) * self.scale1
+            del y
+            return x + self.ff(self.norm2(x)) * self.scale2
         # Decoder checkpoint fuses Q/K/V *within each head*, unlike the DiT.
         q,k,v=self.qkv(self.norm1(x)).reshape(-1,s.heads,3*s.head_dim).chunk(3,-1)
         q=rotate_half(F.rms_norm(q,(s.head_dim,),eps=1e-5),angles)
@@ -79,6 +156,97 @@ class VideoBlock(nn.Module):
         y=F.scaled_dot_product_attention(*(a.transpose(0,1).unsqueeze(0).contiguous() for a in (q,k,v)),dropout_p=0.)
         x=x+self.out(y[0].transpose(0,1).reshape(-1,s.hidden))*self.scale1
         return x+self.ff(self.norm2(x))*self.scale2
+
+
+# A checkpoint can be reopened for every segment. Keep at most one recent
+# sequence of raw CPU windows, without retaining its owner, decoder or CUDA data.
+_windows = WeakKeyDictionary()
+_window_lock = RLock()
+
+
+class _WindowReuse:
+    def __init__(self, decoder, z, plan):
+        self.owner = getattr(decoder, '_h3_window_owner', None)
+        self.data = OrderedDict()
+        self.hits = self.capacity = self.cost = 0
+        self.plan = tuple(plan)
+        if self.owner is None or torch.is_grad_enabled() or decoder.training:
+            return
+        try:
+            with _window_lock:
+                previous = _windows.pop(self.owner, None)
+                _windows.clear()
+        except TypeError:
+            return  # No stable weak key for a custom component.
+        if z.shape[2] < 7 or os.getenv('SPAGHUI_H3_VAE_REUSE', '1') == '0':
+            return
+        identity = getattr(self.owner, 'identity', None)
+        if not isinstance(identity, tuple) or len(identity) != 2:
+            return
+        path, stamp = identity
+        try:
+            info = os.stat(path)
+        except (OSError, TypeError):
+            return
+        if (info.st_mtime_ns, info.st_size) != stamp:
+            return
+        import psutil
+        mib = 2 ** 20
+        try:
+            cap = int(os.getenv('SPAGHUI_H3_VAE_CACHE_MIB', '768'))
+        except ValueError:
+            cap = 768
+        free = psutil.virtual_memory().available
+        limit = getattr(self.owner, 'ram_gib', 0)
+        if limit:
+            free = min(free, limit * 2**30 - psutil.Process().memory_info().rss)
+        # Leave room for the caller's full float32 video and its concatenation.
+        h, w = z.shape[-2:]
+        frame = h * w * decoder.spec.patch**2 * 3 * 4
+        budget = min(cap * mib, (free - 2*frame*frames_for_latents(z.shape[2])) // 4)
+        self.cost = frame * 22 + 7 * h * w * decoder.spec.channels * 4
+        self.capacity = max(0, min(256, int(budget // self.cost)))
+        self.profile = (identity, decoder.spec, decoder.mean.device,
+                        decoder.embed.weight.dtype, h, w, self.plan)
+        if previous is not None and previous[0] == self.profile:
+            self.data = previous[1]
+            while len(self.data) > self.capacity:
+                self.data.popitem(last=False)
+
+    def window(self, decoder, z, check, plan, windows_left):
+        if self.capacity:
+            # Compare every byte, including both context latents. The window
+            # position is irrelevant: all decoder coordinates are tile-local.
+            key = z.contiguous().numpy().tobytes()
+            cached = self.data.get(key)
+            if cached is not None:
+                self.hits += 1
+                self.data.move_to_end(key)
+                return cached[:, :, :17], cached[:, :, 17:].contiguous()
+        chunk = decoder._decode_window(z, check, plan)
+        main, tail = chunk[:, :, 3:20], chunk[:, :, 23:28].contiguous()
+        if self.capacity and tuple(plan) != self.plan:
+            self.capacity = 0
+            self.data.clear()
+        # With a small cache, preserve the previous suffix until we reach it.
+        # Caching early misses would evict those hits before the next seam.
+        if self.capacity and windows_left <= self.capacity:
+            while len(self.data) >= self.capacity:
+                self.data.popitem(last=False)
+            # An independent copy, before blending and pixel normalization.
+            # Never keep a view into a 28-frame allocation or caller output.
+            try:
+                self.data[key] = torch.cat((main, tail), dim=2)
+            except (MemoryError, torch.OutOfMemoryError):
+                self.capacity = 0
+                self.data.clear()
+        return main, tail
+
+    def commit(self):
+        if self.data:
+            with _window_lock:
+                _windows.clear()
+                _windows[self.owner] = (self.profile, self.data)
 
 
 class H3VideoDecoder(nn.Module):
@@ -115,31 +283,121 @@ class H3VideoDecoder(nn.Module):
             canvas=row if canvas is None else blend_overlap(canvas,row,canvas.shape[-2]-y*p,-2)
         return canvas
 
+    def _tile_group(self, tiles, rotation, check):
+        s = self.spec
+        batch, _, t, h, w = tiles.shape
+        n, p = t*h*w, s.patch
+        x = self.post(tiles).flatten(2).transpose(1, 2)
+        x = self.embed(x.reshape(batch*n, s.channels)).reshape(batch, n, s.hidden)
+        x = torch.cat((x, self.registers.expand(batch, -1, -1),
+                       x.new_zeros(batch, 1, s.hidden)), dim=1).reshape(-1, s.hidden)
+        for block in self.blocks:
+            check()
+            x = block(x, rotation)
+        x = x.reshape(batch, -1, s.hidden)[:, :n].reshape(-1, s.hidden)
+        x = self.head(self.norm(x)).reshape(batch, t, h, w, 3, 4, p, p)
+        return x.permute(0, 4, 1, 5, 2, 6, 3, 7).reshape(batch, 3, 4*t, h*p, w*p).float()
+
+    def _spatial_grouped(self, z, check, batch, gpu_canvas):
+        s = self.spec
+        t, h, w = z.shape[-3:]
+        p, tile = s.patch, s.tile_latents
+        th, tw = min(h, tile), min(w, tile)
+        ys = tile_starts(h, tile, s.overlap_latents)
+        xs = tile_starts(w, tile, s.overlap_latents)
+        coords = [(y, x) for y in ys for x in xs]
+        device, dtype = self.mean.device, self.embed.weight.dtype
+        z = z.to(device=device, dtype=dtype)
+        angles = tile_angles(t, th, tw, s, device)
+        rotation = (angles.cos().to(dtype)[None, :, None, :],
+                    angles.sin().to(dtype)[None, :, None, :])
+        row = torch.empty((1, 3, 4*t, th*p, w*p), dtype=torch.float32, device=device)
+        canvas = torch.empty((1, 3, 4*t, h*p, w*p), dtype=torch.float32,
+                             device=device if gpu_canvas else 'cpu')
+        ramps = {}
+        bottom = right = 0
+        for start in range(0, len(coords), batch):
+            check()
+            group = coords[start:start+batch]
+            tiles = torch.cat([z[..., y:y+th, x:x+tw] for y, x in group], dim=0)
+            parts = self._tile_group(tiles, rotation, check)
+            for i, (y, x) in enumerate(group):
+                _place(row, parts[i:i+1], x*p, right - x*p, -1, ramps)
+                right = (x + tw)*p
+                if x == xs[-1]:
+                    # Very large canvases remain on CPU. Only the completed
+                    # strip crosses the bus in that case, never individual tiles.
+                    _place(canvas, row if gpu_canvas else row.cpu(), y*p, bottom - y*p, -2, ramps)
+                    bottom = (y + th)*p
+                    right = 0
+            del parts, tiles
+        return canvas.cpu()
+
+    def _decode_window(self, z, check, plan):
+        while plan[0] > 1:
+            check()
+            try:
+                return self._spatial_grouped(z, check, *plan)
+            except torch.cuda.OutOfMemoryError:
+                pass
+            except ValueError as exc:
+                if not str(exc).startswith('Dynamic VRAM needs about '):
+                    raise
+            # Retry only this uncommitted window after unwinding the failed
+            # call, before yielding pixels. Keep the smaller plan for this run.
+            if plan[1]:
+                plan[1] = False
+            else:
+                plan[0] = max(1, plan[0] // 2)
+            if self.mean.is_cuda:
+                torch.cuda.empty_cache()
+            from studio_log import log
+            log.warning('H3 Video VAE: memory pressure, retrying window with batch=%d, CPU canvas', plan[0])
+        return self._spatial(z, check)
+
     def iter_decode(self,z,*,check=lambda:None):
         """Yield contiguous float32 RGB chunks on CPU. One batch at a time."""
         if z.ndim!=5 or z.shape[0]!=1 or z.shape[1]!=self.spec.channels or min(z.shape)<=0:
             raise ValueError('Expected single H3 video latent [1,C,T,H,W].')
         t=z.shape[2];expected=frames_for_latents(t)
+        limit = _tile_limit(self.mean.device)
+        plan = [1, False]
+        if limit > 1:
+            plan[:] = _plan(z, self.spec, limit, _budget(self.mean.device))
+        started = perf_counter()
+        reuse = _WindowReuse(self, z, plan)
+        windows = 0
+        def report():
+            if self.mean.is_cuda:
+                from studio_log import log
+                hits = f' · reuse={reuse.hits}/{windows}' if reuse.capacity else ''
+                log.info('H3 Video VAE · %d frames%s · %.2f s', expected, hits, perf_counter()-started)
         if not torch.isfinite(z).all():raise ValueError('Nonfinite video latent.')
         # Do normalization before moving each bounded tile to the device.
         z=z.detach().float().cpu()*self.std.float().cpu()+self.mean.float().cpu()
         def finish(x):return (x*self.pixel_std.cpu()+self.pixel_mean.cpu()).clamp_(0,1)
         if t==1:
-            yield finish(self._spatial(z.expand(-1,-1,5,-1,-1),check)[:,:,3:4]);return
+            yield finish(self._decode_window(z.expand(-1,-1,5,-1,-1),check,plan)[:,:,3:4])
+            report()
+            return
         if t==2:
             z=torch.cat((z,z[:,:,-1:].expand(-1,-1,5,-1,-1)),dim=2)
         remaining=expected;prev=None
         for start in range(0,z.shape[2]-2,5):
-            check();chunk=self._spatial(z[:,:,start:start+7],check)
-            main=chunk[:,:,3:20];tail=chunk[:,:,23:28].contiguous()
+            check()
+            main, tail = reuse.window(self, z[:,:,start:start+7], check, plan, (z.shape[2]-start-2)//5)
+            windows += 1
             if prev is not None:main=blend_overlap(prev,main,5,2)
             count=min(remaining,main.shape[2]);remaining-=count
             if count:yield finish(main[:,:,:count])
             prev=tail
+            del main, tail
             if not remaining:break
         if remaining and prev is not None:
             count=min(remaining,prev.shape[2]);remaining-=count;yield finish(prev[:,:,:count])
         if remaining:raise RuntimeError('H3 video frame plan did not complete.')
+        reuse.commit()
+        report()
 
     def decode(self,z,*,check=lambda:None):
         return torch.cat(list(self.iter_decode(z,check=check)),dim=2)
