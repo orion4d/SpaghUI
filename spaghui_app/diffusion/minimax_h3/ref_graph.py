@@ -49,6 +49,7 @@ def encode_ref(runtime, encoder, video_vae, audio_vae, prompt, references, check
     from .audio_encoder import load_audio_encoder
     from .vision import load_vision, patchify
     from .text_encoder import load_text_tower
+    from .weight_stream import load_streamable
     from .multimodal import image_layout, encode_images
     from .media_references import video_pairs
     from studio_log import log
@@ -111,11 +112,11 @@ def encode_ref(runtime, encoder, video_vae, audio_vae, prompt, references, check
                         if r.audio is not None: media.append(('audio',None))
                         if r.kind=='image': media.append(('image',feature(r.visual[0].permute(1,2,3,0))))
                         elif r.kind=='video': media.append(('video',[(ts,feature(pair)) for pair,ts in video_pairs(r.visual)]))
-                del vision
+                vision = None  # Release the tower captured by feature() before Qwen.
                 if cuda: torch.cuda.empty_cache()
             else:
                 media=[('audio',None) for r in items]
-            tower=load_text_tower(ckpt,dtype=dtype,check=check)
+            tower = load_streamable(load_text_tower, ckpt, encoder, device, dtype=dtype, check=check)
         layout=image_layout(prompt,[],media=media)
         with residency(runtime,encoder,tower,'h3_ref_text',512*MIB,check):
             result,tags=encode_images(tower,layout,device,progress=lambda i,n:check())

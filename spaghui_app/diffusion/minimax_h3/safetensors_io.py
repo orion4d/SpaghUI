@@ -54,7 +54,7 @@ class _TensorInfo:
         return self.dtype
 
 
-def _validated_header(file):
+def _validated_header(file, *, require_trailing=True):
     size = os.fstat(file.fileno()).st_size
     file.seek(0)
     raw = file.read(8)
@@ -104,7 +104,7 @@ def _validated_header(file):
             raise ValueError(f'Tensor payload has a gap or overlap: {name}')
         cursor = info.end
     extra = available - cursor
-    if extra <= 0 or not entries:
+    if (require_trailing and extra <= 0) or not entries:
         raise ValueError('Fallback requires a complete nonempty tensor index and trailing bytes.')
     return size, start, entries, metadata, extra
 
@@ -114,6 +114,7 @@ class _TrailingBytesReader:
         if sys.byteorder != 'little':
             raise ValueError('H3 fallback requires a little-endian host.')
         size, self._start, self._entries, self._metadata, self.trailing_bytes = _validated_header(file)
+        self._file = file
         self._map = stack.enter_context(mmap.mmap(file.fileno(), 0, access=mmap.ACCESS_READ))
         if len(self._map) != size:
             raise ValueError('Checkpoint size changed during opening.')
@@ -127,6 +128,36 @@ class _TrailingBytesReader:
     def get_slice(self, name):
         # H3 loaders only need the shape and dtype of a slice, not indexing.
         return self._entries[name]
+
+    def private_weight_reader(self):
+        """Optional per-tower copy-on-write views for large, immutable weights."""
+        import torch
+        size = len(self._map)
+        if os.fstat(self._file.fileno()).st_size != size:
+            raise ValueError('Checkpoint size changed during loading.')
+        try:
+            # Never close this mapping in the checkpoint ExitStack. PyTorch
+            # retains it until the last CPU storage is released, including
+            # views kept by Dynamic VRAM after the checkpoint is closed.
+            weights = mmap.mmap(self._file.fileno(), size - self.trailing_bytes,
+                                access=mmap.ACCESS_COPY)
+        except (OSError, MemoryError, OverflowError):
+            # E.g. Windows could not reserve enough private commit space.
+            return None
+
+        def read(name):
+            info = self._entries[name]
+            length = info.end - info.begin
+            offset = self._start + info.begin
+            kind, width = _TYPES[info.dtype]
+            if length < 256 * 1024 or offset % width:
+                return self.get_tensor(name)
+            dtype = getattr(torch, kind, None)
+            if dtype is None:
+                raise ValueError(f'PyTorch does not support tensor dtype {info.dtype}.')
+            return torch.frombuffer(weights, dtype=dtype, count=length // width,
+                                    offset=offset).reshape(info.shape)
+        return read
 
     def get_tensor(self, name):
         import torch
