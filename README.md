@@ -13,6 +13,17 @@ download [SpaghUI 0.1.5](https://github.com/orion4d/SpaghUI/releases/tag/0.1.5).
 
 ### Workflow editor
 
+- **Right-click a node** to run the workflow up to that node, rename it or
+  clone it with or without its incoming links. Right-click a selected node
+  to apply actions such as bypass, mute, collapse or disconnect to the whole
+  selection. Cluster menus also include **Open cluster** and **Dissolve cluster**.
+  Text fields keep the browser's context menu. ([#19](https://github.com/orion4d/SpaghUI/pull/19))
+- **Run progress** appears on the right of the status bar. It shows the current
+  node, its progress when available, and the total job percentage. For batches,
+  it also shows the current image number. The bar disappears when the job ends.
+  ([#20](https://github.com/orion4d/SpaghUI/pull/20))
+- **Full-screen previews** now fit the entire image on screen, including tall
+  portraits and wide panoramas. ([#18](https://github.com/orion4d/SpaghUI/pull/18))
 - **Preview Image** keeps its height when you resize the node after switching
   images in a batch. Select the node and use the left and right arrows to move
   between images or grid pages. Double-click an image or thumbnail to open it
@@ -25,6 +36,17 @@ download [SpaghUI 0.1.5](https://github.com/orion4d/SpaghUI/releases/tag/0.1.5).
   text area and save the workflow to keep its size. ([#9](https://github.com/orion4d/SpaghUI/pull/9))
 - **Larger nodes** can reach 4,000 px in width and height. Image previews
   can reach 3,000 px in height. ([#7](https://github.com/orion4d/SpaghUI/pull/7))
+
+### Custom Nodes Manager
+
+- **Pack compatibility** uses the numeric part of the SpaghUI version. For
+  example, `0.1.6-dev` meets a pack's minimum requirement of `0.1.6`. The
+  pack list scrolls independently so the header and footer stay in view.
+  ([#17](https://github.com/orion4d/SpaghUI/pull/17))
+- **Release lists** come from the community registry's `releases.json` when
+  available. This reduces GitHub API calls while browsing. The Manager can
+  look up missing entries on GitHub and still verifies the selected release
+  and commit before installation. ([#21](https://github.com/orion4d/SpaghUI/pull/21))
 
 ### Shared model directories
 
@@ -55,10 +77,11 @@ example. **Build Video** requires FFmpeg.
 - **[LTX-2.5 Distilled](workflow/LTX-2.5)** generates video and audio together.
   Start with **T2VA Direct** for a single pass or **FL2VA** to guide the first
   and last frames. **T2VA** and **I2VA** use a second pass with 2× latent
-  upscaling. This profile requires INT8 ConvRot for the transformer and Gemma 4
-  12B text encoder. The examples use BF16 video and audio VAEs and a BF16
-  spatial upscaler for two-pass workflows.
-  ([#13](https://github.com/orion4d/SpaghUI/pull/13))
+  upscaling. The transformer and Gemma 4 12B text encoder now accept **BF16**
+  or **INT8 ConvRot** checkpoints. The examples use BF16 video and audio VAEs
+  and a BF16 spatial upscaler for two-pass workflows. Graph previews now
+  identify LTX-2.5 conditioning and show the frame count for AV latents.
+  ([#13](https://github.com/orion4d/SpaghUI/pull/13), [#16](https://github.com/orion4d/SpaghUI/pull/16), [preview fix](https://github.com/orion4d/SpaghUI/commit/99246cd57e1da0fcd7d3b22121338eec2f23b65f))
 - **[Ideogram 4.6](workflow/Ideogram%204.6)** generates images, edits an image
   or combines multiple references. Each example has a **Magic Prompt** variant
   that expands prompts locally using Qwen3-VL 8B and a dedicated LoRA, with
@@ -68,6 +91,10 @@ example. **Build Video** requires FFmpeg.
 
 ### MiniMax H3
 
+- **Inference and video decoding** can overlap weight transfers with GPU
+  computation and decode several tiles at once when memory allows. During
+  segmented decoding, the VAE can reuse unchanged windows between clips.
+  Existing workflows need no changes. ([#22](https://github.com/orion4d/SpaghUI/pull/22))
 - **Motion Context** uses the end of a sampled clip to guide the next one.
   Choose 5, 22, 39 or 56 frames and use **Trim frames** to remove the overlap
   when joining clips. ([#8](https://github.com/orion4d/SpaghUI/pull/8))

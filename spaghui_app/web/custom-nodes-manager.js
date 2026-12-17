@@ -715,6 +715,9 @@
       const response = await fetch(`/api/manager/registry${refresh ? "?refresh=1" : ""}`, {cache:"no-store"});
       const data = await response.json();
       if (!response.ok || !Array.isArray(data.packs)) throw new Error(data.error || `HTTP ${response.status}`);
+      // A render during the request may have seeded the menus from the previous catalog.
+      // Invalidate those values and any outstanding per-repository responses before repainting.
+      resetRegistryReleases(refresh);
       registry = data;
     } catch (error) {
       registryError = `Registry: ${error.message}`;

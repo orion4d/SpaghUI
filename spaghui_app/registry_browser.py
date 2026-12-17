@@ -192,8 +192,9 @@ class RegistryBrowser:
                         self.releases = download_releases(catalog)
                     except (OSError, ValueError, RecursionError, HTTPException):
                         # Optional: without it, versions are read from GitHub as before.
-                        self.releases = {pid: entry for pid, entry in self.releases.items()
-                                         if any(p['id'] == pid for p in catalog['packs'])}
+                        # Never associate old tags with a newly fetched catalog.
+                        self.releases = {}
+                        self.cache_warning = 'Release list unavailable. Checking versions via GitHub.'
                     source = 'online'
                     try:
                         self._save_cache()
