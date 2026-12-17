@@ -9,6 +9,8 @@ import time
 from urllib.request import Request, build_opener, HTTPRedirectHandler
 
 URL = 'https://raw.githubusercontent.com/tritant/SpaghUI-Registry/catalog/registry.json'
+# Stable release tags of every pack, refreshed by the Registry's own workflow (no GitHub API call here).
+RELEASES_URL = 'https://raw.githubusercontent.com/tritant/SpaghUI-Registry/catalog/releases.json'
 CATEGORIES = ('Image', 'Video', 'Audio', 'Text', '3D', 'Models', 'Utilities', 'Other')
 MAX_BYTES = 4 * 1024 * 1024
 TTL = 3600
@@ -71,6 +73,31 @@ def validate(data):
     return data
 
 
+def release_tag(value):
+    return (isinstance(value, str) and 0 < len(value) <= 250
+            and not any(ord(c) < 32 or ord(c) == 127 or 0xD800 <= ord(c) <= 0xDFFF for c in value))
+
+
+def validate_releases(data, catalog):
+    if (not isinstance(data, dict) or type(data.get('schema_version')) is not int or data['schema_version'] != 1
+            or not isinstance(data.get('packs'), dict)):
+        raise ValueError('Unsupported or invalid releases schema.')
+    known = {p['id'] for p in catalog['packs']}
+    releases = {}
+    for pid, entry in data['packs'].items():
+        if pid not in known:
+            continue
+        # Unknown fields are ignored so the Registry can publish more per-pack data later.
+        if not isinstance(entry, dict) or not {'latest', 'versions'} <= set(entry):
+            raise ValueError('Invalid releases entry.')
+        versions, latest = entry['versions'], entry['latest']
+        if (not isinstance(versions, list) or len(versions) > 1000 or not all(release_tag(v) for v in versions)
+                or len(set(versions)) != len(versions) or (latest is not None and latest not in versions)):
+            raise ValueError('Invalid release tags.')
+        releases[pid] = {'latest': latest, 'versions': versions}
+    return releases
+
+
 class NoRedirect(HTTPRedirectHandler):
     def redirect_request(self, *args, **kwargs):
         return None
@@ -85,11 +112,21 @@ def download_catalog():
     return validate(decode(raw))
 
 
+def download_releases(catalog):
+    req = Request(RELEASES_URL, headers={'User-Agent': 'SpaghUI-Registry/1', 'Accept': 'application/json, text/plain'})
+    with build_opener(NoRedirect()).open(req, timeout=8) as response:
+        raw = response.read(MAX_BYTES + 1)
+    if len(raw) > MAX_BYTES:
+        raise ValueError('Release list exceeds the download size limit.')
+    return validate_releases(decode(raw), catalog)
+
+
 class RegistryBrowser:
     def __init__(self, project):
         self.path = Path(project) / 'data' / 'custom_nodes_registry_cache.json'
         self.lock = threading.Lock()
         self.catalog = None
+        self.releases = {}
         self.fetched_at = None
         self.last_attempt = None
         self.error = ''
@@ -111,6 +148,10 @@ class RegistryBrowser:
                 raise ValueError('Invalid cache timestamp.')
             catalog = validate(cached['catalog'])
             self.catalog, self.fetched_at = catalog, stamp
+            try:
+                self.releases = validate_releases(cached.get('releases', {'schema_version': 1, 'packs': {}}), catalog)
+            except (ValueError, TypeError, KeyError, RecursionError):
+                self.releases = {}
         except FileNotFoundError:
             pass
         except (OSError, ValueError, TypeError, KeyError, RecursionError):
@@ -123,7 +164,9 @@ class RegistryBrowser:
             with tempfile.NamedTemporaryFile(mode='w', encoding='utf-8', dir=self.path.parent,
                                              prefix='.registry-', suffix='.tmp', delete=False) as f:
                 temp = Path(f.name)
-                json.dump({'fetchedAt': self.fetched_at, 'catalog': self.catalog}, f, ensure_ascii=False, separators=(',', ':'))
+                json.dump({'fetchedAt': self.fetched_at, 'catalog': self.catalog,
+                           'releases': {'schema_version': 1, 'packs': self.releases}},
+                          f, ensure_ascii=False, separators=(',', ':'))
             temp.replace(self.path)
         finally:
             if temp is not None:
@@ -145,12 +188,19 @@ class RegistryBrowser:
                 else:
                     self.catalog, self.fetched_at = catalog, time.time()
                     self.error, self.cache_warning = '', ''
+                    try:
+                        self.releases = download_releases(catalog)
+                    except (OSError, ValueError, RecursionError, HTTPException):
+                        # Optional: without it, versions are read from GitHub as before.
+                        self.releases = {pid: entry for pid, entry in self.releases.items()
+                                         if any(p['id'] == pid for p in catalog['packs'])}
                     source = 'online'
                     try:
                         self._save_cache()
                     except OSError:
                         self.cache_warning = 'Registry loaded but could not be saved to disk.'
             return {'packs': self.catalog['packs'] if self.catalog is not None else [],
+                    'releases': self.releases if self.catalog is not None else {},
                     'available': self.catalog is not None, 'source': source, 'fetchedAt': self.fetched_at,
                     'stale': self.catalog is not None and (bool(self.error) or time.time() - self.fetched_at >= TTL),
                     'error': self.error, 'warning': self.cache_warning}
