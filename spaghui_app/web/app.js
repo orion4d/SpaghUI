@@ -2523,15 +2523,17 @@ function renderNodeWeb(node, def) {
         state = await resolved.json();
       } catch (error) {
         if (!Object.keys(state.inputs ?? {}).length) throw error;
+        state.cachedInputs = true;
       }
     }
     // A freshly connected Load Image is available without executing the graph.
     for (const key of Object.keys(node.inputs ?? {})) {
       const source = getInputSource(key);
-      if (source?.type === "source" && source.params.asset) {
-        state.inputs[key] = { url: source.params.asset === "demo" ? "/demo.png" : `/api/assets/${source.params.asset}/image` };
+      if (source?.type === "source" && ["out", "out_mask"].includes(source.port) && source.params.asset) {
+        const variant = source.port === "out_mask" ? "mask" : "image";
+        state.inputs[key] = { url: `/api/assets/${source.params.asset}/${variant}` };
       } else {
-        const preview = source && tab.previews.get(source.id);
+        const preview = source?.port === "out" && tab.previews.get(source.id);
         if (preview?.url && !state.inputs[key]) state.inputs[key] = { url: preview.url };
       }
     }
@@ -2562,6 +2564,11 @@ function renderNodeWeb(node, def) {
       onDispose: callback => disposers.push(callback),
       isConnected: key => Object.hasOwn(node.inputs, key),
       getEditorState,
+      runWorkflow: () => {
+        if (tab !== activeTab || !tabHasNode(tab, node)) return false;
+        render();
+        return true;
+      },
       setParams: commit,
       setParam: (key, value) => commit({ [key]: value }),
       getGraphSnapshot,

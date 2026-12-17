@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <title>MaskPro | SpaghUI</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1"/>
+  <style>
+    :root{
+      --bg:#0f1216;--panel:#14171b;--line:#232832;--muted:#9aa3ad;--txt:#eaf0f6;--blue:#2ea8ff;--btn:#1a1f26;
+    }
+    html,body{height:100%}
+    body{margin:0;height:100%;display:flex;flex-direction:column;background:var(--bg);color:var(--txt);font:14px/1.4 system-ui,-apple-system,Segoe UI,Roboto,Ubuntu,Arial}
+    .row{display:flex;align-items:center;gap:.5rem}
+    .btn{background:var(--btn);border:1px solid var(--line);color:var(--txt);border-radius:8px;padding:.35rem .6rem;cursor:pointer}
+    .btn.toggle{width:100%;display:flex;justify-content:center;font-weight:700;letter-spacing:.02em}
+    .btn.toggle.on{background:#143250;border-color:var(--blue);box-shadow:0 0 0 1px #2ea8ff55 inset}
+    .btn:active{transform:translateY(1px)}
+    .lab{opacity:.8}
+    .val{opacity:.7}
+    input[type="range"]{accent-color:var(--blue); flex:1;}
+    .chk{display:inline-flex;align-items:center;gap:.35rem}
+    .muted{color:var(--muted)}
+    header#topbar{display:flex;gap:.75rem;align-items:center;padding:.55rem .75rem;border-bottom:1px solid var(--line);background:#15171b;position:relative;z-index:20;flex:0 0 auto}
+    #status{margin-left:auto;opacity:.8}
+    #shortcutBar{display:flex;gap:.45rem;align-items:center;flex-wrap:wrap;padding:.35rem .75rem;border-bottom:1px solid var(--line);background:#101318;color:var(--muted);font-size:12px;line-height:1.2;flex:0 0 auto}
+    #shortcutBar .key{display:inline-flex;align-items:center;gap:.2rem;background:#171c23;border:1px solid #252b35;border-radius:6px;padding:.15rem .38rem;color:#d9e2ec;white-space:nowrap}
+    #shortcutBar b{font-weight:700;color:#fff}
+
+    main#app{display:grid;grid-template-columns:64px 1fr 8px 360px;grid-template-rows:minmax(0,1fr);flex:1 1 auto;min-height:0}
+    #toolPalette{display:flex;flex-direction:column;gap:6px;background:#101317;border-right:1px solid var(--line);padding:6px}
+    #toolPalette .tool{width:48px;height:48px;border-radius:10px;display:grid;place-items:center;background:#12151a;border:1px solid #1f2329;cursor:pointer}
+    #toolPalette .tool.active{outline:2px solid var(--blue)}
+    #toolPalette svg{width:22px;height:22px;fill:#c9d2dc}
+    #eraseToggle.on{outline:2px solid #ff7373}
+    #toolboxBtn.on{outline:2px solid var(--blue)}
+
+    #center{position:relative;overflow:auto;background:#0b0d11;min-width:0;min-height:0}
+    #stageOuter{position:relative;width:100%;min-height:100%;box-sizing:border-box;overflow:visible;}
+    #stage{position:absolute;left:0;top:0;display:inline-block;transform-origin:0 0;}
+    #stage canvas{display:block}
+    #overlay{position:absolute;left:0;top:0;pointer-events:auto; cursor: crosshair;}
+
+    #resizer{cursor:col-resize;background:#0d1014}
+    #toolSettings{background:var(--panel);border-left:1px solid var(--line);padding:.75rem;overflow:auto}
+    #toolSettings h3{margin:.75rem 0 .4rem}
+    .toolcfg{display:none}
+    details.group{border:1px solid var(--line);border-radius:10px;margin:.5rem 0;background:#12161c}
+    details.group>summary{cursor:pointer;list-style:none;padding:.5rem .75rem;font-weight:600}
+    details.group>div{padding:.5rem .75rem .75rem}
+    .setting-group { margin-bottom: 1rem; }
+    .setting-group .row { margin-top: 0.25rem; }
+    .setting-group label { display: block; margin-bottom: 0.25rem; opacity: 0.8; }
+    .setting-group input[type=number] { width: 60px; background: #0f1216; border: 1px solid var(--line); color: var(--txt); border-radius: 6px; padding: .3rem .5rem; }
+    .setting-group input[type=number]:focus { outline: 1px solid var(--blue); }
+    .setting-group select{width:100%;background:#0f1216;border:1px solid var(--line);color:var(--txt);border-radius:8px;padding:.42rem .5rem}
+    .setting-group select:focus{outline:1px solid var(--blue)}
+    #aiTools{display:none}
+    #aiTools.open{display:block}
+    #aiApply{width:100%;margin-top:.35rem}
+    #brushGridModal{position:fixed;inset:0;background:#0009;display:none;align-items:center;justify-content:center;z-index:50}
+    #toolPalette{overflow-y:auto;min-height:0}
+    #toolPalette .tool{flex:0 0 42px;height:42px}
+    #toolPalette .tool.vector-tool{color:#c9d2dc;font-size:22px}
+    #layerPanel{border:1px solid var(--line);border-radius:10px;padding:10px;margin-bottom:14px}
+    #layerPanel h3{margin:0 0 8px}
+    .layer-row{display:flex;gap:5px;align-items:center;padding:5px;border-radius:6px;border:1px solid transparent}
+    .layer-row.selected{background:#143250;border-color:var(--blue)}
+    .layer-name{flex:1;min-width:0;text-align:left;border:0;background:transparent;color:var(--txt);cursor:pointer;text-overflow:ellipsis;overflow:hidden;white-space:nowrap;padding:5px}
+    .layer-rename{min-width:0;width:100%}
+    .layer-actions{display:flex;gap:5px;flex-wrap:wrap;margin:7px 0}
+    #layerHint,#builderStatus{font-size:12px;margin-top:6px}
+    .btn:disabled{opacity:.4;cursor:default}
+    #pathSettings .row,#builderSettings .row{margin:8px 0}
+    #pathSettings .vector-modes{display:flex;gap:5px;flex-wrap:wrap}
+    #pathSettings select,#builderSettings select{background:var(--btn);border:1px solid var(--line);color:var(--txt);padding:5px;border-radius:6px}
+  </style>
+  <link rel="stylesheet" href="editor-layout.css">
+</head>
+<body>
+  <header id="topbar">
+    <div class="row">
+      <label class="lab" for="zoom">Zoom</label>
+      <input id="zoomSlider" type="range" min="0" max="1000" value="303" aria-label="Zoom progressif"/>
+      <label class="zoom-value"><input id="zoom" type="number" min="10" max="20000" value="100" aria-label="Zoom en pourcentage"/>%</label>
+    </div>
+    <label class="chk" title="Toggle mask view (M)"><input id="maskOnly" type="checkbox"/> Mask Only</label>
+    <button id="clear" class="btn" title="Clear the entire mask (C)">Clear Mask</button>
+    <button id="clearSelection" class="btn" title="Deselect everything (Ctrl+D / Esc)">Clear Selection</button>
+    <button id="fillSelection" class="btn" title="Fill the current selection (A)">Fill Selection</button>
+    <button id="invert" class="btn" title="Invert the mask (I)">Invert</button>
+    <button id="export" class="btn">Export</button>
+    <button id="saveClose" class="btn">Save &amp; Close</button>
+    <div id="status" class="muted"></div>
+    <select id="language" aria-label="Language" title="Language">
+      <option lang="en" value="en">English</option>
+      <option lang="fr" value="fr">Français</option>
+      <option lang="de" value="de">Deutsch</option>
+      <option lang="es" value="es">Español</option>
+      <option lang="it" value="it">Italiano</option>
+    </select>
+  </header>
+  <div id="shortcutBar" aria-label="Raccourcis de l’outil actif"></div>
+
+  <main id="app">
+    <aside id="toolPalette" aria-label="Outils">
+      <button class="tool" id="toolboxBtn" title="Outils globaux (T)"><svg viewBox="0 0 24 24"><path d="M3 6h4m4 0h10M3 12h10m4 0h4M3 18h3m4 0h11"/><circle cx="9" cy="6" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="8" cy="18" r="2"/></svg></button>
+      <button class="tool" data-tool="pen" title="Plume vectorielle (P)"><svg viewBox="0 0 24 24"><path d="m3 21 3-13 9-3 4 4-3 9zM3 21l6-6m4-12 8 8"/><circle cx="10.5" cy="13.5" r="2"/></svg></button>
+      <button class="tool" data-tool="pathSelect" title="Sélection de tracés (V)"><svg viewBox="0 0 24 24"><path d="M5 3v17l5-5 4 7 3-2-4-7h7z"/></svg></button>
+      <button class="tool" data-tool="builder" title="Shape Builder (F)"><svg viewBox="0 0 24 24"><circle cx="9" cy="10" r="6.5"/><circle cx="15" cy="14" r="6.5"/><path d="M9 12l4-4m-3 7 5-5m-3 6 3-3"/></svg></button>
+      <button class="tool" data-tool="transform" title="Transformer le masque pixels (R)"><svg viewBox="0 0 24 24"><path d="M6 4h12M4 6v12m2 2h12m2-2V6M7 17 17 7m-6 0h6v6"/><path d="M2 2h4v4H2zm16 0h4v4h-4zM2 18h4v4H2zm16 0h4v4h-4z"/></svg></button>
+      <button class="tool" data-tool="hand" title="Main (H) · Espace temporaire"><svg viewBox="0 0 24 24"><path d="M7 13V6a1.6 1.6 0 0 1 3.2 0v5-7a1.6 1.6 0 0 1 3.2 0v7-6a1.6 1.6 0 0 1 3.2 0v7-4a1.6 1.6 0 0 1 3.2 0v6c0 5-2.8 8-7 8-3 0-5-1.6-6.7-4L2.5 12q-1-2 1.2-2Z"/></svg></button>
+      <button class="tool" data-tool="brush" title="Pinceau (B) · Gomme (X)"><svg viewBox="0 0 24 24"><path d="M9 13 18 3q3-2 3 1L12 16zM9 13c-5 0-3 5-7 7 8 2 11-2 10-4"/></svg></button>
+      <button class="tool" data-tool="lasso" title="Lasso libre (L) / polygonal (K)"><svg viewBox="0 0 24 24"><path d="M6.3 14.7C3.6 14 2 12.3 2 10.1 2 6.7 6.4 3.5 12 3c5.4-.5 9.7 1.8 10 5.2.3 3.2-3.8 6.2-9.2 6.9l-2.5.2"/><ellipse cx="8.1" cy="15.3" rx="2.1" ry="1.8"/><path d="M8.6 17c3 2.8-3 3.2-1.6 5"/></svg></button>
+      <button class="tool" data-tool="ellipse" title="Ellipse (E)"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="12" rx="9.5" ry="8" stroke-dasharray="3 3"/></svg></button>
+      <button class="tool" data-tool="rect" title="Rectangle (S)"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" stroke-dasharray="3 2.67"/></svg></button>
+      <button class="tool" data-tool="grad" title="Dégradé (G)"><svg viewBox="0 0 24 24"><defs><linearGradient id="fade"><stop stop-color="currentColor"/><stop offset="1" stop-color="currentColor" stop-opacity="0"/></linearGradient></defs><rect x="3" y="5" width="18" height="14" rx="1.5" fill="url(#fade)"/></svg></button>
+      <button class="tool" data-tool="wand" title="Baguette magique (W)"><svg viewBox="0 0 24 24"><path d="m3 5 2-2 17 17-2 2zM7 9l2-2"/><path fill="currentColor" d="m7 9 2-2 13 13-2 2z"/><path d="M10 1.5v2M14.8 3.2l-1.6 1.6M15 8h2.5M1.5 10H4m-.8 4.8 1.6-1.6M8 15v2.5"/></svg></button>
+      <button class="tool" data-tool="zoom" title="Zoom (Z)"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="7.5"/><path d="M16 16l5 5M7 10.5h7m-3.5-3.5v7"/></svg></button>
+    </aside>
+    <button id="eraseToggle" type="button"></button>
+    <section id="viewPanel">
+      <details open>
+        <summary>NAVIGATEUR <output id="navZoom"></output></summary>
+        <div class="nav-well">
+          <div id="navMap" title="Cliquer ou glisser pour déplacer la vue">
+            <canvas id="navImage"></canvas><div id="navView"></div>
+          </div>
+        </div>
+        <div class="nav-buttons"><button class="btn" id="navFit">Ajuster</button><button class="btn" id="navActual">100 %</button><button class="btn" id="navOut" aria-label="Dézoomer">−</button><button class="btn" id="navIn" aria-label="Zoomer">+</button></div>
+      </details>
+      <details open>
+        <summary>AFFICHAGE</summary>
+        <div class="row"><input type="color" id="maskColor" value="#ff0000" aria-label="Couleur du masque"><label for="maskOpacity">Masque</label><input id="maskOpacity" type="range" min="0" max="100" value="50"><output id="maskPercent"></output></div>
+        <label class="chk"><input type="checkbox" id="pixelGrid" checked> Grille de pixels dès 800 %</label>
+      </details>
+    </section>
+    <section class="center" id="center"><div id="stageOuter"><div id="stage"><canvas id="img"></canvas><canvas id="overlay"></canvas></div></div></section>
+    <div id="resizer"></div>
+
+    <aside id="toolSettings">
+      <section id="layerPanel" aria-label="Calques">
+        <h3>CALQUES</h3>
+        <div class="layer-actions"><button id="layerAddPixel" class="btn">+ Pixels</button><button id="layerAddPath" class="btn">+ Path</button></div>
+        <div id="layerList" role="list" aria-label="Pile de calques"></div>
+        <div class="layer-actions"><button id="layerUp" class="btn" title="Monter">↑</button><button id="layerDown" class="btn" title="Descendre">↓</button><button id="layerDuplicate" class="btn">Dupliquer</button><button id="layerDelete" class="btn">Supprimer</button></div>
+        <div class="row"><label for="layerOpacity">Opacité</label><input id="layerOpacity" type="range" min="0" max="100" value="100"><output id="layerOpacityValue">100%</output></div>
+        <div id="layerHint" class="muted"></div>
+      </section>
+      <section id="pathSettings" style="display:none">
+        <h3>PLUME VECTORIELLE</h3>
+        <div class="vector-modes">
+          <button class="btn" data-path-mode="pen">Plume</button><button class="btn" data-path-mode="pointSelect">Points</button><button class="btn" data-path-mode="pathSelect">Path</button>
+          <button class="btn" data-path-mode="pointAdd">+ Point</button><button class="btn" data-path-mode="pointDelete">− Point</button><button class="btn" data-path-mode="pointConvert">Convertir</button>
+          <button class="btn" data-path-mode="segmentSelect">Segment</button>
+        </div>
+        <div class="path-tool-status"><span>OUTIL ACTIF</span><strong id="pathActiveTool">Plume</strong></div>
+        <button id="removeLegacyFill" class="btn" hidden>Retirer les anciens remplissages de ce calque</button>
+        <div class="layer-actions"><button id="pathNew" class="btn">Nouveau tracé</button><button id="pathClose" class="btn">Fermer</button><button id="pathFinish" class="btn">Terminer</button><button id="pathRemove" class="btn">Supprimer le tracé</button></div>
+        <p class="muted">Plume : clic pour un angle, glisser pour les poignées, premier point pour fermer. Ctrl : sélection directe · Alt : convertir · Ctrl + Alt : segment (temporaires). Entrée / Échap : terminer. Maj : poignées par pas de 45°.</p>
+        <p class="muted">Fermez le tracé, puis utilisez Shape Builder (F) pour créer un masque pixels.</p>
+      </section>
+      <section id="builderSettings" class="toolcfg" data-toolcfg="builder">
+        <h3>SHAPE BUILDER</h3>
+        <div class="row"><label for="builderSource">Source</label><select id="builderSource"><option value="shapes">Formes fermées</option><option value="enclosed">Régions délimitées</option></select></div>
+        <div class="row"><label for="builderMode">Mode</label><select id="builderMode"><option value="add">+ Ajouter</option><option value="subtract">− Retirer</option></select></div>
+        <div class="row"><label for="builderGray">Niveau de gris</label><input id="builderGray" type="range" min="0" max="100" value="100"><output id="builderGrayValue">100%</output></div>
+        <div class="layer-actions"><button id="builderValidate" class="btn" disabled>Créer le masque</button><button id="builderClear" class="btn">Effacer la sélection</button></div>
+        <p class="muted">Cliquez ou glissez sur les régions. Alt retire une région. Entrée crée un calque pixels et conserve les tracés.</p>
+        <div id="builderStatus" class="muted"></div>
+      </section>
+      <button id="aiToggle" class="btn toggle" type="button" aria-expanded="false" title="AI cutout settings">AI</button>
+      <details id="aiTools" class="group" open>
+        <summary>AI CUTOUT</summary>
+        <div>
+          <div class="setting-group">
+            <label for="aiModelDir">Models folder</label>
+            <select id="aiModelDir" disabled><option value="BiRefNet">BiRefNet</option></select>
+          </div>
+          <div class="setting-group">
+            <label for="aiModelFile">Model</label>
+            <select id="aiModelFile"><option value="">Loading…</option></select>
+          </div>
+          <div class="setting-group">
+            <label class="chk" for="aiKeepCurrentMask"><input id="aiKeepCurrentMask" type="checkbox"/> Keep the current mask</label>
+            <div class="muted" style="font-size:12px;margin-top:.25rem">If enabled, the new AI mask is merged with the current one.</div>
+          </div>
+          <button id="aiApply" class="btn" type="button">Apply</button>
+          <div id="aiStatus" class="muted" style="margin-top:.5rem;font-size:12px"></div>
+        </div>
+      </details>
+
+      <details id="globalTools" class="group" open>
+        <summary>GLOBAL TOOLS</summary>
+        <div>
+          <div class="setting-group"><label for="blurSigma">Blur Contour</label><div class="row"><input id="blurSigma" type="range" min="0" max="32" step="0.5" value="3"/><input id="blurSigmaVal" type="number" min="0" max="32" step="0.5" value="3"/><button id="applyBlur" class="btn">Apply</button></div></div>
+          <div class="setting-group"><label for="smoothSigma">Smooth Mask</label><div class="row"><input id="smoothSigma" type="range" min="1" max="32" value="2"/><input id="smoothSigmaVal" type="number" min="1" max="32" value="2"/><button id="applySmooth" class="btn">Apply</button></div></div>
+          <div class="setting-group"><label for="imgThreshold">Image Threshold</label><div class="row"><input id="imgThreshold" type="range" min="0" max="255" value="128"/><input id="imgThresholdVal" type="number" min="0" max="255" value="128"/><button id="applyImgThreshold" class="btn">Apply</button></div></div>
+          <div class="setting-group"><label for="maskThreshold">Mask Threshold</label><div class="row"><input id="maskThreshold" type="range" min="0" max="255" value="128"/><input id="maskThresholdVal" type="number" min="0" max="255" value="128"/><button id="applyMaskThreshold" class="btn">Apply</button></div></div>
+          <hr style="border-color:var(--line);margin:1rem 0">
+          <div class="setting-group"><label for="dilateRadius">Dilate Radius</label><div class="row"><input id="dilateRadius" type="range" min="1" max="64" value="8"/><input id="dilateVal" type="number" min="1" max="64" value="8"/><button id="applyDilate" class="btn">Apply</button></div></div>
+          <div class="setting-group"><label for="erodeRadius">Contract Radius</label><div class="row"><input id="erodeRadius" type="range" min="1" max="64" value="8"/><input id="erodeVal" type="number" min="1" max="64" value="8"/><button id="applyErode" class="btn">Apply</button></div></div>
+        </div>
+      </details>
+
+      <div class="toolcfg" data-toolcfg="brush">
+        <h3>BRUSH</h3>
+        <div class="setting-group"><label for="brush">Size</label><div class="row"><input id="brush" type="range" min="1" max="2048" value="60"/><input id="brushVal" type="number" min="1" max="2048" value="60"/></div></div>
+        <div class="setting-group"><label for="hard">Hardness</label><div class="row"><input id="hard" type="range" min="0" max="100" value="80"/><input id="hardVal" type="number" min="0" max="100" value="80"/></div></div>
+        <div class="setting-group"><label for="opacity">Opacity</label><div class="row"><input id="opacity" type="range" min="1" max="100" value="100"/><input id="opacityVal" type="number" min="1" max="100" value="100"/></div></div>
+        <div class="setting-group"><label for="smooth">Smoothing</label><div class="row"><input id="smooth" type="range" min="0" max="100" value="20"/><input id="smoothVal" type="number" min="0" max="100" value="20"/></div></div>
+        <div class="setting-group"><label for="brushSpacing">Spacing</label><div class="row"><input id="brushSpacing" type="range" min="1" max="200" value="1"/><input id="brushSpacingVal" type="number" min="1" max="200" value="1"/></div></div>
+        <div class="row" style="margin-top: 1rem;"><span class="lab">Shape</span>
+          <label class="chk"><input type="radio" name="bshape" id="brushShapeRound" checked/> Round</label>
+          <label class="chk"><input type="radio" name="bshape" id="brushShapeSquare"/> Square</label>
+          <label class="chk"><input type="radio" name="bshape" id="brushShapeCustom"/> Custom</label>
+        </div>
+        <div class="row" id="customBrushRow" style="display:none"><span class="lab">In data/maskpro/brushes</span><select id="customBrushList"></select><button id="reloadBrushes" class="btn">Reload</button></div>
+        <div class="row" id="customBrushRow2" style="display:none"><span class="lab">or file name</span><input id="customBrushName" type="text" placeholder="mybrush.png" style="flex:1;min-width:160px;background:#0f1216;border:1px solid var(--line);color:var(--txt);border-radius:6px;padding:.3rem .5rem"/><button id="loadBrush" class="btn">Load</button></div>
+        <div class="row" id="customBrushRow3" style="display:none"><span class="lab">Rotation</span><input id="customRot" type="range" min="0" max="360" value="0"/><span id="customRotVal" class="val">0°</span></div>
+        <div class="row" id="customBrushRowPicker" style="display:none"><button id="openBrushGrid" class="btn">Open brush grid</button></div>
+      </div>
+
+      <div class="toolcfg" data-toolcfg="lasso"><h3>LASSO</h3><div class="setting-group"><label for="lassoFeather">Feather</label><div class="row"><input id="lassoFeather" type="range" min="0" max="32" step="0.5" value="0"/><input id="lassoFeatherVal" type="number" min="0" max="32" step="0.5" value="0"/></div></div><label class="chk"><input id="lassoAutofill" type="checkbox"/> Autofill</label></div>
+      <div class="toolcfg" data-toolcfg="poly"><h3>POLYGONAL LASSO</h3><div class="setting-group"><label for="polyFeather">Feather</label><div class="row"><input id="polyFeather" type="range" min="0" max="32" step="0.5" value="0"/><input id="polyFeatherVal" type="number" min="0" max="32" step="0.5" value="0"/></div></div><label class="chk"><input id="polyAutofill" type="checkbox"/> Autofill</label><div class="muted">Click near the first point to close the polygon. Right-click also closes it. Esc cancels.</div></div>
+      <div class="toolcfg" data-toolcfg="ellipse"><h3>ELLIPSE / CIRCLE</h3><div class="setting-group"><label for="ellFeather">Feather</label><div class="row"><input id="ellFeather" type="range" min="0" max="32" step="0.5" value="0"/><input id="ellFeatherVal" type="number" min="0" max="32" step="0.5" value="0"/></div></div><label class="chk"><input id="ellCenter" type="checkbox"/> Center origin (Alt)</label><label class="chk"><input id="ellAutofill" type="checkbox"/> Autofill</label><div class="muted">Hold Ctrl for perfect circle</div></div>
+      <div class="toolcfg" data-toolcfg="rect"><h3>RECTANGLE / SQUARE</h3><div class="setting-group"><label for="rectFeather">Feather</label><div class="row"><input id="rectFeather" type="range" min="0" max="32" step="0.5" value="0"/><input id="rectFeatherVal" type="number" min="0" max="32" step="0.5" value="0"/></div></div><div class="setting-group"><label for="rectRadius">Corner radius</label><div class="row"><input id="rectRadius" type="range" min="0" max="64" value="0"/><input id="rectRadiusVal" type="number" min="0" max="64" value="0"/></div></div><label class="chk"><input id="rectCenter" type="checkbox"/> Center origin (Alt)</label><label class="chk"><input id="rectAutofill" type="checkbox"/> Autofill</label><div class="muted">Hold Ctrl for perfect square</div></div>
+      <div class="toolcfg" data-toolcfg="grad"><h3>GRADIENT</h3><label class="chk"><input id="gradRadial" type="checkbox"/> Radial</label><div class="setting-group"><label for="gradOpacity">Opacity</label><div class="row"><input id="gradOpacity" type="range" min="1" max="100" value="100"/><input id="gradOpacityVal" type="number" min="1" max="100" value="100"/></div></div><div class="muted">The gradient fades to transparent within the active selection.</div></div>
+      <div class="toolcfg" data-toolcfg="wand"><h3>MAGIC WAND</h3><div class="row" style="margin-bottom: 1rem;"><span class="lab">Mode</span><label class="chk"><input type="radio" name="wandMode" id="wandAdd" checked/> + Add</label><label class="chk"><input type="radio" name="wandMode" id="wandSub"/> − Subtract</label></div><div class="setting-group"><label for="wandTol">Tolerance</label><div class="row"><input id="wandTol" type="range" min="0" max="255" value="32"/><input id="wandTolVal" type="number" min="0" max="255" value="32"/></div></div><div class="setting-group"><label for="wandSmooth">Smoothing</label><div class="row"><input id="wandSmooth" type="range" min="0" max="40" value="6"/><input id="wandSmoothVal" type="number" min="0" max="40" value="6"/></div></div><div class="setting-group"><label for="wandAvg">Average</label><div class="row"><input id="wandAvg" type="range" min="3" max="101" step="2" value="3"/><input id="wandAvgVal" type="number" min="3" max="101" step="2" value="3"/></div></div></div>
+    </aside>
+  </main>
+  <div id="brushGridModal"><div style="background:#14171b;border:1px solid #232832;border-radius:12px;max-width:80vw;max-height:80vh;display:flex;flex-direction:column;gap:.5rem;padding:.75rem"><div style="display:flex;gap:.5rem;align-items:center"><strong style="flex:1">Custom brushes</strong><button id="brushGridRefresh" class="btn">Refresh</button><button id="brushGridClose" class="btn">Close</button></div><div id="brushGrid" style="display:grid;grid-template-columns:repeat(auto-fill,120px);gap:.75rem;overflow:auto;padding:.25rem;min-width:480px;min-height:320px"></div></div></div>
+  <script src="vendor/paper/paper-core.min.js"></script>
+  <script src="editor-i18n.js"></script>
+  <script src="shape-builder-regions.js"></script>
+  <script src="layer-model.js"></script>
+  <script src="mask-transform.js"></script>
+  <script src="editor-view.js"></script>
+  <script src="layer-editor.js"></script>
+  <script src="editor-layout.js"></script>
+  <script src="selection-outline.js"></script>
+  <script type="module" src="editor.js"></script>
+</body>
+</html>

@@ -11,6 +11,25 @@ workflows locally. TensorRT is optional.
 The `main` branch contains the development version. For the stable Windows build,
 download [SpaghUI 0.1.5](https://github.com/orion4d/SpaghUI/releases/tag/0.1.5).
 
+### MaskPro
+
+Use **Image → Background removal → MaskPro** or open the **Remove Background / MaskPro**
+example. Connect **Load Image** and optionally a grayscale mask, then select **Edit Mask**.
+The editor supports brushes, lasso and magic wand selections, Bézier paths, Shape Builder,
+pixel layers, mask transforms and undo. For AI cutout, choose an installed BiRefNet
+model in **Global Tools & AI**. Manual editing works without model weights.
+
+- **Save & Close** applies visible layers at the original resolution. Painted areas
+  become transparent. White on the **Mask** output keeps pixels. **Image** passes
+  through the original, and **Image RGBA** uses the mask as alpha. **Invert mask**
+  reverses the output. **Run after save** optionally queues the active workflow.
+- **Clear Mask** returns to the connected mask or a fully opaque mask. Without
+  an image the canvas uses the mask dimensions, or 512 × 512 if both inputs are empty.
+- The workflow references editable revisions in `data/maskpro/projects/`. Back up
+  or copy that directory with the workflow to retain layers on another installation.
+  Clearing a node leaves previous revisions available for undo and other workflows.
+  Place optional PNG brushes in `data/maskpro/brushes/`.
+
 ### Workflow editor
 
 - **Right-click a node** to run the workflow up to that node, rename it or

@@ -1482,11 +1482,15 @@ class Handler(BaseHTTPRequestHandler):
             except (ValueError, OSError, Image.DecompressionBombError):
                 self.json(404, {"error": "Local image not found."})
             return
-        asset_route = re.fullmatch(r"/api/assets/([a-f0-9]{64})/(preview|image)", path)
+        asset_route = re.fullmatch(r"/api/assets/(demo|[a-f0-9]{64})/(preview|image|mask)", path)
         if asset_route:
             asset, variant = asset_route.groups()
             try:
-                image = display_image(load_asset(asset))
+                source = DEMO if asset == "demo" else load_asset(asset)
+                if variant == "mask":
+                    image = alpha_channel(source) or Image.new("L", source.size, 255)
+                else:
+                    image = display_image(source)
                 if variant == "preview":
                     image.thumbnail((480, 320), Image.Resampling.LANCZOS)
                 self.reply(200, "image/png", imaging.png(image), cache="private, max-age=31536000, immutable")

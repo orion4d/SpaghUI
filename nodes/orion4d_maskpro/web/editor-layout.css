@@ -1,0 +1,91 @@
+main#app{--layer-width:270px;--spec-width:0px;--global-width:340px;--global-resizer:8px;grid-template-columns:64px var(--layer-width) var(--spec-width) minmax(80px,1fr) var(--global-resizer) var(--global-width)}
+#toolPalette{grid-column:1;grid-row:1}
+#layerDock{grid-column:2;grid-row:1;min-width:0;min-height:0;overflow:auto;background:#111723;border-right:1px solid #263143}
+#layerDock>summary{padding:12px;cursor:pointer;font-size:12px;font-weight:700;letter-spacing:.08em;list-style:none;display:flex;justify-content:space-between}
+#layerDock:not([open])>summary{writing-mode:vertical-rl;padding:12px 8px;gap:12px}
+#layerPanel{margin:0;border:0;border-radius:0;padding:8px}
+#toolSettings{grid-column:3;grid-row:1;min-width:0;min-height:0;border-left:0;border-right:1px solid #263143;background:#141a27;padding:10px}
+#toolSettings[hidden],#globalSettings[hidden],#resizer[hidden],#builderSettings[hidden]{display:none!important}
+#canvasWorkspace{position:relative;grid-column:4;grid-row:1;display:flex;flex-direction:column;min-width:0;min-height:0;overflow:hidden}
+#selectionOutline{position:absolute;top:0;left:0;pointer-events:none}
+#toolPalette{gap:4px;align-items:center;scrollbar-width:thin}
+#toolPalette .tool{box-sizing:border-box;width:44px;flex-basis:40px;border:1px solid transparent;border-radius:8px;color:#bdc9da;background:transparent}
+#toolPalette .tool:hover,.btn:not(:disabled):hover{background:#213048;color:#fff}
+#toolPalette .tool.active,#toolPalette #toolboxBtn.on{color:#70edff;background:#0d3446;border-color:#148ea9;outline:none}
+#toolPalette #toolboxBtn.on{background:#182335;color:#91bff3;border-color:#30465f}
+#toolPalette [data-tool="pen"],#toolPalette [data-tool="hand"],#toolPalette [data-tool="lasso"]{margin-top:7px}
+#toolPalette svg{fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+#shortcutBar{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin;white-space:nowrap;min-height:26px}
+#shortcutBar .key{background:transparent;border:0;gap:6px;color:#b9c6d6;padding:0 4px 0 0}
+#shortcutBar b{color:#deebfa;font-weight:600;background:#1a222f;border:1px solid #303a4b;border-radius:4px;padding:2px 5px}
+#shortcutBar .key:first-child,#shortcutBar .key:first-child b{color:#67e8f9}
+.add-option{margin-left:14px}.add-option:has(input:disabled){opacity:.42}
+#viewPanel{padding:0 12px 12px}
+#viewPanel details{border-top:1px solid #2a3444;margin-top:12px}
+#viewPanel summary{cursor:pointer;list-style:none;padding:12px 0;font-size:11px;font-weight:650;letter-spacing:.1em}
+#viewPanel summary::before{display:inline-block;content:'▸';color:#9baec5;margin-right:8px}
+#viewPanel details[open] summary::before{transform:rotate(90deg)}
+#navZoom{float:right;color:#7ddff5;letter-spacing:normal}
+.nav-well{background:#090c12;border:1px solid #283447;border-radius:6px;padding:6px;display:grid;place-items:center}
+#navMap{position:relative;cursor:crosshair;touch-action:none;max-width:100%;user-select:none}
+#navImage{display:block;width:100%;height:auto}
+#navView{position:absolute;box-sizing:border-box;border:1.5px solid #42e7ff;box-shadow:0 0 0 1px #000b,inset 0 0 0 1px #0005,0 0 0 500px #02061760;cursor:grab}
+#navMap{overflow:hidden}
+#navMap:active,#navMap:active #navView{cursor:grabbing}
+.nav-buttons{display:grid;grid-template-columns:1fr 1fr 32px 32px;gap:5px;margin-top:7px}
+.nav-buttons button{padding:4px;font-size:12px}
+#viewPanel .row,#viewPanel .chk{font-size:12px;color:#c7d4e5;gap:6px}
+#maskColor{width:26px;height:24px;padding:0 2px;background:#1b2635;border-radius:5px;border:1px solid #38465b;cursor:pointer}
+#maskOpacity{min-width:40px;width:50px}
+#maskPercent{width:34px;text-align:right;font-variant-numeric:tabular-nums}
+#viewPanel .chk{margin-top:10px}
+#pixelGridOverlay{position:absolute;pointer-events:none;background-image:linear-gradient(to right,#08122355 1px,#fff3 1px 2px,transparent 2px),linear-gradient(to bottom,#08122355 1px,#fff3 1px 2px,transparent 2px)}
+#center,#overlay{touch-action:none}
+#center.is-hand,#center.is-hand #overlay{cursor:grab!important}
+#center.is-panning,#center.is-panning #overlay{cursor:grabbing!important}
+#center.is-hand #pathGuides [data-snap]{visibility:hidden}
+#toolSettings .toolcfg .chk{font-size:13px}
+.layer-thumb{width:38px;height:32px;flex:none;cursor:pointer;display:block;border:1px solid #38465b;border-radius:4px;background:#080b11}
+.selected .layer-thumb{border-color:#6edcf1}
+.layer-row .layer-name{padding:3px 0;font-size:12px}
+.layer-row .layer-rename{width:0;flex:1}
+#zoomSlider{width:112px}
+.zoom-value{display:flex;align-items:center;gap:3px;padding:3px 6px;border:1px solid #303b50;background:#101318;border-radius:6px;color:var(--muted)}
+.zoom-value:focus-within{border-color:var(--blue)}
+#zoom{appearance:textfield;width:5.25ch;font:inherit;font-variant-numeric:tabular-nums;text-align:right;background:none;color:var(--txt);padding:0;border:0;outline:0}
+#zoom::-webkit-inner-spin-button,#zoom::-webkit-outer-spin-button{appearance:none;margin:0}
+#stage.pixelated canvas{image-rendering:pixelated}
+#center{flex:1;min-height:0}
+#resizer{grid-column:5;grid-row:1}
+#globalSettings{grid-column:6;grid-row:1;padding:12px;overflow:auto;min-width:0;min-height:0;background:var(--panel);border-left:1px solid var(--line)}
+.dock-heading{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12px;letter-spacing:.08em;margin-bottom:12px}
+#builderSettings{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px;padding:8px 10px;background:#141a27;border-top:1px solid #263143;flex:none}
+#builderSettings h3{font-size:12px;margin:0}
+#builderSettings .row,#builderSettings .layer-actions{margin:0;gap:5px}
+#builderSettings label{font-size:12px}#builderSettings select{max-width:150px}
+#builderGray{width:75px;min-width:50px}#builderStatus{flex-basis:100%;margin:0;text-align:center}
+#builderSettings .builder-help{display:none}
+#pathSettings .vector-modes{display:grid;grid-template-columns:repeat(3,1fr);gap:5px}
+#pathSettings .vector-modes .btn{padding:8px 3px;font-size:12px}
+.btn.on,[data-path-mode].on{background:#0c3343;border-color:#22d3ee;color:#67e8f9;box-shadow:inset 0 0 0 1px #22d3ee44}
+#pathSettings p{font-size:12px}
+#pathSettings .path-tool-status{display:flex;justify-content:space-between;color:#67e8f9;border:1px solid #224453;background:#10222d;border-radius:6px;padding:8px;margin-top:8px;font-size:12px}
+#toolPalette [data-tool="brush"].erase-mode{border-color:#fb7185;color:#fda4af}
+#topbar{flex-wrap:wrap}#status{font-size:12px;flex:1;min-width:0;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+#language{margin-left:auto;background:#182233;border:1px solid #36485e;border-radius:7px;color:var(--txt);padding:5px 8px;cursor:pointer}
+#language:focus-visible{outline:2px solid var(--blue)}
+#topbar .btn{white-space:nowrap}
+#toolSettings .row,#globalSettings .row{flex-wrap:wrap}
+#toolSettings input[type=range],#globalSettings input[type=range]{min-width:50px}
+#layerPanel .row input[type=range],#viewPanel input[type=range]{min-width:24px}
+#layerPanel .row{font-size:13px}
+.layer-row .layer-rename{box-sizing:border-box;color:var(--txt);background:#101827;border:1px solid #67e8f9;padding:5px;border-radius:4px}
+.layer-row:has(.layer-rename) .layer-controls{display:none}
+#toolSettings h3{font-size:13px;letter-spacing:.06em}
+.layer-row{flex-wrap:wrap}.layer-row .layer-name{flex:1;min-width:0;text-align:left}
+.layer-controls{display:flex;gap:3px;flex:none}
+.layer-control{width:25px;height:25px;padding:3px;border:1px solid #303b50;border-radius:5px;background:#1a2230;color:#a5b4c8;cursor:pointer;font-size:11px;font-weight:700;display:grid;place-items:center}
+.layer-control svg{width:15px;height:15px}.layer-control[aria-pressed="true"]{color:#67e8f9;background:#0c3343;border-color:#168da7}
+.layer-control:disabled{opacity:.45;cursor:default}.layer-row.solo{box-shadow:inset 3px 0 #22d3ee}.layer-row.dimmed .layer-name{opacity:.45}
+.layer-row.path-selected:not(.selected){background:#102a34;border-color:#16788b}
+@media(max-width:1200px){main#app{--layer-width:220px;--global-width:280px}#globalSettings{padding:8px}}

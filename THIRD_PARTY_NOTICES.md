@@ -4,6 +4,10 @@ SpaghUI's application code is under the root MIT licence. Existing notices and
 licences in bundled third-party files continue to apply to those files.
 
 - Orion4D adapted extensions: nodes/ORION4D_EXTENSIONS_LICENSE.txt (MIT).
+- MaskPro editor adapted from Orion4D_maskpro by Philippe Joye (MIT).
+  See nodes/orion4d_maskpro/LICENSE.
+- Paper.js core by Jürg Lehni and Jonathan Puckey (MIT).
+  See nodes/orion4d_maskpro/web/vendor/paper/LICENSE.txt.
 - Secret Agent nodes: nodes/SECRET_AGENT_LICENSE.txt (MIT).
 - BiRefNet offline implementation: ZhengPeng and contributors, MIT.
   Source: https://github.com/ZhengPeng7/BiRefNet
