@@ -100,10 +100,11 @@ class H3Backend:
         import torch
         from .safetensors_io import open_h3_checkpoint
         from .text_encoder import tokenize_prompt, load_text_tower
+        from .weight_stream import load_streamable
         clear_other_models(runtime)
         tokens = tokenize_prompt(prompt)
         with open_h3_checkpoint(model.path) as ckpt:
-            tower = load_text_tower(ckpt, check=check)
+            tower = load_streamable(load_text_tower, ckpt, model, runtime.memory.device, check=check)
         with residency(runtime,model,tower,'h3_text',max(512*MIB,len(tokens)*256*1024),check):
             ids = torch.tensor(tokens,dtype=torch.long,device=runtime.memory.device)
             result = tower(ids,check=check)
@@ -114,6 +115,7 @@ class H3Backend:
     def sample(self,runtime,model,positive,negative,latent,seed,cfg,checkpoint,*,steps=8,sampler_name='euler',scheduler='simple',denoise=1):
         import torch
         from .model import load_target_dit
+        from .weight_stream import load_streamable
         from .layers import attention_backend, TOKEN_CHUNK
         from .sampling import h3_sigmas, sample_av, sample_euler_masked, SAMPLERS, SCHEDULERS
         from .safetensors_io import open_h3_checkpoint
@@ -173,7 +175,7 @@ class H3Backend:
         with runtime.operation(model,checkpoint) as check:
             clear_other_models(runtime)
             with open_h3_checkpoint(model.path) as ckpt:
-                dit=load_target_dit(ckpt,check=check)
+                dit = load_streamable(load_target_dit, ckpt, model, runtime.memory.device, check=check)
             device=runtime.memory.device
             cuda = torch.device(device).type == 'cuda'
             if cuda:

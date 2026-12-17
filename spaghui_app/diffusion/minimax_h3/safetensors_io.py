@@ -54,7 +54,7 @@ class _TensorInfo:
         return self.dtype
 
 
-def _validated_header(file):
+def _validated_header(file, *, require_trailing=True):
     size = os.fstat(file.fileno()).st_size
     file.seek(0)
     raw = file.read(8)
@@ -104,7 +104,7 @@ def _validated_header(file):
             raise ValueError(f'Tensor payload has a gap or overlap: {name}')
         cursor = info.end
     extra = available - cursor
-    if extra <= 0 or not entries:
+    if (require_trailing and extra <= 0) or not entries:
         raise ValueError('Fallback requires a complete nonempty tensor index and trailing bytes.')
     return size, start, entries, metadata, extra
 

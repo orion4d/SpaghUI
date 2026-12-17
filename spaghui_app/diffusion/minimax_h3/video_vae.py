@@ -76,10 +76,10 @@ def _tile_limit(device):
     if device.type != 'cuda':
         return 1
     try:
-        cap = int(os.getenv('SPAGHUI_H3_VAE_BATCH', '4'))
+        cap = int(os.getenv('SPAGHUI_H3_VAE_BATCH', '6'))
     except ValueError:
         cap = 4
-    return min(4, max(1, cap))
+    return 6 if cap == 6 else min(4, max(1, cap))
 
 
 def _budget(device):
@@ -100,7 +100,14 @@ def _plan(z, spec, limit, available):
     canvas = 3 * 4 * t * p * p * h * w * 4
     # Allow for projections, SwiGLU, attention scratch and RGB unpacking.
     per_tile = 256 * 2**20
-    batch = min(limit, count, max(1, (available - row) // per_tile))
+    # Use six only for complete video groups with room for the GPU canvas,
+    # packed output and extra allocator headroom. Otherwise keep the old plan
+    # (including its GPU canvas when it fits) rather than spilling a row to CPU.
+    if limit == 6 and z.shape[2] >= 7 and count % 6 == 0:
+        packed = 3 * 22 * p * p * h * w * 4
+        if row + canvas + packed + 6 * per_tile + 512 * 2**20 <= available:
+            return 6, True
+    batch = min(limit, 4, count, max(1, (available - row) // per_tile))
     return batch, canvas + row + batch * per_tile <= available
 
 
@@ -127,6 +134,87 @@ def _place(target, part, start, overlap, axis, ramps):
         part.narrow(axis, overlap, size - overlap))
 
 
+class _KernelUnavailable(Exception):
+    """Retry a window before any part of it is published."""
+
+
+class _KitchenTiles:
+    """Per-decode scratch. No weights, CUDA buffers or callables in the CPU cache."""
+
+    def __init__(self, linear, rope, attention):
+        self.linear = linear
+        self.rope = rope
+        self.attention = attention
+        self.label = 'Kitchen-INT8' if attention is not None else 'Kitchen-SDPA'
+        self.table = None
+
+    def prepare(self, t, h, w, spec, device, dtype):
+        # The tile grid and token count stay constant across all temporal windows.
+        if self.table is None:
+            theta = tile_angles(t, h, w, spec, device)
+            c, s = theta.cos(), theta.sin()
+            self.table = torch.stack((c, -s, s, c), -1).reshape(
+                1, len(theta), 1, theta.shape[-1], 2, 2).to(dtype)
+            self.scale = torch.ones(spec.head_dim, dtype=dtype, device=device)
+
+    def project(self, layer, x, *, norm=None, skip=None, scale=None, swiglu=False):
+        bias = layer.bias
+        if bias is not None and bias.dtype != x.dtype:
+            bias = bias.to(x.dtype)
+        return self.linear(
+            x, layer.weight, layer.scale, bias=bias, out_dtype=x.dtype,
+            convrot=True, convrot_groupsize=layer.group_size,
+            input_act='rms_norm' if norm is not None else ('swiglu' if swiglu else None),
+            input_act_weight=norm.weight if norm is not None else None,
+            input_act_eps=norm.eps if norm is not None else 0.,
+            residual=skip, residual_scale=scale)
+
+    def block(self, block, x):
+        s = block.spec
+        # The linear kernels consume flat rows. Attention sees independent tiles.
+        q, k, v = self.project(block.qkv, x, norm=block.norm1).view(
+            -1, self.table.shape[1], s.heads, 3 * s.head_dim).chunk(3, -1)
+        self.rope(q, k, self.table, self.scale, epsilon=1e-5, rot_dim=s.rotary_dim)
+        q, k, v = q.transpose(1, 2), k.transpose(1, 2), v.transpose(1, 2)
+        if self.attention is None:
+            y = F.scaled_dot_product_attention(q, k, v, dropout_p=0.)
+        else:
+            y = self.attention(q, k, v)
+        del q, k, v
+        rows = y.transpose(1, 2).reshape(-1, s.hidden)
+        x = self.project(block.out, rows, skip=x, scale=block.scale1)
+        del rows, y
+        pair = self.project(block.ff.first, x, norm=block.norm2)
+        return self.project(block.ff.second, pair, swiglu=True, skip=x, scale=block.scale2)
+
+
+def _select_kernels(decoder):
+    mode = os.getenv('SPAGHUI_H3_VAE_KERNELS', 'auto').strip().lower()
+    if (mode not in ('auto', 'sdpa') or not decoder.mean.is_cuda
+            or decoder.training or torch.is_grad_enabled()
+            or decoder.embed.weight.dtype not in (torch.float16, torch.bfloat16)
+            or not decoder.blocks or decoder.spec.rotary_dim % 6):
+        return None
+    from ..convrot import ConvRotLinear
+    if not all(type(layer) is ConvRotLinear for block in decoder.blocks
+               for layer in (block.qkv, block.out, block.ff.first, block.ff.second)):
+        return None
+    try:
+        import comfy_kitchen as ck
+        from .layers import kitchen_attention
+        rope = getattr(ck, 'rms_rope_split_half_', None)
+        if callable(rope) and callable(getattr(ck, 'int8_linear', None)):
+            attn = kitchen_attention(decoder.mean.device) if mode == 'auto' else None
+            return _KitchenTiles(ck.int8_linear, rope, attn)
+    except (ImportError, OSError, AttributeError, TypeError):
+        pass
+    return None
+
+
+def _plan_key(plan):
+    return (*plan[:2], plan[2].label if len(plan) > 2 and plan[0] > 1 else 'native')
+
+
 class VideoBlock(nn.Module):
     def __init__(self,norm1,norm2,scale1,scale2,qkv,out,ff,spec):
         super().__init__();self.norm1=norm1;self.norm2=norm2;self.qkv=qkv;self.out=out;self.ff=ff;self.spec=spec
@@ -134,6 +222,19 @@ class VideoBlock(nn.Module):
 
     def forward(self,x,angles):
         s=self.spec
+        if isinstance(angles, _KitchenTiles):
+            try:
+                return angles.block(self, x)
+            except torch.cuda.OutOfMemoryError:
+                raise
+            except (TypeError, ValueError, AssertionError, RuntimeError) as error:
+                # A failed in-place rotation may have modified Q/K. Rebuild
+                # from the latent window, never rerun on partially rotated data.
+                if type(error) not in (TypeError, ValueError, AssertionError, RuntimeError, NotImplementedError):
+                    raise
+                if 'cuda error' in str(error).lower():
+                    raise
+                raise _KernelUnavailable(str(error)) from error
         if isinstance(angles, tuple):
             # Keep projections 2-D for packed INT8 kernels, but use an independent
             # attention batch axis so one tile can never attend to another.
@@ -169,7 +270,7 @@ class _WindowReuse:
         self.owner = getattr(decoder, '_h3_window_owner', None)
         self.data = OrderedDict()
         self.hits = self.capacity = self.cost = 0
-        self.plan = tuple(plan)
+        self.plan = _plan_key(plan)
         if self.owner is None or torch.is_grad_enabled() or decoder.training:
             return
         try:
@@ -224,8 +325,12 @@ class _WindowReuse:
                 self.data.move_to_end(key)
                 return cached[:, :, :17], cached[:, :, 17:].contiguous()
         chunk = decoder._decode_window(z, check, plan)
-        main, tail = chunk[:, :, 3:20], chunk[:, :, 23:28].contiguous()
-        if self.capacity and tuple(plan) != self.plan:
+        packed = chunk.shape[2] == 22
+        if packed:
+            main, tail = chunk[:, :, :17], chunk[:, :, 17:].contiguous()
+        else:
+            main, tail = chunk[:, :, 3:20], chunk[:, :, 23:28].contiguous()
+        if self.capacity and _plan_key(plan) != self.plan:
             self.capacity = 0
             self.data.clear()
         # With a small cache, preserve the previous suffix until we reach it.
@@ -233,10 +338,10 @@ class _WindowReuse:
         if self.capacity and windows_left <= self.capacity:
             while len(self.data) >= self.capacity:
                 self.data.popitem(last=False)
-            # An independent copy, before blending and pixel normalization.
-            # Never keep a view into a 28-frame allocation or caller output.
+            # The compact CPU slab is already independent of the canvas.
+            # Blending and normalization return fresh tensors.
             try:
-                self.data[key] = torch.cat((main, tail), dim=2)
+                self.data[key] = chunk if packed else torch.cat((main, tail), dim=2)
             except (MemoryError, torch.OutOfMemoryError):
                 self.capacity = 0
                 self.data.clear()
@@ -298,7 +403,7 @@ class H3VideoDecoder(nn.Module):
         x = self.head(self.norm(x)).reshape(batch, t, h, w, 3, 4, p, p)
         return x.permute(0, 4, 1, 5, 2, 6, 3, 7).reshape(batch, 3, 4*t, h*p, w*p).float()
 
-    def _spatial_grouped(self, z, check, batch, gpu_canvas):
+    def _spatial_grouped(self, z, check, batch, gpu_canvas, kernels=None):
         s = self.spec
         t, h, w = z.shape[-3:]
         p, tile = s.patch, s.tile_latents
@@ -308,9 +413,13 @@ class H3VideoDecoder(nn.Module):
         coords = [(y, x) for y in ys for x in xs]
         device, dtype = self.mean.device, self.embed.weight.dtype
         z = z.to(device=device, dtype=dtype)
-        angles = tile_angles(t, th, tw, s, device)
-        rotation = (angles.cos().to(dtype)[None, :, None, :],
-                    angles.sin().to(dtype)[None, :, None, :])
+        if kernels is None:
+            angles = tile_angles(t, th, tw, s, device)
+            rotation = (angles.cos().to(dtype)[None, :, None, :],
+                        angles.sin().to(dtype)[None, :, None, :])
+        else:
+            kernels.prepare(t, th, tw, s, device, dtype)
+            rotation = kernels
         row = torch.empty((1, 3, 4*t, th*p, w*p), dtype=torch.float32, device=device)
         canvas = torch.empty((1, 3, 4*t, h*p, w*p), dtype=torch.float32,
                              device=device if gpu_canvas else 'cpu')
@@ -331,6 +440,10 @@ class H3VideoDecoder(nn.Module):
                     bottom = (y + th)*p
                     right = 0
             del parts, tiles
+        if kernels is not None and gpu_canvas and t == 7:
+            # Drop six temporal padding frames before transfer. Keep the 5
+            # overlap frames untouched, even when a window will be cached.
+            return torch.cat((canvas[:, :, 3:20], canvas[:, :, 23:28]), dim=2).cpu()
         return canvas.cpu()
 
     def _decode_window(self, z, check, plan):
@@ -338,6 +451,18 @@ class H3VideoDecoder(nn.Module):
             check()
             try:
                 return self._spatial_grouped(z, check, *plan)
+            except _KernelUnavailable as exc:
+                from studio_log import log
+                if plan[0] == 6:
+                    # Some kernels only support smaller batches. Keep Kitchen
+                    # and retry this window from its original latents first.
+                    plan[0] = 4
+                    log.warning('H3 Video VAE: retrying Kitchen at batch=4 (%s)', str(exc)[:180])
+                    continue
+                log.warning('H3 Video VAE: Kitchen unavailable, retrying with native kernels (%s)',
+                            str(exc)[:180])
+                del plan[2:]
+                continue
             except torch.cuda.OutOfMemoryError:
                 pass
             except ValueError as exc:
@@ -345,14 +470,17 @@ class H3VideoDecoder(nn.Module):
                     raise
             # Retry only this uncommitted window after unwinding the failed
             # call, before yielding pixels. Keep the smaller plan for this run.
-            if plan[1]:
+            if plan[0] == 6:
+                plan[0] = 4
+            elif plan[1]:
                 plan[1] = False
             else:
                 plan[0] = max(1, plan[0] // 2)
             if self.mean.is_cuda:
                 torch.cuda.empty_cache()
             from studio_log import log
-            log.warning('H3 Video VAE: memory pressure, retrying window with batch=%d, CPU canvas', plan[0])
+            log.warning('H3 Video VAE: memory pressure, retrying window with batch=%d, %s canvas',
+                        plan[0], 'GPU' if plan[1] else 'CPU')
         return self._spatial(z, check)
 
     def iter_decode(self,z,*,check=lambda:None):
@@ -365,17 +493,28 @@ class H3VideoDecoder(nn.Module):
         if limit > 1:
             plan[:] = _plan(z, self.spec, limit, _budget(self.mean.device))
         started = perf_counter()
+        if plan[0] > 1:
+            kernels = _select_kernels(self)
+            # The six-tile memory estimate targets fused INT8 attention.
+            # SDPA can require much larger temporary score matrices.
+            if plan[0] == 6 and (kernels is None or kernels.attention is None):
+                plan[0] = 4
+            if kernels is not None:
+                plan.append(kernels)
+            del kernels
         reuse = _WindowReuse(self, z, plan)
         windows = 0
         def report():
             if self.mean.is_cuda:
                 from studio_log import log
-                hits = f' · reuse={reuse.hits}/{windows}' if reuse.capacity else ''
-                log.info('H3 Video VAE · %d frames%s · %.2f s', expected, hits, perf_counter()-started)
+                hits = f' · reuse={reuse.hits}/{windows}' if reuse.capacity else ' · reuse=off'
+                log.info('H3 Video VAE · %d frames · mode=%s · batch=%d%s · %.2f s',
+                         expected, _plan_key(plan)[2], plan[0], hits, perf_counter()-started)
         if not torch.isfinite(z).all():raise ValueError('Nonfinite video latent.')
         # Do normalization before moving each bounded tile to the device.
         z=z.detach().float().cpu()*self.std.float().cpu()+self.mean.float().cpu()
-        def finish(x):return (x*self.pixel_std.cpu()+self.pixel_mean.cpu()).clamp_(0,1)
+        pixel_std, pixel_mean = self.pixel_std.cpu(), self.pixel_mean.cpu()
+        def finish(x):return (x*pixel_std+pixel_mean).clamp_(0,1)
         if t==1:
             yield finish(self._decode_window(z.expand(-1,-1,5,-1,-1),check,plan)[:,:,3:4])
             report()

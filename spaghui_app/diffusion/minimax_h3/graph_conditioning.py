@@ -45,6 +45,7 @@ def encode_fl(runtime, encoder, prompt, video_vae, first, last, checkpoint):
     from .safetensors_io import open_h3_checkpoint
     from .vision import load_vision, patchify
     from .text_encoder import load_text_tower
+    from .weight_stream import load_streamable
     from .multimodal import image_layout, encode_images
     from studio_log import log
     encoder = component(encoder, 'text_encoder')
@@ -74,7 +75,7 @@ def encode_fl(runtime, encoder, prompt, video_vae, first, last, checkpoint):
             del vision
             if torch.device(device).type == 'cuda':
                 torch.cuda.empty_cache()
-            tower = load_text_tower(ckpt, dtype=dtype, check=check)
+            tower = load_streamable(load_text_tower, ckpt, encoder, device, dtype=dtype, check=check)
         layout = image_layout(prompt, features)
         with residency(runtime, encoder, tower, 'h3_fl_text', 512*MIB, check):
             result, tags = encode_images(tower, layout, device, progress=lambda i,n:check())

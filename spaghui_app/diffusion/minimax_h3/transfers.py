@@ -1,10 +1,12 @@
 """H3-only read-ahead and one-block lookahead for SpaghUI DynamicVRAM."""
-from contextlib import contextmanager, ExitStack
+from contextlib import contextmanager, ExitStack, nullcontext
 from time import perf_counter
 import os
 import threading
 
 import torch
+
+from .weight_stream import file_stream
 
 MIB = 2 ** 20
 
@@ -104,6 +106,7 @@ class _Lookahead:
         self.busy = {}
         self.layouts = {}
         self.capacity = 0
+        self.weights = None
 
     def plan(self, trunk):
         self.layouts = {u: _layout(u) for u in trunk if not u.loaded}
@@ -176,18 +179,24 @@ class _Lookahead:
                     return
                 self.allocations += 1
 
-            copies = {}
-            for slot in unit.slots:
-                x = slot.cpu
-                key = id(x)
-                if key in copies:
-                    continue
-                dest = buf.narrow(0, offsets[key], x.nbytes)
-                dest.copy_(x.detach().reshape(-1).view(torch.uint8), non_blocking=True)
-                value = dest.view(x.dtype).view(x.shape)
-                if slot.parameter:
-                    value = torch.nn.Parameter(value, requires_grad=False)
-                copies[key] = value
+            sources = (self.weights.stage_block(unit, self.stream, max(size, self.capacity))
+                       if self.weights is not None else nullcontext({}))
+            with sources as staged:
+                copies = {}
+                for slot in unit.slots:
+                    x = slot.cpu
+                    key = id(x)
+                    if key in copies:
+                        continue
+                    dest = buf.narrow(0, offsets[key], x.nbytes)
+                    source = staged.get(key)
+                    if source is None:
+                        source = x.detach().reshape(-1).view(torch.uint8)
+                    dest.copy_(source, non_blocking=True)
+                    value = dest.view(x.dtype).view(x.shape)
+                    if slot.parameter:
+                        value = torch.nn.Parameter(value, requires_grad=False)
+                    copies[key] = value
 
         compute.wait_stream(self.stream)
         buf.record_stream(compute)
@@ -202,14 +211,211 @@ class _Lookahead:
         self.nbytes += unit.size
 
 
+class _QwenSlot:
+    """One bounded page-locked CPU slab and one GPU slab, reused in alternation."""
+
+    weights = None
+
+    def __init__(self, capacity, device, stream):
+        self.host = torch.empty(capacity, dtype=torch.uint8, device='cpu', pin_memory=True)
+        self.gpu = torch.empty(capacity, dtype=torch.uint8, device=device)
+        self.gpu.record_stream(stream)
+        self.ready = None
+        self.consumed = None
+        self.pending = None
+
+    def stage(self, unit, layout, stream):
+        size, offsets = layout
+        # The DMA reader must be done before the CPU overwrites pinned bytes.
+        if self.ready is not None:
+            self.ready.synchronize()
+        seen = set()
+        if self.weights is not None and not self.weights.failed:
+            seen = self.weights.stage_text(unit, self.host, offsets)
+        for slot in unit.slots:
+            x = slot.cpu
+            if id(x) in seen:
+                continue
+            seen.add(id(x))
+            src = x.detach().reshape(-1).view(torch.uint8)
+            self.host.narrow(0, offsets[id(x)], x.nbytes).copy_(src)
+        with torch.cuda.stream(stream):
+            # A different fence protects the previous layer's GPU reads.
+            if self.consumed is not None:
+                stream.wait_event(self.consumed)
+            self.gpu[:size].copy_(self.host[:size], non_blocking=True)
+            self.ready = stream.record_event()
+        self.pending = unit
+
+    def bind(self, unit, layout, compute):
+        compute.wait_event(self.ready)
+        copies = {}
+        for slot in unit.slots:
+            x = slot.cpu
+            if id(x) not in copies:
+                raw = self.gpu.narrow(0, layout[1][id(x)], x.nbytes)
+                value = raw.view(x.dtype).view(x.shape)
+                if slot.parameter:
+                    value = torch.nn.Parameter(value, requires_grad=False)
+                copies[id(x)] = value
+        for slot in unit.slots:
+            slot.assign(copies[id(slot.cpu)])
+        unit.loaded = True
+        self.pending = None
+
+
+def _qwen_buffers(memory, component, name, model, base, groups, workspace):
+    """Stream a one-pass, ordered H3 text tower only. All other paths stay native."""
+    if (getattr(component, 'memory_mode', 'dynamic') != 'dynamic'
+            or torch.is_grad_enabled() or model.training
+            or os.getenv('SPAGHUI_H3_QWEN', '1') == '0'
+            or os.getenv('SPAGHUI_H3_TRANSFERS', 'auto').lower() not in ('auto', 'overlap')):
+        return None
+    from .text_encoder import H3TextTower
+    if not isinstance(model, H3TextTower):
+        return None
+    layers = model.layers
+    if len(layers) != len(groups) or len(groups) < 2:
+        return None
+    if any(u.loaded or u.name != f'{name}.layers.{i}' for i, u in enumerate(groups)):
+        return None
+    plans = [_layout(u) for u in groups]
+    if not all(plans):
+        return None
+    capacity = max(p[0] for p in plans)
+    if capacity <= 0 or capacity > 512 * MIB:
+        return None
+    import psutil
+    ram = psutil.virtual_memory().available
+    cap = getattr(component, 'ram_gib', 0)
+    if cap:
+        ram = min(ram, cap * 2**30 - psutil.Process().memory_info().rss)
+    if ram < 2 * capacity + 1024 * MIB:
+        return None
+    raw, total = torch.cuda.mem_get_info(memory.device)
+    need = base.size + 2 * capacity + workspace + 64 * MIB
+    if min(memory.available(), raw - min(total // 12, 1024 * MIB)) < need:
+        return None
+    try:
+        stream = torch.cuda.Stream(device=memory.device)
+        slots = [_QwenSlot(capacity, memory.device, stream) for _ in range(2)]
+        # Slabs are allocated on the caller's stream, which may have recycled storage.
+        stream.wait_stream(torch.cuda.current_stream(memory.device))
+    except (MemoryError, OSError, RuntimeError) as exc:
+        from studio_log import log
+        log.warning('H3 Qwen · buffers unavailable (%s), using native transfers', type(exc).__name__)
+        return None
+    if memory.available() < base.size + workspace:
+        return None
+    return stream, slots, plans
+
+
+@contextmanager
+def _stream_qwen(memory, name, model, workspace, check, buffers):
+    """Keep normal DynamicVRAM entry, pressure, cancellation and removal hooks."""
+    from studio_log import log
+    stream, slots, plans = buffers
+    base, groups = memory.models[name]
+    compute = torch.cuda.current_stream(memory.device)
+    # The standard activate() also preloads a prefix of layers. For this single
+    # pass only the embedding is permanent. Slabs already count towards available().
+    memory.end()
+    memory.current, memory.check = name, check
+    memory.preferred = {base}
+    base.active = 1
+    check()
+    memory.ensure(base, workspace)
+    log.info('Dynamic VRAM · %s · %.0f MiB shared + 2 x %.0f MiB streamed · %d layer(s)',
+             name, base.size / MIB, slots[0].gpu.numel() / MIB, len(groups))
+    state = [0]
+
+    def stage(index):
+        check()
+        slots[index % 2].stage(groups[index], plans[index], stream)
+
+    def before(i):
+        def enter(module, args):
+            item = slots[i % 2]
+            unit = groups[i]
+            if i == 0 and item.pending is None:
+                stage(0)  # A second sequential pass in the same residency scope.
+            if torch.cuda.current_stream(memory.device) != compute or item.pending is not unit:
+                raise RuntimeError('Unexpected H3 text layer order or stream.')
+            item.bind(unit, plans[i], compute)
+            memory.cache[unit] = None
+            state[0] += 1
+            if i + 1 < len(groups):
+                stage(i + 1)
+        return enter
+
+    def after(i):
+        def leave(module, args, result):
+            # Runs after the native hook decrements active. All layer kernels
+            # have now been queued, including kernels reading scales and biases.
+            slots[i % 2].consumed = compute.record_event()
+            unit = groups[i]
+            unit.offload()
+            memory.cache.pop(unit, None)
+        return leave
+
+    with ExitStack() as hooks:
+        # Drain outstanding DMA even if cancellation interrupts a prefetched layer.
+        hooks.callback(stream.synchronize)
+        for i, layer in enumerate(model.layers):
+            hooks.callback(layer.register_forward_pre_hook(before(i), prepend=True).remove)
+            hooks.callback(layer.register_forward_hook(after(i)).remove)
+        stage(0)
+        yield state
+
+
+@contextmanager
+def _activate_qwen(memory, component, name, model, workspace, check):
+    from studio_log import log
+    started = perf_counter()
+    base, groups = memory.models[name]
+    check()
+    buffers = _qwen_buffers(memory, component, name, model, base, groups, workspace)
+    mode = os.getenv('SPAGHUI_H3_TRANSFERS', 'auto').lower()
+    state = [0]
+    with ExitStack() as active:
+        weights = active.enter_context(file_stream(model)) if buffers else None
+        if weights is not None:
+            for slot in buffers[1]:
+                slot.weights = weights
+        with ExitStack() as loading:
+            if mode in ('auto', 'warm'):
+                limit = memory.available() - workspace
+                units = (base,) if weights else (base, *groups)
+                loading.enter_context(_read_ahead(units, limit, component, [0]))
+            if buffers is None:
+                memory.activate(name, workspace, check)
+            else:
+                state = active.enter_context(_stream_qwen(memory, name, model, workspace, check, buffers))
+        ready = perf_counter()
+        yield
+    # Callers already materialize the resulting conditioning on CPU.
+    end = perf_counter()
+    log.info('H3 Qwen text · mode=%s · setup=%.3fs run=%.3fs total=%.3fs · grouped=%d/%d',
+             'double' if buffers is not None else 'native', ready-started, end-ready,
+             end-started, state[0], len(groups))
+
+
 @contextmanager
 def activate_h3(memory, component, name, model, workspace, check):
     """Preserve native admission, hooks, pressure handling and cancellation."""
     dit = name == 'h3_dit'
     cuda = torch.device(memory.device).type == 'cuda'
-    if not dit and not (cuda and name.endswith('_text')):
+    if not dit:
+        if cuda and name.endswith('_text'):
+            with _activate_qwen(memory, component, name, model, workspace, check):
+                yield
+            return
+        started = perf_counter()
         memory.activate(name, workspace, check)
         yield
+        if cuda and name.endswith('_vision'):
+            from studio_log import log
+            log.info('H3 Qwen vision · total=%.3fs', perf_counter()-started)
         return
     from studio_log import log
     mode = os.environ.get('SPAGHUI_H3_TRANSFERS', 'auto').lower()
@@ -231,53 +437,61 @@ def activate_h3(memory, component, name, model, workspace, check):
         raw, total = torch.cuda.mem_get_info(memory.device)
         guard, floor = _headroom(free, raw, total, base.size, largest)
         reserve += guard
-    warmed = [0]
-    with ExitStack() as loading:
-        if cuda and mode in ('auto', 'warm'):
-            loading.enter_context(_read_ahead(units, free - reserve, component, warmed))
-        memory.activate(name, workspace + reserve, check)
-    if not dit:
-        yield
-        return
-    activated = perf_counter()
-    look = _Lookahead(memory, None, guard, floor)
-    first, passes, refiner_released = None, 0, 0
+    with file_stream(model) if overlap else nullcontext(None) as weights:
+        warmed = [0]
+        with ExitStack() as loading:
+            if cuda and mode in ('auto', 'warm'):
+                # Warming streamed matrices would fault their mapped pages into RAM.
+                warm_units = (base,) if weights else units
+                loading.enter_context(_read_ahead(warm_units, free - reserve, component, warmed))
+            memory.activate(name, workspace + reserve, check)
+        activated = perf_counter()
+        look = _Lookahead(memory, None, guard, floor)
+        if weights:
+            import psutil
+            available = psutil.virtual_memory().available
+            cap = getattr(component, 'ram_gib', 0)
+            if cap:
+                available = min(available, cap * 2**30 - psutil.Process().memory_info().rss)
+            if available >= 1536 * MIB:
+                look.weights = weights
+        first, passes, refiner_released = None, 0, 0
 
-    def begin(module, args, kwargs):
-        nonlocal first, passes, refiner_released
-        if first is None:
-            first = perf_counter()
-            # The sampler has already materialized the text features. DynamicVRAM
-            # keeps the temporary refiner weights until trim(), but lookahead
-            # checks the remaining budget before that eviction can take place.
-            if look.stream is not None and kwargs.get('refined') is True:
-                for i in range(len(getattr(module, 'refiner', ()))):
-                    unit = by_name.get(f'{name}.refiner.{i}')
-                    if unit is not None and unit.loaded and not unit.active and unit not in memory.preferred:
-                        look.retire(unit)
-                        refiner_released += unit.size
-        passes += 1
+        def begin(module, args, kwargs):
+            nonlocal first, passes, refiner_released
+            if first is None:
+                first = perf_counter()
+                # The sampler has already materialized the text features. DynamicVRAM
+                # keeps the temporary refiner weights until trim(), but lookahead
+                # checks the remaining budget before that eviction can take place.
+                if look.stream is not None and kwargs.get('refined') is True:
+                    for i in range(len(getattr(module, 'refiner', ()))):
+                        unit = by_name.get(f'{name}.refiner.{i}')
+                        if unit is not None and unit.loaded and not unit.active and unit not in memory.preferred:
+                            look.retire(unit)
+                            refiner_released += unit.size
+            passes += 1
 
-    with ExitStack() as hooks:
-        hooks.callback(model.register_forward_pre_hook(begin, with_kwargs=True).remove)
-        if overlap and any(not u.loaded for u in trunk):
-            try:
-                look.stream = torch.cuda.Stream(device=memory.device)
-            except torch.cuda.OutOfMemoryError:
-                pass  # Keep the native on-demand path.
-        if look.stream is not None:
-            look.plan(trunk)
-            for block, unit, following in zip(blocks, trunk, trunk[1:] + [None]):
-                def after(module, args, output, nxt=following):
-                    raw = look.observe()
-                    if nxt is not None:
-                        look.load_next(nxt, raw)
-                def release(module, args, output, current=unit):
-                    look.retire(current)
-                hooks.callback(block.register_forward_hook(after, prepend=True).remove)
-                hooks.callback(block.register_forward_hook(release).remove)
-        yield
-        end = perf_counter()
+        with ExitStack() as hooks:
+            hooks.callback(model.register_forward_pre_hook(begin, with_kwargs=True).remove)
+            if overlap and any(not u.loaded for u in trunk):
+                try:
+                    look.stream = torch.cuda.Stream(device=memory.device)
+                except torch.cuda.OutOfMemoryError:
+                    pass  # Keep the native on-demand path.
+            if look.stream is not None:
+                look.plan(trunk)
+                for block, unit, following in zip(blocks, trunk, trunk[1:] + [None]):
+                    def after(module, args, output, nxt=following):
+                        raw = look.observe()
+                        if nxt is not None:
+                            look.load_next(nxt, raw)
+                    def release(module, args, output, current=unit):
+                        look.retire(current)
+                    hooks.callback(block.register_forward_hook(after, prepend=True).remove)
+                    hooks.callback(block.register_forward_hook(release).remove)
+            yield
+            end = perf_counter()
     # H3 samplers return CPU latents. This measures all denoising passes
     # without an extra CUDA barrier or counting model activation and VAE work.
     if first is not None:
