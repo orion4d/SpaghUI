@@ -589,6 +589,11 @@ body.picking-color :is(.asset-preview, .preview-frame):hover { outline: 1px soli
 }
 #message { min-width: 0; overflow-wrap: anywhere; }
 #message.error { color: #ffb6aa; }
+.run-progress { display: flex; flex: 0 1 auto; align-items: center; gap: 8px; min-width: 0; max-width: 55%; white-space: nowrap; }
+.run-progress[hidden] { display: none; }
+.run-progress-node { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.run-progress progress { flex: 0 0 260px; width: 260px; height: 8px; accent-color: #70c9a9; }
+.run-progress strong { min-width: 3.5ch; text-align: right; color: #dbe5f0; font-variant-numeric: tabular-nums; }
 .node-menu {
   position: fixed; z-index: 10; width: min(340px, calc(100vw - 16px)); height: min(345px, calc(100dvh - 16px));
   padding: 8px; display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 6px;

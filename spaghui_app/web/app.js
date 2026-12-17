@@ -3545,9 +3545,31 @@ async function controlRun(action) {
 
 let pollingQueue = false;
 
+// Progress of the running job at the right of the status bar: current node, its own percent, then the job total.
+function drawStatusProgress(active) {
+  const panel = byId("run-progress");
+  panel.hidden = !active;
+  if (!active) return;
+  const run = activeRun?.id === active.id ? activeRun : queuedJobs.get(active.id);
+  const step = active.progressNode;
+  const name = step?.name ?? run?.names?.get(active.node) ?? "";
+  const percent = Number.isFinite(active.progress) ? active.progress : 0;
+  const states = { pausing: "Pausing…", paused: "Paused", stopping: "Stopping…", saving: "Saving…" };
+  const parts = [];
+  if (active.batch) parts.push(`Image ${active.batch.index} / ${active.batch.total}`);
+  if (name) parts.push(step?.percent ? `${name} ${step.percent}%` : name);
+  if (states[active.state]) parts.push(states[active.state]);
+  const label = parts.join(" · ");
+  panel.querySelector(".run-progress-node").textContent = label;
+  panel.querySelector("progress").value = percent;
+  panel.querySelector("strong").textContent = `${percent}%`;
+  panel.title = `${active.label ?? "Job"} · ${label ? `${label} · ` : ""}Total ${percent}%`;
+}
+
 function drawQueue(queue) {
   latestQueue = queue;
   const active = queue.active;
+  drawStatusProgress(active);
   byId("queue-count").textContent = queue.pending.length + Number(Boolean(active));
   const summary = byId("queue-progress-summary");
   summary.hidden = !Number.isFinite(active?.progress);
