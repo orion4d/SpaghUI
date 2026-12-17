@@ -173,7 +173,21 @@ def inspect(path, role, *, sha256=False, check=lambda:None):
         keys=set(ck.keys()); info={}; cfg=json_metadata(ck,'config')
         quant=inspect_quant(ck,keys,check)
         if role in ('dit','text') and not quant:
-            raise ValueError(f'{path}: expected INT8 ConvRot checkpoint for the supported LTX profile.')
+            # Dense BF16 uses the existing native linear/embedding loaders.
+            # Check headers only: never materialize a full checkpoint here.
+            # Keep rejecting unrecognized packed formats (FP8, NVFP4, etc.).
+            dense_bf16 = False
+            for key in sorted(keys):
+                if not key.endswith('.weight'):
+                    continue
+                check()
+                dt = dtype(ck,key)
+                if dt not in ('BF16','F16','F32'):
+                    raise ValueError(f'{key}: unsupported dense LTX weight dtype {dt}; expected BF16 or INT8 ConvRot.')
+                if dt == 'BF16' and len(shape(ck,key)) == 2:
+                    dense_bf16 = True
+            if not dense_bf16:
+                raise ValueError(f'{path}: expected dense BF16 or INT8 ConvRot checkpoint for the supported LTX profile.')
         if role=='dit':
             # Dev and distilled can have identical tensors/shapes: metadata/name are
             # negative evidence, not proof of authenticity. A digest is required in recipe.
@@ -250,7 +264,7 @@ class Reader:
                 return super().forward(x.to(self.weight.dtype)).to(x.dtype)
         module=Dense(w.shape[1],w.shape[0],bias=b is not None,device='meta',dtype=w.dtype)
         module.weight=nn.Parameter(w,requires_grad=False)
-        if b is not None: module.bias=nn.Parameter(b,requires_grad=False)
+        if b is not None: module.bias=nn.Parameter(b.to(dtype=w.dtype),requires_grad=False)
         module._ltx_checkpoint_name=name
         return module
 
