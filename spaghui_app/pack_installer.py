@@ -370,7 +370,9 @@ class PackInstaller:
                 if not pack: raise ValueError('Pack is no longer in the registry.')
                 if pack['repository'] != payload['url']:
                     raise ValueError('Repository changed since confirmation. Refresh the registry and try again.')
-                if not re.fullmatch(r'\d+\.\d+\.\d+', current_version or '') or tuple(map(int,current_version.split('.'))) < tuple(map(int,pack['min_spaghui_version'].split('.'))):
+                # A build named x.y.z-anything (0.1.6-dev, 1.0.0-rc1, 1.0.0+local...) counts as x.y.z, as in the manager page.
+                release = re.fullmatch(r'(\d+\.\d+\.\d+)(?:[-+].*)?', current_version or '')
+                if not release or tuple(map(int,release.group(1).split('.'))) < tuple(map(int,pack['min_spaghui_version'].split('.'))):
                     raise ValueError('SpaghUI version does not meet the minimum requirement or is unknown.')
                 if not expected and any(n['id'] in catalog for n in pack['nodes']): raise ValueError('A declared node ID is already registered.')
                 url = pack['repository']
