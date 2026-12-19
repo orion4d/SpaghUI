@@ -183,8 +183,11 @@ Remove checks the file again after moving it to a temporary name in the
 same directory. Storage must provide file IDs and exclusive rename support.
 If recovery cannot restore the original path without overwriting a file,
 the previous copy is kept as `.spagh-<id>.bak` in that directory. Check for
-these backups after a crash during removal or replacement. Never discard an
-unidentified backup.
+these backups after an interrupted replacement. Before removing a file the
+manager saves its path and identity in a local recovery record. When the
+download manager next starts, it restores a staged file only if the identity
+matches, the directory is still configured and the original name is free.
+If recovery fails, check the warning and keep both copies until identified.
 
 Refresh the list if the file or model paths have changed. Finish queued runs
 and finish or cancel any pending download targeting the same file first.
@@ -199,6 +202,10 @@ filename, select a full path in the loader.
 Installed indicates a matching name and expected file size. The catalogue
 also recognises files in subfolders. The workflow check uses the exact path
 required by each loader. If a file is elsewhere, use Apply to workflow or select it in the loader.
+The Qwen 2.1 directory loader needs its files directly inside the component
+folders. Current workflow can download a separate copy there while keeping
+the one in a subfolder. For a custom models root, check the exact path shown.
+Direct URL checks the chosen destination and never replaces an existing file.
 The manager does not overwrite saved workflow files. A dynamic input can only be
 checked at run time. The editor shows a partial-check warning in that case.
 
@@ -214,7 +221,8 @@ visible. A size match alone cannot establish file integrity.
 Fresh downloads with a catalogue digest are hashed during transfer. Resumed
 files and replacements with a digest are read back before publication.
 Trailing data requires a matching catalogue entry with `allow_trailing`.
-Failed integrity checks require a fresh download. If publication fails, the manager can retry installation from the
+A rejected resume (HTTP 416) or failed integrity check offers Restart download
+with confirmation. The saved partial is kept until the fresh transfer starts. If publication fails, the manager can retry installation from the
 verified partial file after rechecking it. On Linux and macOS, if hard links
 are unavailable the manager tries an exclusive rename. If the storage
 supports neither operation, the verified partial file stays in place.

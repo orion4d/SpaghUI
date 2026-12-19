@@ -790,6 +790,7 @@ class ModelManager:
                         job["received"] = part.stat().st_size if part.exists() else 0
                     except (ValueError, OSError, RuntimeError):
                         pass
+            self._recover_removals()
             self._try_save()
         except Exception:
             self.owner.close()
@@ -946,6 +947,49 @@ class ModelManager:
         items = sorted(entries.values(), key=lambda a: (a["folder"].casefold(), a["file"].casefold(), a["path"].casefold()))
         return {"files": items}
 
+    def _recover_removals(self):
+        # Only the download history owner can recover a staged removal. Never
+        # scan model directories for backups or act on an unrecorded file.
+        for marker in self.state_file.parent.glob("model-remove-*.json"):
+            detail = str(marker)
+            try:
+                operation = marker.stem[len("model-remove-"):]
+                if (not re.fullmatch("[0-9a-f]{32}", operation) or marker.is_symlink()
+                        or marker.stat().st_size > 65536):
+                    raise ValueError("Invalid removal record.")
+                record = json.loads(marker.read_text(encoding="utf-8"))
+                folder, name = record["folder"], relative_file(record["file"])
+                identity = record["identity"]
+                if (folder not in model_paths.FOLDERS or not isinstance(identity, list)
+                        or len(identity) != 5 or not all(isinstance(v, str) for v in identity)
+                        or identity[1] == "0"):
+                    raise ValueError("Invalid removal record.")
+                roots = model_paths.roots(folder, model_paths.read_settings())
+                if folder == "BiRefNet" and "/" not in name and name.lower().endswith(".safetensors"):
+                    roots.append(model_paths.MODEL_ROOT)
+                root = next((r for r in roots if str(r / name) == record["target"]), None)
+                if root is None:
+                    detail = f"{marker} (original path {record['target']})"
+                    raise ValueError("Model paths changed.")
+                target = safe_target(root, name)
+                backup = _backup_path(target, operation)
+                detail = f"{backup} (original path {target})"
+                try:
+                    staged = publication_identity(backup)
+                except FileNotFoundError:
+                    # No move yet, already rolled back or deletion completed.
+                    # Retain the record if the share itself is offline.
+                    if not target.parent.is_dir():
+                        raise
+                else:
+                    if staged != identity[:4]:
+                        raise ValueError("Unexpected backup file.")
+                    _restore_backup(backup, target, identity)
+                    self.recovery_notice += f" Restored {target} after an interrupted removal."
+                marker.unlink()
+            except (OSError, ValueError, KeyError, TypeError, RuntimeError):
+                self.recovery_notice += f" Interrupted removal. Check {detail}."
+
     def _removal_target(self, payload, data):
         folder = payload.get("folder")
         name = relative_file(payload.get("file"))
@@ -979,10 +1023,10 @@ class ModelManager:
             raise ValueError("File no longer exists. Refresh Installed.") from exc
         except PermissionError as exc:
             raise ValueError("Cannot access this model. Check file permissions.") from exc
-        return target, identity, data
+        return target, identity, data, payload["folder"], relative_file(payload["file"])
 
     def reserve_removal(self, prepared):
-        target, _, data = prepared
+        target, _, data, _, _ = prepared
         with self.lock:
             self._initialize()
             if self.state_readonly:
@@ -997,10 +1041,40 @@ class ModelManager:
             self._library_revision += 1
 
     def finish_removal(self, prepared):
-        target, identity, _ = prepared
+        target, identity, _, folder, name = prepared
+        operation = uuid4().hex
+        marker = self.state_file.with_name(f"model-remove-{operation}.json")
+        backup = _backup_path(target, operation)
         try:
-            _change_confirmed(target, identity, uuid4().hex)
-            return {"removed": str(target)}
+            # Write the original name and identity locally before staging. A
+            # process stop leaves a recoverable record, never an anonymous bak.
+            with marker.open("x", encoding="utf-8") as stream:
+                json.dump({"folder": folder, "file": name, "target": str(target),
+                           "identity": identity}, stream)
+                stream.flush()
+                os.fsync(stream.fileno())
+            try:
+                _change_confirmed(target, identity, operation)
+            finally:
+                try:
+                    backup.lstat()
+                except FileNotFoundError:
+                    try:
+                        if target.parent.is_dir():
+                            marker.unlink(missing_ok=True)
+                    except OSError:
+                        pass  # Reconciled on next start.
+                except OSError:
+                    pass
+            result = {"removed": str(target)}
+            try:
+                target.lstat()
+            except FileNotFoundError:
+                return result
+            except OSError:
+                pass
+            result["refresh"] = True
+            return result
         except FileNotFoundError as exc:
             raise ValueError("File no longer exists. Refresh Installed.") from exc
         except PermissionError as exc:
@@ -1224,7 +1298,10 @@ class ModelManager:
                     item["alternatives"].insert(0, anchor)
                 if kind == "qwen_model_loader":
                     item["alternatives"] = []
-                    item["reason"] = reason or "Qwen Model Loader requires this exact filename."
+                    item["fixed_layout"] = True
+                    if directory is not None:
+                        item["required_path"] = str(directory / folder / name)
+                    item["reason"] = reason or f"Qwen Model Loader requires {folder}/{name} directly under a models root."
             return item
 
         for node in nodes:
@@ -1399,6 +1476,14 @@ class ModelManager:
                                      len(targets) != 1 or not targets[0].get("id")):
             raise ValueError("Confirm replacement of one catalogue file at a time.")
 
+        # A fixed-layout loader cannot use a namesake in a subfolder.
+        # Authorise only the selected destination, never a path from the graph.
+        exact = payload.get("fixed_layout") is True
+        if exact and (confirmed is None or payload.get("asset") not in
+                      self.bundles.get("qwen21-turbo", {}).get("assets", [])
+                      or payload.get("manual") or payload.get("bundle")):
+            raise ValueError("Invalid fixed-layout download.")
+
         # Library lookups can stall on remote storage. Only serialize the
         # final path checks, duplicate detection and durable queue update.
         indexes = {}
@@ -1412,7 +1497,7 @@ class ModelManager:
                 indexes[folder] = library_index(folder, roots, names)
 
         available = {}
-        if approval is None:
+        if approval is None and not exact and not payload.get("manual"):
             for asset in targets:
                 state = local_state(self._asset(asset), data, index=indexes.get(asset["folder"]))
                 if state["state"] in {"installed", "unverified"} or state.get("alternative"):
@@ -1435,6 +1520,8 @@ class ModelManager:
                 asset = self._asset(asset)
                 key = (asset["folder"], asset["file"].casefold())
                 if key in queued or key in available:
+                    if payload.get("manual"):
+                        raise ValueError("This filename is already in the download queue. Check Downloads or choose another name.")
                     skipped.append(asset["file"])
                     continue
                 # Installation discovery spans libraries, overwrite permission
@@ -1450,6 +1537,8 @@ class ModelManager:
                     location = "local" if any(target.is_relative_to(r) for r in local_roots) else "shared"
                 else:
                     target = confirmed if confirmed is not None else destination(asset, location, data)
+                    if payload.get("manual") and target.exists():
+                        raise ValueError(f"A file already exists at {target}. Choose a different filename or destination.")
                     existing = file_state(target, asset)
                     if existing["state"] in {"installed", "unverified"}:
                         skipped.append(asset["file"])
@@ -1513,6 +1602,8 @@ class ModelManager:
                 raise ValueError("Unknown download.")
             action = payload.get("action")
             state = job["state"]
+            if job.get("phase") == "publishing" and state == "downloading":
+                raise ValueError("Installation is finishing. Wait for it to complete.")
             previous = dict(job)
             index = self.jobs.index(job)
             if action == "pause" and state in {"queued", "downloading"}:
@@ -1581,10 +1672,25 @@ class ModelManager:
             try:
                 self._download(job)
             except Exception as exc:
+                # A remote move may have succeeded despite a transport error.
+                # Probe on a private copy, retaining the publication reservation
+                # while the storage replies. Other jobs can still be controlled.
+                with self.lock:
+                    probe = None
+                    if job.get("publish_identity"):
+                        probe = dict(job)
+                        if job.get("replace"):
+                            approval = job["replace"]
+                            probe["replace"] = {**approval, "identity": approval["identity"].copy()}
+                recovered = probe is not None and self._recover_publication(probe)
                 with self.lock:
                     job.pop("phase", None)
-                    if self._recover_publication(job):
-                        pass
+                    if probe and probe.get("replace"):
+                        job["replace"] = probe["replace"]
+                    if recovered:
+                        job.update(state="complete", received=job["total"], error="")
+                        job.pop("retry", None)
+                        job.pop("publish_identity", None)
                     elif job["state"] == "cancelling":
                         self._cancel_job(job)
                     elif job["state"] == "pausing":
@@ -1620,7 +1726,16 @@ class ModelManager:
                 return
         if job.get("expected") and shutil.disk_usage(target.parent).free < max(0, job["expected"] - part_bytes):
             raise ValueError("Not enough disk space.")
-        with self.opener(job["url"], self.token, offset, job.get("validator")) as reply:
+        try:
+            response = self.opener(job["url"], self.token, offset, job.get("validator") if offset else None)
+        except urllib.error.HTTPError as exc:
+            if not offset or exc.code != 416:
+                raise
+            exc.close()
+            with self.lock:
+                job["retry"] = "restart"
+            raise ValueError("HTTP 416. This server refused the saved position. Restart the download.") from None
+        with response as reply:
             self._check(job)
             code = reply.status
             headers = reply.headers
@@ -1731,31 +1846,44 @@ class ModelManager:
                 job["retry"] = "restart"
                 job.pop("publish_identity", None)
             raise ValueError(f"{exc} Restart the download.") from None
+        # Check the final paths outside the queue lock. The active job
+        # reserves its target and prevents changes to model directories.
+        target, part = self._paths(job)
+        if file_identity(part) != validated_identity:
+            raise ValueError("Partial file changed during verification.")
+        approval = job.get("replace")
+        if approval is not None:
+            check_replacement(target, approval)
+        elif target.exists():
+            raise ValueError("Destination already exists. No file was overwritten.")
         with self.lock:
             self._check(job)
-            target, part = self._paths(job)
-            if file_identity(part) != validated_identity:
-                raise ValueError("Partial file changed during verification.")
-            if job.get("replace") is not None:
-                check_replacement(target, job["replace"])
-            elif target.exists():
-                raise ValueError("Destination already exists; no file was overwritten.")
-            # Durable intent precedes publication. Recovery can recognise the
-            # exact verified file after a crash without hashing installed models.
             job.update(total=total, received=total, publish_identity=validated_identity[:4],
                        phase="publishing", retry="publish")
             if not self._try_save():
                 raise ValueError(self.state_error)
-            if job.get("replace") is not None:
-                check_replacement(target, job["replace"])
-                try:
-                    warning = _change_confirmed(target, job["replace"]["identity"], job["id"], part, validated_identity)
-                    if warning:
-                        self.recovery_notice = warning
-                except PermissionError:
-                    raise ValueError("Cannot replace the existing file. Close any workflow using it, then retry installation.") from None
-            else:
-                publish(part, target)
+        # Keep the short commit non-cancellable for this job only. Network
+        # storage must not block status, pause or cancel for unrelated jobs.
+        warning = None
+        if approval is not None:
+            check_replacement(target, approval)
+            identity = approval["identity"].copy()
+            try:
+                warning = _change_confirmed(target, identity, job["id"], part, validated_identity)
+            except PermissionError:
+                raise ValueError("Cannot replace the existing file. Close any workflow using it, then retry installation.") from None
+            finally:
+                # A rollback can change ctime. Publish the retry identity under lock.
+                if identity != approval["identity"]:
+                    with self.lock:
+                        job["replace"] = {**approval, "identity": identity}
+        else:
+            if file_identity(part) != validated_identity:
+                raise ValueError("Partial file changed before installation.")
+            publish(part, target)
+        with self.lock:
+            if warning:
+                self.recovery_notice = warning
             job.update(state="complete", received=total, speed=0, error="")
             job.pop("phase", None)
             job.pop("retry", None)

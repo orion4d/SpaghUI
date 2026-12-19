@@ -229,7 +229,8 @@ function initializeModelManager() {
         catch (error) { report(error.message || String(error), true); }
         finally {
           pendingCommands.delete(id);
-          for (const control of commandButtons.get(id) || []) control.disabled = false;
+          const committing = queue.some(job => job.id === id && job.phase === "publishing");
+          for (const control of commandButtons.get(id) || []) control.disabled = committing;
           schedule();
         }
       }
@@ -738,6 +739,25 @@ function initializeModelManager() {
     const row = el("div", undefined, "mm-file");
     const info = el("div", undefined, "mm-info");
     const name = el("strong", a.file);
+    if (item?.fixed_layout) {
+      // Qwen's directory loader has no per-file picker. A nested model is
+      // still installed in the catalogue but cannot satisfy this selection.
+      const target = a.destinations[destination.value];
+      const other = a.local.alternative?.path || a.local.path;
+      if (item.required_path && item.required_path !== target?.path) {
+        info.append(name, el("div", "Required file · " + item.required_path, "mm-hint mm-warning"));
+        if (other) info.append(el("div", "Found · " + other, "mm-hint"));
+        info.append(el("div", "Select the matching download location, put the file at the required path or change Models root in the loader.", "mm-hint"));
+        row.append(info);
+        return row;
+      }
+      if (other && other !== target?.path && !["conflict","unreadable"].includes(a.local.state)) {
+        info.append(el("div", "Copy outside the required location · " + other, "mm-hint"));
+        a = {...a, local: {state: "missing"}};
+      } else if (a.local.alternative) {
+        a = {...a, local: {...a.local, alternative: null}};
+      }
+    }
     const conflict = ["conflict", "unreadable"].includes(a.local.state);
     const detail = el("div", (catalog.folders[a.folder] || a.folder) +
       (conflict ? "" : " · " + fmt(a.bytes ?? a.local.bytes)), "mm-hint");
@@ -807,7 +827,8 @@ function initializeModelManager() {
         return;
       }
       if (!a.bytes) actions.append(sizeButton(a));
-      const download = button("Download", () => enqueue({asset: a.id}, replacing, target?.path, item));
+      const download = button("Download", () => enqueue(
+        {asset: a.id, ...(item?.fixed_layout ? {fixed_layout: true} : {})}, replacing, target?.path, item));
       download.disabled = !target || Boolean(blocked);
       actions.append(download);
     }
@@ -936,9 +957,12 @@ function initializeModelManager() {
             render(true);
             // Deleting a hard link changes the remaining links' timestamps.
             // Refresh their signed actions without rescanning ordinary removals.
-            if (a.link_group) {
+            if (a.link_group || result.refresh) {
               await readInventory();
-              if (dialog.open && activeTab === "installed") render(true);
+              if (dialog.open && activeTab === "installed") {
+                render(true);
+                if (result.refresh) report("The original was removed. The path changed during removal. Check the refreshed list.", true);
+              }
             }
           }
         } finally { control.disabled = false; }
@@ -1015,7 +1039,11 @@ function initializeModelManager() {
       progress.setAttribute("aria-label", "Download progress");
       const summary = el("div", "", "mm-hint");
       card.append(progress, summary);
+      const controls = [];
+      let committing = false;
       const update = job => {
+        committing = job.state === "downloading" && job.phase === "publishing";
+        for (const control of controls) control.disabled = committing || pendingCommands.has(job.id);
         progress.max = job.total || 1;
         if (job.total || job.state !== "downloading") progress.value = job.received || 0;
         const phase = job.state === "downloading" ? job.phase : "";
@@ -1028,18 +1056,17 @@ function initializeModelManager() {
       if (runningJob(j)) cards.set(j.id, update);
       if (j.error) card.append(el("p", j.error, "mm-warning"));
       const actions = el("div", undefined, "mm-job-actions");
-      const controls = [];
       commandButtons.set(j.id, controls);
       function command(action, label) {
         const control = button(label, () => {
-          if (pendingCommands.has(j.id)) return;
+          if (committing || pendingCommands.has(j.id)) return;
           if (action === "cancel" && !window.confirm("Cancel this download and discard its partial file?")) return;
-          if (action === "resume" && j.retry === "restart" && !window.confirm("Verification failed. Download the file again from the beginning?")) return;
+          if (action === "resume" && j.retry === "restart" && !window.confirm("The partial file cannot be reused. Download the file again from the beginning?")) return;
           pendingCommands.set(j.id, {action, file:j.file, retry:j.retry ?? null});
           for (const other of controls) other.disabled = true;
           sendCommands();
         });
-        control.disabled = pendingCommands.has(j.id);
+        control.disabled = committing || pendingCommands.has(j.id);
         controls.push(control);
         actions.append(control);
       }
@@ -1098,7 +1125,7 @@ function initializeModelManager() {
       if (requested) {
         panel.append(el("div", m.file === requested.file ? "Requested by workflow" : "Requested by workflow · " + m.file, "mm-hint"),
           assetRow(requested, true, false, m));
-        if (!m.bindings?.length && ["installed","unverified"].includes(requested.local.state)) panel.append(el("p", "Reselect the installed file in this loader.", "mm-hint mm-warning"));
+        if (!m.fixed_layout && !m.bindings?.length && ["installed","unverified"].includes(requested.local.state)) panel.append(el("p", "Reselect the installed file in this loader.", "mm-hint mm-warning"));
       } else {
         panel.append(el("p", "Requested file unavailable in catalogue · " + m.file, "mm-hint mm-warning"));
       }
