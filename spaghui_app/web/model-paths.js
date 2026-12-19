@@ -17,8 +17,14 @@
     const response = await fetch(url, data === undefined ? undefined : {
       method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data),
     });
-    const result = await response.json();
-    if (!response.ok) throw new Error(result.error || "Model directory request failed.");
+    const failure = "Model directory request failed" +
+      (response.status ? " (HTTP " + response.status + (response.statusText ? " " + response.statusText : "") + ")" : "");
+    let result;
+    try { result = await response.json(); }
+    catch {
+      throw new Error(response.ok ? "Model directory returned an invalid response. Refresh and retry." : failure);
+    }
+    if (!response.ok) throw new Error(result?.error || failure);
     return result;
   }
   const message = make("p", "", "hint model-paths-message");
@@ -107,3 +113,6 @@
   }
   load();
 })();
+
+// The native model manager shares the existing model library and toolbar.
+import("/model-manager.js").catch(error => console.error("Model Manager:", error));

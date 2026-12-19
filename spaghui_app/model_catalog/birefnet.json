@@ -1,0 +1,52 @@
+{
+  "id": "birefnet",
+  "title": "BiRefNet",
+  "category": "Segmentation",
+  "assets": [
+    {
+      "id": "biref",
+      "folder": "BiRefNet",
+      "file": "BiRefNet-HR.safetensors",
+      "source": "https://huggingface.co/ZhengPeng7/BiRefNet_HR",
+      "url": "https://huggingface.co/ZhengPeng7/BiRefNet_HR/resolve/a7a562f6fd16021180f2f4348f4de003a2d3d1e1/model.safetensors",
+      "license": "See publisher terms",
+      "bytes": 444473596,
+      "sha256": "9d678bafec0b0019fbb073b7fd02f05ede25dc4b15254f23b2fb0be333200c0d",
+      "publisher": "ZhengPeng7",
+      "workflow_group": "BiRefNet"
+    },
+    {
+      "id": "bireflite",
+      "folder": "BiRefNet",
+      "file": "BiRefNet-Lite.safetensors",
+      "source": "https://huggingface.co/ZhengPeng7/BiRefNet_lite",
+      "url": "https://huggingface.co/ZhengPeng7/BiRefNet_lite/resolve/aa62cd87eafb9cc43056d08ef3615a14628b831d/model.safetensors",
+      "license": "MIT",
+      "publisher": "ZhengPeng7",
+      "sha256": "4417d89795250e698c3cb0ae8df15743810065f646f48a694fdfa7ca052d0815",
+      "bytes": 177634392,
+      "workflow_group": "BiRefNet"
+    }
+  ],
+  "bundles": [
+    {
+      "id": "birefnet-hr",
+      "title": "High resolution",
+      "assets": [
+        "biref"
+      ]
+    },
+    {
+      "id": "bireflite-bundle",
+      "title": "Lite",
+      "assets": [
+        "bireflite"
+      ]
+    }
+  ],
+  "workflow_fields": {
+    "birefnet": {
+      "path": "BiRefNet"
+    }
+  }
+}

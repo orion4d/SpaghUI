@@ -1,0 +1,185 @@
+{
+  "id": "moss",
+  "title": "MOSS Image",
+  "category": "Image",
+  "assets": [
+    {
+      "id": "moss",
+      "folder": "diffusion_models",
+      "file": "moss_image_sft_int8_convrot.safetensors",
+      "source": "https://huggingface.co/Comfy-Org/MOSS-Image",
+      "url": "https://huggingface.co/Comfy-Org/MOSS-Image/resolve/2929efe3cdd506c0a430bcfca70a9a8d805cc095/diffusion_models/moss_image_sft_int8_convrot.safetensors",
+      "license": "See publisher terms",
+      "bytes": 5413698958,
+      "sha256": "b4d1475bc7eeffd7b809e82ea13a1fba1fb85c4e18365af3813722faa5c0fe4f",
+      "publisher": "Comfy-Org",
+      "workflow_group": "MOSS Image"
+    },
+    {
+      "id": "moss_image_color_depth_control",
+      "folder": "loras",
+      "file": "moss_image_color_depth_control.safetensors",
+      "source": "https://huggingface.co/Comfy-Org/MOSS-Image",
+      "url": "https://huggingface.co/Comfy-Org/MOSS-Image/resolve/2929efe3cdd506c0a430bcfca70a9a8d805cc095/loras/moss_image_color_depth_control.safetensors",
+      "license": "See publisher terms",
+      "bytes": 313063368,
+      "sha256": "e5c0c3efd05e4269207a39de6005798f14c90c6687c89c54eaffe4b76c43a763",
+      "publisher": "Comfy-Org"
+    },
+    {
+      "id": "moss_image_edit_lora_rank_64_bf16",
+      "folder": "loras",
+      "file": "moss_image_edit_lora_rank_64_bf16.safetensors",
+      "source": "https://huggingface.co/Comfy-Org/MOSS-Image",
+      "url": "https://huggingface.co/Comfy-Org/MOSS-Image/resolve/2929efe3cdd506c0a430bcfca70a9a8d805cc095/loras/moss_image_edit_lora_rank_64_bf16.safetensors",
+      "license": "See publisher terms",
+      "bytes": 297382216,
+      "sha256": "17a48b8c605dcffdedb92a2b887d18cf316505be90802717669fb6556098dcdf",
+      "publisher": "Comfy-Org"
+    },
+    {
+      "id": "qwen35",
+      "folder": "text_encoders",
+      "file": "qwen3.5_9b_w4a8_gptq.safetensors",
+      "source": "https://huggingface.co/Comfy-Org/Qwen3.5",
+      "url": "https://huggingface.co/Comfy-Org/Qwen3.5/resolve/a3f61d217d07c6936174625ce5d06e6079e9393e/text_encoders/qwen3.5_9b_w4a8_gptq.safetensors",
+      "license": "See publisher terms",
+      "bytes": 7343591088,
+      "sha256": "4cc6a1543ad2061806da46f35f90cadb4801dcba246c44782cf42ec0feb6407c",
+      "publisher": "Comfy-Org",
+      "format": "INT4 W4A8",
+      "workflow_group": "Qwen3.5 9B"
+    },
+    {
+      "id": "fluxsmall",
+      "folder": "vae",
+      "file": "flux2-vae_small.safetensors",
+      "source": "https://huggingface.co/Comfy-Org/MOSS-Image",
+      "url": "https://huggingface.co/Comfy-Org/MOSS-Image/resolve/2929efe3cdd506c0a430bcfca70a9a8d805cc095/vae/flux2-vae_small.safetensors",
+      "license": "See publisher terms",
+      "bytes": 249521340,
+      "sha256": "d8d52ba036475f5fb07c8b435e176d3d97ebfa82f0d1a1c317f9cc1e25bd013b",
+      "publisher": "Comfy-Org"
+    },
+    {
+      "id": "mossbasebf16",
+      "folder": "diffusion_models",
+      "file": "moss_image_base_bf16.safetensors",
+      "source": "https://huggingface.co/Comfy-Org/MOSS-Image",
+      "url": "https://huggingface.co/Comfy-Org/MOSS-Image/resolve/330fac27a6451e99791f45ae285d7c2f9f566fa2/diffusion_models/moss_image_base_bf16.safetensors",
+      "license": "Apache-2.0",
+      "publisher": "Comfy-Org",
+      "sha256": "cacd158728a1fb9e57c408a922b54752ec71fceb566b3821269927964e62b41f",
+      "bytes": 10164655808,
+      "workflow_group": "MOSS Image"
+    },
+    {
+      "id": "mossbaseint8",
+      "folder": "diffusion_models",
+      "file": "moss_image_base_int8_convrot.safetensors",
+      "source": "https://huggingface.co/Comfy-Org/MOSS-Image",
+      "url": "https://huggingface.co/Comfy-Org/MOSS-Image/resolve/ee0804c4049fa6e33069d5652ed1448397056f98/diffusion_models/moss_image_base_int8_convrot.safetensors",
+      "license": "Apache-2.0",
+      "publisher": "Comfy-Org",
+      "sha256": "f601c1e1161915fb3fea003da0c1782e374dd960fbb3978bc0e4e3fa1f2d8e6f",
+      "bytes": 5413698958,
+      "workflow_group": "MOSS Image"
+    },
+    {
+      "id": "mosssftbf16",
+      "folder": "diffusion_models",
+      "file": "moss_image_sft_bf16.safetensors",
+      "source": "https://huggingface.co/Comfy-Org/MOSS-Image",
+      "url": "https://huggingface.co/Comfy-Org/MOSS-Image/resolve/82920903fb96adfcc6f6f406c2a0287baf1846cd/diffusion_models/moss_image_sft_bf16.safetensors",
+      "license": "Apache-2.0",
+      "publisher": "Comfy-Org",
+      "sha256": "f96738d8116d78b7316b57c663d8c98591ddafab7488f48e3099b7655e34ab6f",
+      "bytes": 10164655808,
+      "workflow_group": "MOSS Image"
+    },
+    {
+      "id": "qwen35bf16",
+      "folder": "text_encoders",
+      "file": "qwen3.5_9b_bf16.safetensors",
+      "source": "https://huggingface.co/Comfy-Org/Qwen3.5",
+      "url": "https://huggingface.co/Comfy-Org/Qwen3.5/resolve/61af6fc86954cfd8e474153b52130f1aca0f5792/text_encoders/qwen3.5_9b_bf16.safetensors",
+      "license": "See publisher terms",
+      "publisher": "Comfy-Org",
+      "sha256": "7e6e9f08d598f829cb940e60ac0c698e1f1c27a47daffd7e598cd78c78b4cc53",
+      "bytes": 19306312328,
+      "workflow_group": "Qwen3.5 9B"
+    },
+    {
+      "id": "qwen35int8",
+      "folder": "text_encoders",
+      "file": "qwen3.5_9b_int8_convrot.safetensors",
+      "source": "https://huggingface.co/Comfy-Org/Qwen3.5",
+      "url": "https://huggingface.co/Comfy-Org/Qwen3.5/resolve/61af6fc86954cfd8e474153b52130f1aca0f5792/text_encoders/qwen3.5_9b_int8_convrot.safetensors",
+      "license": "See publisher terms",
+      "publisher": "Comfy-Org",
+      "sha256": "32e3787472f708fa5f83624acbf5ef23f7fc89c439e05065ea57cfe5a97f025a",
+      "bytes": 9748121532,
+      "workflow_group": "Qwen3.5 9B"
+    },
+    {
+      "id": "mosssftnvfp4",
+      "folder": "diffusion_models",
+      "file": "moss_image_sft_nvfp4.safetensors",
+      "source": "https://huggingface.co/BennyDaBall/MOSS-Image-SFT-NVFP4",
+      "url": "https://huggingface.co/BennyDaBall/MOSS-Image-SFT-NVFP4/resolve/41c2643f0c6e61fcd054cfb2f299008d517a5ecb/moss_image_sft_nvfp4.safetensors",
+      "license": "Apache-2.0",
+      "publisher": "BennyDaBall",
+      "sha256": "568bf59a7fcc14c4eb516be9c23aebdf0b4f104f73f4772674a4deb215688d70",
+      "bytes": 4486106614,
+      "format": "NVFP4 / INT8 ConvRot / BF16",
+      "workflow_group": "MOSS Image"
+    }
+  ],
+  "bundles": [
+    {
+      "id": "moss-sft",
+      "title": "SFT INT8",
+      "assets": [
+        "moss",
+        "qwen35",
+        "fluxsmall"
+      ]
+    },
+    {
+      "id": "mossbasebf16-bundle",
+      "title": "Base BF16",
+      "assets": [
+        "mossbasebf16",
+        "qwen35",
+        "fluxsmall"
+      ]
+    },
+    {
+      "id": "mossbaseint8-bundle",
+      "title": "Base INT8 ConvRot",
+      "assets": [
+        "mossbaseint8",
+        "qwen35",
+        "fluxsmall"
+      ]
+    },
+    {
+      "id": "mosssftbf16-bundle",
+      "title": "SFT BF16",
+      "assets": [
+        "mosssftbf16",
+        "qwen35",
+        "fluxsmall"
+      ]
+    },
+    {
+      "id": "mosssftnvfp4-bundle",
+      "title": "SFT NVFP4 mixed",
+      "assets": [
+        "mosssftnvfp4",
+        "qwen35",
+        "fluxsmall"
+      ]
+    }
+  ]
+}

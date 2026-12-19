@@ -40,6 +40,7 @@ from media_files import save_upload_stream, temporary_exports
 from nodes import NODE_PACKAGES, Node, discover, english_label
 import node_extensions
 from spaghui_app.custom_nodes_manager import CustomNodesManager
+from spaghui_app.model_manager import ModelManager
 from spaghui_app.registry_browser import RegistryBrowser
 from spaghui_app.pack_installer import PackInstaller, list_versions, repo_parts
 from spaghui_app.pack_versions import ReleaseCache
@@ -68,6 +69,7 @@ WORKFLOWS = ROOT / "workflow"
 TMP = ROOT / "tmp"
 CATALOG = discover()
 CUSTOM_NODES = CustomNodesManager(ROOT)
+MODEL_DOWNLOADS = ModelManager(ROOT)
 REGISTRY_BROWSER = RegistryBrowser(ROOT)
 PACK_INSTALLER = PackInstaller(CUSTOM_NODES, REGISTRY_BROWSER)
 RELEASE_CACHE = ReleaseCache(ROOT, list_versions, lambda url: "https://github.com/" + "/".join(repo_parts(url)))
@@ -119,7 +121,7 @@ RUNS = Runs()
 INSTALL_GATE = threading.Lock()
 def update_jobs_busy():
     state = RUNS.queue_status()
-    return bool(state["active"] or state["pending"] or PACK_INSTALLER.status()["state"] == "running")
+    return bool(state["active"] or state["pending"] or PACK_INSTALLER.status()["state"] == "running" or MODEL_DOWNLOADS.busy())
 UPDATES = UpdateManager(ROOT, is_busy=update_jobs_busy)
 RUN_ROUTE = re.compile(r"/api/runs/([a-f0-9]{32})(?:/(pause|resume|stop|result/((?:[a-zA-Z0-9_-]{1,48}/){0,8}[a-zA-Z0-9_-]{1,48})))?")
 AUDIO_PREVIEW_ROUTE = re.compile(rf"/api/audio/({UPLOAD_ID.pattern})/preview")
@@ -254,6 +256,10 @@ def model_path(kind, name):
     if path.parent != directory or not path.is_file():
         raise ValueError(f"File {name} was not found in the selected {spec.name} directory.")
     return path
+
+
+MODEL_DOWNLOADS.engine_types = tuple(MODEL_FORMATS)
+MODEL_DOWNLOADS.engine_path = model_path
 
 
 def node_type(node):
@@ -1305,6 +1311,21 @@ class Handler(BaseHTTPRequestHandler):
 
         address = urlsplit(self.path)
         path = address.path
+        if path.startswith("/api/model-manager/"):
+            try:
+                operation = path.rsplit("/", 1)[-1]
+                handlers = {"catalog": MODEL_DOWNLOADS.catalogue, "status": MODEL_DOWNLOADS.status,
+                            "installed": MODEL_DOWNLOADS.inventory}
+                if operation not in handlers:
+                    self.json(404, {"error": "Unknown model manager operation."})
+                elif operation == "status":
+                    since = address.query.removeprefix("since=") if address.query.startswith("since=") else None
+                    self.json(200, MODEL_DOWNLOADS.status(since))
+                else:
+                    self.json(200, handlers[operation]())
+            except (ValueError, OSError, RuntimeError) as exc:
+                self.json(400, {"error": str(exc)[:500]})
+            return
         if path == "/api/model-paths":
             try:
                 self.json(200, model_paths.status(COMPONENT_FOLDERS.values()))
@@ -1521,6 +1542,8 @@ class Handler(BaseHTTPRequestHandler):
             "/logonode.svg": ("logonode.svg", "image/svg+xml"),
             "/": ("index.html", "text/html; charset=utf-8"),
             "/app.js": ("app.js", "text/javascript; charset=utf-8"),
+            "/model-manager.js": ("model-manager.js", JS_MIME),
+            "/model-manager.css": ("model-manager.css", "text/css; charset=utf-8"),
             "/model-paths.js": ("model-paths.js", JS_MIME),
             "/model-paths.css": ("model-paths.css", "text/css; charset=utf-8"),
             "/custom-nodes-manager.js": ("custom-nodes-manager.js", JS_MIME),
@@ -1545,11 +1568,45 @@ class Handler(BaseHTTPRequestHandler):
         except ValueError as exc:
             self.json(409, {"error": str(exc)})
 
+    def remove_model(self, payload):
+        prepared = MODEL_DOWNLOADS.prepare_removal(payload)
+        # Keep renders and model path changes out of the commit. The installer
+        # sees the reservation via busy(), so its gate need not span NAS I/O.
+        if not RUN_LOCK.acquire(blocking=False):
+            raise ValueError("Finish the current workflow before removing a model.")
+        try:
+            with INSTALL_GATE:
+                state = RUNS.queue_status()
+                if state["active"] or state["pending"] or PACK_INSTALLER.status()["state"] == "running":
+                    raise ValueError("Finish queued workflows or pack installation before removing a model.")
+                MODEL_DOWNLOADS.reserve_removal(prepared)
+            return MODEL_DOWNLOADS.finish_removal(prepared)
+        finally:
+            RUN_LOCK.release()
+
     def handle_post(self):
         try:
             self.check_host()
             path = urlsplit(self.path).path
             length = int(self.headers.get("Content-Length", 0))
+            if path.startswith("/api/model-manager/"):
+                if self.headers.get_content_type() != "application/json" or not 0 < length <= 2 * 1024 * 1024:
+                    raise ValueError("Invalid model manager request.")
+                payload = json.loads(self.rfile.read(length))
+                if not isinstance(payload, dict):
+                    raise ValueError("Invalid model manager payload.")
+                handlers = {"enqueue": MODEL_DOWNLOADS.enqueue, "action": MODEL_DOWNLOADS.action,
+                            "token": MODEL_DOWNLOADS.configure_token, "workflow": MODEL_DOWNLOADS.workflow,
+                            "size": MODEL_DOWNLOADS.lookup, "remove": self.remove_model}
+                operation = path.rsplit("/", 1)[-1]
+                if operation not in handlers:
+                    self.json(404, {"error": "Unknown model manager operation."})
+                else:
+                    try:
+                        self.json(200, handlers[operation](payload))
+                    except (TypeError, KeyError) as exc:
+                        raise ValueError("Invalid model manager payload.") from exc
+                return
             if path == "/api/mcp":
                 if self.headers.get_content_type() != "application/json" or not 0 < length <= 1024:
                     raise ValueError("Invalid MCP settings request.")
@@ -1712,7 +1769,10 @@ class Handler(BaseHTTPRequestHandler):
                     try:
                         if update_jobs_busy():
                             raise ValueError("Finish current workflows or installation before changing model paths.")
-                        self.json(200, model_paths.save_settings(payload, COMPONENT_FOLDERS.values()))
+                        with MODEL_DOWNLOADS.lock:
+                            if MODEL_DOWNLOADS.has_pending():
+                                raise ValueError("Finish or cancel pending model downloads before changing model paths.")
+                            self.json(200, model_paths.save_settings(payload, COMPONENT_FOLDERS.values()))
                     finally:
                         RUN_LOCK.release()
                 return
@@ -1726,9 +1786,15 @@ class Handler(BaseHTTPRequestHandler):
                 raw = payload.get("path")
                 if folder is None or not isinstance(raw, str):
                     raise ValueError("Invalid checkpoint selection.")
-                candidate = Path(raw).expanduser()
-                absolute = candidate.is_absolute()
-                selected_file = model_paths.resolve_model(folder, raw) if raw.strip() else None
+                try:
+                    candidate = Path(raw).expanduser()
+                    absolute = candidate.is_absolute()
+                    selected_file = model_paths.resolve_model(folder, raw) if raw.strip() else None
+                except (OSError, ValueError, RuntimeError):
+                    # An invalid imported path must not disable the picker.
+                    # Never resolve a parent traversal or change a saved selection.
+                    selected_file = None
+                    absolute = False
                 initial = selected_file.parent if selected_file and selected_file.is_file() else model_paths.preferred_directory(folder)
                 if path.endswith("/pick"):
                     label = "VAE" if payload["kind"] == "vae" else "Model"

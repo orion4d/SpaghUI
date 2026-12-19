@@ -1,0 +1,195 @@
+{
+  "id": "wan",
+  "title": "Wan 2.2",
+  "category": "Video",
+  "assets": [
+    {
+      "id": "wan5bfp16",
+      "folder": "diffusion_models",
+      "file": "wan2.2_ti2v_5B_fp16.safetensors",
+      "source": "https://huggingface.co/Comfy-Org/Wan-2.2",
+      "url": "https://huggingface.co/Comfy-Org/Wan-2.2/resolve/5df3a4a3ed0628002308022198249dbbbd045d09/split_files/diffusion_models/wan2.2_ti2v_5B_fp16.safetensors",
+      "license": "Apache-2.0",
+      "bytes": 9999658848,
+      "sha256": "456f901338bd9eadbded3828b819109a9b68e8a525ca5cf8d0049a69fcfeca1e",
+      "publisher": "Comfy-Org",
+      "note": "FP16 requires more memory than INT8.",
+      "workflow_group": "Wan 2.2 TI2V 5B"
+    },
+    {
+      "id": "chronoedit_distill_lora",
+      "folder": "loras",
+      "file": "chronoedit_distill_lora.safetensors",
+      "source": "https://huggingface.co/Comfy-Org/Wan-2.2",
+      "url": "https://huggingface.co/Comfy-Org/Wan-2.2/resolve/5df3a4a3ed0628002308022198249dbbbd045d09/split_files/loras/chronoedit_distill_lora.safetensors",
+      "license": "See publisher terms",
+      "bytes": 375905424,
+      "sha256": "0af09f4b30ffeb8baddb3a18b279707520af89bb16eb9041ad97de432deb24f1",
+      "publisher": "Comfy-Org",
+      "note": "Official adapter for a different Wan variant; not for the supported TI2V 5B checkpoint."
+    },
+    {
+      "id": "wan2.2_animate_14B_relight_lora_bf16",
+      "folder": "loras",
+      "file": "wan2.2_animate_14B_relight_lora_bf16.safetensors",
+      "source": "https://huggingface.co/Comfy-Org/Wan-2.2",
+      "url": "https://huggingface.co/Comfy-Org/Wan-2.2/resolve/5df3a4a3ed0628002308022198249dbbbd045d09/split_files/loras/wan2.2_animate_14B_relight_lora_bf16.safetensors",
+      "license": "See publisher terms",
+      "bytes": 1436673432,
+      "sha256": "5f4b6b9d3bc745a86e7bfd511f3880d90cf59c3bded9584d92c028f583fa74a3",
+      "publisher": "Comfy-Org",
+      "note": "Official adapter for a different Wan variant; not for the supported TI2V 5B checkpoint."
+    },
+    {
+      "id": "wan2.2_i2v_lightx2v_4steps_lora_v1_high_noise",
+      "folder": "loras",
+      "file": "wan2.2_i2v_lightx2v_4steps_lora_v1_high_noise.safetensors",
+      "source": "https://huggingface.co/Comfy-Org/Wan-2.2",
+      "url": "https://huggingface.co/Comfy-Org/Wan-2.2/resolve/5df3a4a3ed0628002308022198249dbbbd045d09/split_files/loras/wan2.2_i2v_lightx2v_4steps_lora_v1_high_noise.safetensors",
+      "license": "See publisher terms",
+      "bytes": 1226977424,
+      "sha256": "d176c808d6fc461999b68e321efcb7501b20b8c3797523ed0df14f7d1deff11e",
+      "publisher": "Comfy-Org",
+      "note": "Official adapter for a different Wan variant; not for the supported TI2V 5B checkpoint."
+    },
+    {
+      "id": "wan2.2_i2v_lightx2v_4steps_lora_v1_low_noise",
+      "folder": "loras",
+      "file": "wan2.2_i2v_lightx2v_4steps_lora_v1_low_noise.safetensors",
+      "source": "https://huggingface.co/Comfy-Org/Wan-2.2",
+      "url": "https://huggingface.co/Comfy-Org/Wan-2.2/resolve/5df3a4a3ed0628002308022198249dbbbd045d09/split_files/loras/wan2.2_i2v_lightx2v_4steps_lora_v1_low_noise.safetensors",
+      "license": "See publisher terms",
+      "bytes": 1226977424,
+      "sha256": "024f21de095bc8fad9809ded3e9e49a2e170dcf27075da8145ba7d60d8aab7f9",
+      "publisher": "Comfy-Org",
+      "note": "Official adapter for a different Wan variant; not for the supported TI2V 5B checkpoint."
+    },
+    {
+      "id": "wan2.2_t2v_lightx2v_4steps_lora_v1.1_high_noise",
+      "folder": "loras",
+      "file": "wan2.2_t2v_lightx2v_4steps_lora_v1.1_high_noise.safetensors",
+      "source": "https://huggingface.co/Comfy-Org/Wan-2.2",
+      "url": "https://huggingface.co/Comfy-Org/Wan-2.2/resolve/5df3a4a3ed0628002308022198249dbbbd045d09/split_files/loras/wan2.2_t2v_lightx2v_4steps_lora_v1.1_high_noise.safetensors",
+      "license": "See publisher terms",
+      "bytes": 1226977424,
+      "sha256": "698321cb86bd30c4af06c9b84e656a1048c8cb54e06d50694536fb5de37fde41",
+      "publisher": "Comfy-Org",
+      "note": "Official adapter for a different Wan variant; not for the supported TI2V 5B checkpoint."
+    },
+    {
+      "id": "wan2.2_t2v_lightx2v_4steps_lora_v1.1_low_noise",
+      "folder": "loras",
+      "file": "wan2.2_t2v_lightx2v_4steps_lora_v1.1_low_noise.safetensors",
+      "source": "https://huggingface.co/Comfy-Org/Wan-2.2",
+      "url": "https://huggingface.co/Comfy-Org/Wan-2.2/resolve/5df3a4a3ed0628002308022198249dbbbd045d09/split_files/loras/wan2.2_t2v_lightx2v_4steps_lora_v1.1_low_noise.safetensors",
+      "license": "See publisher terms",
+      "bytes": 1226977424,
+      "sha256": "ec95216e614b3c132c11bfb387b11feedf62163150ccc9068bca8a189771e75a",
+      "publisher": "Comfy-Org",
+      "note": "Official adapter for a different Wan variant; not for the supported TI2V 5B checkpoint."
+    },
+    {
+      "id": "umt5",
+      "folder": "text_encoders",
+      "file": "umt5_xxl_int8_convrot.safetensors",
+      "source": "https://huggingface.co/Comfy-Org/Wan-2.2",
+      "url": "https://huggingface.co/Comfy-Org/Wan-2.2/resolve/5df3a4a3ed0628002308022198249dbbbd045d09/split_files/text_encoders/umt5_xxl_int8_convrot.safetensors",
+      "license": "Apache-2.0",
+      "bytes": 5690749617,
+      "sha256": "79e9ab4946df522669350682a59efd9d9cf4f5db84b2e6f7e4e56d3647247c57",
+      "publisher": "Comfy-Org",
+      "workflow_group": "UMT5 XXL"
+    },
+    {
+      "id": "wanvae",
+      "folder": "vae",
+      "file": "wan2.2_vae.safetensors",
+      "source": "https://huggingface.co/Comfy-Org/Wan-2.2",
+      "url": "https://huggingface.co/Comfy-Org/Wan-2.2/resolve/c4f60d30c55a624e35427060fdd217579a6c1d77/split_files/vae/wan2.2_vae.safetensors",
+      "license": "See publisher terms",
+      "bytes": 1409400960,
+      "sha256": "e40321bd36b9709991dae2530eb4ac303dd168276980d3e9bc4b6e2b75fed156",
+      "publisher": "Comfy-Org"
+    },
+    {
+      "id": "umt5fp16",
+      "folder": "text_encoders",
+      "file": "umt5_xxl_fp16.safetensors",
+      "source": "https://huggingface.co/Comfy-Org/Wan-2.2",
+      "url": "https://huggingface.co/Comfy-Org/Wan-2.2/resolve/ebf0081c99248f9ff7d9ef6813a8c61cbf8dd093/split_files/text_encoders/umt5_xxl_fp16.safetensors",
+      "license": "Apache-2.0",
+      "publisher": "Comfy-Org",
+      "sha256": "7b8850f1961e1cf8a77cca4c964a358d303f490833c6c087d0cff4b2f99db2af",
+      "bytes": 11366399385,
+      "workflow_group": "UMT5 XXL"
+    },
+    {
+      "id": "umt5fp8",
+      "folder": "text_encoders",
+      "file": "umt5_xxl_fp8_e4m3fn_scaled.safetensors",
+      "source": "https://huggingface.co/Comfy-Org/Wan-2.2",
+      "url": "https://huggingface.co/Comfy-Org/Wan-2.2/resolve/ebf0081c99248f9ff7d9ef6813a8c61cbf8dd093/split_files/text_encoders/umt5_xxl_fp8_e4m3fn_scaled.safetensors",
+      "license": "Apache-2.0",
+      "publisher": "Comfy-Org",
+      "sha256": "c3355d30191f1f066b26d93fba017ae9809dce6c627dda5f6a66eaa651204f68",
+      "bytes": 6735906897,
+      "workflow_group": "UMT5 XXL"
+    },
+    {
+      "id": "wan5bint8",
+      "folder": "diffusion_models",
+      "file": "wan2.2-ti2v-5B-int8-lean-Convrot.safetensors",
+      "source": "https://huggingface.co/DmitryDB/Wan-2.2-ComfyUI-Quants",
+      "url": "https://huggingface.co/DmitryDB/Wan-2.2-ComfyUI-Quants/resolve/a7097b312c83458f9f6eb55ee2a7551240869ad0/diffusion_models/wan2.2-ti2v-5B-int8-lean-Convrot.safetensors",
+      "license": "See publisher terms",
+      "publisher": "DmitryDB",
+      "sha256": "dc3706787458509697df05f1ce30966aee9b270cc59a39b10fb4fc687383ff17",
+      "bytes": 5097440552,
+      "workflow_group": "Wan 2.2 TI2V 5B",
+      "suggest_for": [
+        "wan2.2_ti2v_5B_int8_convrot-bf16 rotations.safetensors"
+      ]
+    },
+    {
+      "id": "wanfastbf16",
+      "folder": "diffusion_models",
+      "file": "Wan2_2-TI2V-5B-FastWanFullAttn_bf16.safetensors",
+      "source": "https://huggingface.co/Kijai/WanVideo_comfy",
+      "url": "https://huggingface.co/Kijai/WanVideo_comfy/resolve/09dd217e6a67a200071e503d6200ae96d3d8fa9d/FastWan/Wan2_2-TI2V-5B-FastWanFullAttn_bf16.safetensors",
+      "license": "See publisher terms",
+      "publisher": "Kijai",
+      "sha256": "5f464f043fab64d43e61d6ee162316a445209c066027c4d8082d265b74ecd328",
+      "bytes": 9999659744,
+      "workflow_group": "Wan 2.2 TI2V 5B"
+    }
+  ],
+  "bundles": [
+    {
+      "id": "wan-comfy",
+      "title": "TI2V 5B FP16",
+      "assets": [
+        "wan5bfp16",
+        "umt5",
+        "wanvae"
+      ]
+    },
+    {
+      "id": "wan5bint8-bundle",
+      "title": "TI2V 5B INT8 ConvRot",
+      "assets": [
+        "wan5bint8",
+        "umt5",
+        "wanvae"
+      ]
+    },
+    {
+      "id": "wanfastbf16-bundle",
+      "title": "TI2V 5B FastWan Full Attention BF16",
+      "assets": [
+        "wanfastbf16",
+        "umt5",
+        "wanvae"
+      ]
+    }
+  ]
+}
