@@ -26,6 +26,7 @@ const samePort = (first, second) => first?.node === second?.node && first?.port 
 const nodeMime = "application/x-orion4d-node";
 const workflowMime = "application/x-orion4d-workflow";
 const assetUploads = new WeakMap();
+const fileUploads = new WeakMap();
 const thumbnails = new WeakMap();
 let checkpointLists = new WeakMap();
 window.addEventListener("spaghui:model-paths-changed", () => {
@@ -1112,6 +1113,7 @@ function renderLoraStack(node) {
 }
 
 async function importImage(node, file, tab = activeTab) {
+  if (!file && assetUploads.has(node)) return;
   const token = {};
   assetUploads.set(node, token);
   const isCurrent = () => tabHasNode(tab, node) &&
@@ -2175,7 +2177,7 @@ function renderFields(host, body) {
       controls.append(row);
       continue;
     }
-    const field = element("label", "field-control");
+    const field = element(kind === "file" ? "div" : "label", "field-control");
     field.append(element("span", "", label));
     const value = () => Object.hasOwn(params, key) ? params[key] : fallback;
     if (kind === "file") {
@@ -2185,23 +2187,45 @@ function renderFields(host, body) {
       picker.type = "file";
       picker.accept = spec.accept ?? "";
       picker.hidden = true;
-      const caption = node.params[`${key}_label`] || "Choose…";
-      const open = button(caption, () => picker.click(), "file-select");
-      open.disabled = Boolean(node.inputs[key]);
+      const types = picker.accept.toLowerCase().split(",").map(type => type.trim());
+      const video = !audio && types.every(type =>
+        ["video/*", ".mp4", ".mov", ".mkv", ".webm", ".avi", ".m4v"].includes(type));
+      const restricted = video && !types.includes("video/*");
+      const nativeUrl = audio ? "/api/audio/pick" : video ? "/api/video/pick" : null;
+      const caption = node.params[`${key}_label`] || (nativeUrl ? "Browse…" : "Choose…");
+      const open = button(caption, () => nativeUrl ? importFile() : picker.click(), "file-select");
       open.title = caption;
-      picker.addEventListener("change", async () => {
-        const file = picker.files[0];
-        if (!file) return;
-        open.disabled = true;
+      open.setAttribute("aria-label", `${label} · ${caption}`);
+      const upload = nativeUrl && iconButton("Upload from browser", "M12 16V3m-5 5 5-5 5 5M4 15v5h16v-5",
+        () => picker.click(), "media-upload");
+      function setBusy(busy) {
+        open.disabled = busy || Boolean(node.inputs[key]);
+        if (upload) upload.disabled = open.disabled;
+      }
+      async function importFile(file) {
+        if (node.inputs[key] || !tabHasNode(tab, node)) return;
+        const pending = fileUploads.get(node) ?? new Map();
+        fileUploads.set(node, pending);
+        if (pending.has(key)) return;
+        const controls = new Map([[open, setBusy]]);
+        pending.set(key, controls);
+        const current = () => tabHasNode(tab, node) && !node.inputs[key];
+        setBusy(true);
         try {
-          const response = await request(audio ? "/api/audio" : "/api/files", {method: "POST", headers: {
-            "Content-Type": "application/octet-stream", "X-File-Name": encodeURIComponent(file.name)
-          }, body: file});
-          const { key: uploaded } = await response.json();
-          if (!tabHasNode(tab, node)) return;
+          if (restricted && file && !types.some(ext => file.name.toLowerCase().endsWith(ext))) {
+            throw new Error(`Choose a video file with one of these extensions: ${types.join(", ")}.`);
+          }
+          const headers = restricted ? {"X-Video-Extensions": types.join(",")} : {};
+          const response = file ? await request(audio ? "/api/audio" : "/api/files", {
+            method: "POST", headers: {
+              "Content-Type": "application/octet-stream", "X-File-Name": encodeURIComponent(file.name)
+            }, body: file
+          }) : await request(nativeUrl, {method: "POST", headers});
+          const { key: uploaded, label = file?.name } = await response.json();
+          if (!uploaded || !current()) return;
           const before = snapshot(tab);
           node.params[key] = uploaded;
-          node.params[`${key}_label`] = file.name;
+          node.params[`${key}_label`] = label;
           if ((alias || audio) && tab === activeTab && nodeById(host.id) === host) invalidateDownstream([host.id]);
           recordChange(before, tab);
           if (tab === activeTab) {
@@ -2209,13 +2233,32 @@ function renderFields(host, body) {
             if (alias || audio) updateViewer(tab);
           }
         } catch (error) {
-          notice(error.message, true);
+          if (current()) notice(error.message, true);
         } finally {
-          open.disabled = false;
-          picker.value = "";
+          pending.delete(key);
+          for (const refresh of controls.values()) refresh(false);
         }
+      }
+      // A graph redraw recreates buttons while the native dialog may still be open.
+      const inFlight = fileUploads.get(node)?.get(key);
+      if (inFlight) {
+        for (const button of inFlight.keys()) if (!button.isConnected) inFlight.delete(button);
+        inFlight.set(open, setBusy);
+      }
+      setBusy(Boolean(inFlight));
+      picker.addEventListener("change", () => {
+        const file = picker.files[0];
+        picker.value = "";
+        if (file) importFile(file);
       });
-      field.append(open, picker);
+      if (upload) {
+        field.classList.add("media-file");
+        const actions = element("div", "media-file-actions");
+        actions.append(open, upload);
+        field.append(actions, picker);
+      } else {
+        field.append(open, picker);
+      }
       if (!alias && def.ports.some(([port]) => key === port)) row.append(renderPin(node, key, label, false));
       row.append(field);
       controls.append(row);

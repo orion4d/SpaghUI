@@ -20,6 +20,14 @@ if __name__ == "__main__":
             path = filedialog.askopenfilename(
                 **options, filetypes=[("Images", "*.png *.jpg *.jpeg *.webp *.tif *.tiff *.bmp *.gif *.avif"),
                                       ("All files", "*.*")])
+        elif mode in ("audio", "video"):
+            patterns = sys.argv[4]
+            if sys.platform != "win32":
+                patterns += " " + patterns.upper()
+            filters = [(mode.title() + " files", patterns)]
+            if mode == "audio":
+                filters.append(("All files", "*.*"))
+            path = filedialog.askopenfilename(**options, filetypes=filters)
         elif mode == "checkpoint":
             path = filedialog.askopenfilename(**options, filetypes=[("Safetensors checkpoints", "*.safetensors")])
         else:
