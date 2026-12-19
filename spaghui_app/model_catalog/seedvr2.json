@@ -1,0 +1,100 @@
+{
+  "id": "seedvr2",
+  "title": "SeedVR2",
+  "category": "Upscale",
+  "assets": [
+    {
+      "id": "seed",
+      "folder": "diffusion_models",
+      "file": "seedvr2_7b_int8_convrot.safetensors",
+      "source": "https://huggingface.co/Comfy-Org/SeedVR2",
+      "url": "https://huggingface.co/Comfy-Org/SeedVR2/resolve/fd585fd4dba2c163d2b644a491d0e8e2563e65d1/diffusion_models/seedvr2_7b_int8_convrot.safetensors",
+      "license": "See publisher terms",
+      "bytes": 8334897976,
+      "sha256": "5aa0d25fc9d35e449b659d0c9a5dcb22e2a4fa04032101b95a39da42b32c1be6",
+      "publisher": "Comfy-Org",
+      "workflow_group": "SeedVR2 7B"
+    },
+    {
+      "id": "seedvae",
+      "folder": "vae",
+      "file": "seedvr2_ema_vae_fp16.safetensors",
+      "source": "https://huggingface.co/Comfy-Org/SeedVR2",
+      "url": "https://huggingface.co/Comfy-Org/SeedVR2/resolve/673340c8a66db62b84e4099def7d01d337ae12dc/vae/seedvr2_ema_vae_fp16.safetensors",
+      "license": "See publisher terms",
+      "bytes": 501324814,
+      "sha256": "20678548f420d98d26f11442d3528f8b8c94e57ee046ef93dbb7633da8612ca1",
+      "publisher": "Comfy-Org"
+    },
+    {
+      "id": "seed7fp16",
+      "folder": "diffusion_models",
+      "file": "seedvr2_7b_fp16.safetensors",
+      "source": "https://huggingface.co/Comfy-Org/SeedVR2",
+      "url": "https://huggingface.co/Comfy-Org/SeedVR2/resolve/a457bf495efbd40ea92f699f7d2b5d2febeca176/diffusion_models/seedvr2_7b_fp16.safetensors",
+      "license": "See publisher terms",
+      "publisher": "Comfy-Org",
+      "sha256": "2742ca6fee63bc5cc1773f426dd4b07b78cad27f51c9ea5cd42b035e6b592252",
+      "bytes": 16480583960,
+      "workflow_group": "SeedVR2 7B"
+    },
+    {
+      "id": "seedsharpfp16",
+      "folder": "diffusion_models",
+      "file": "seedvr2_7b_sharp_fp16.safetensors",
+      "source": "https://huggingface.co/Comfy-Org/SeedVR2",
+      "url": "https://huggingface.co/Comfy-Org/SeedVR2/resolve/a457bf495efbd40ea92f699f7d2b5d2febeca176/diffusion_models/seedvr2_7b_sharp_fp16.safetensors",
+      "license": "See publisher terms",
+      "publisher": "Comfy-Org",
+      "sha256": "70823bca54b9c24eeb56e1c452697c7c2a430867e58db0e376c6e260f3a4489d",
+      "bytes": 16480583960,
+      "workflow_group": "SeedVR2 7B"
+    },
+    {
+      "id": "seedsharpint8",
+      "folder": "diffusion_models",
+      "file": "seedvr2_7b_sharp_int8_convrot.safetensors",
+      "source": "https://huggingface.co/Comfy-Org/SeedVR2",
+      "url": "https://huggingface.co/Comfy-Org/SeedVR2/resolve/10f035adc869a5b3ffc466360b869641511c0610/diffusion_models/seedvr2_7b_sharp_int8_convrot.safetensors",
+      "license": "See publisher terms",
+      "publisher": "Comfy-Org",
+      "sha256": "db48be2f1cc7e36b01a2aa529810f5d9c6a971edd29be225cf1b0eb18d51c366",
+      "bytes": 8334897976,
+      "workflow_group": "SeedVR2 7B"
+    }
+  ],
+  "bundles": [
+    {
+      "id": "seedvr2-7b",
+      "title": "7B INT8",
+      "assets": [
+        "seed",
+        "seedvae"
+      ]
+    },
+    {
+      "id": "seed7fp16-bundle",
+      "title": "7B FP16",
+      "assets": [
+        "seed7fp16",
+        "seedvae"
+      ]
+    },
+    {
+      "id": "seedsharpfp16-bundle",
+      "title": "7B Sharp FP16",
+      "assets": [
+        "seedsharpfp16",
+        "seedvae"
+      ]
+    },
+    {
+      "id": "seedsharpint8-bundle",
+      "title": "7B Sharp INT8 ConvRot",
+      "assets": [
+        "seedsharpint8",
+        "seedvae"
+      ]
+    }
+  ]
+}

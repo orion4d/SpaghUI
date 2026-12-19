@@ -1,0 +1,116 @@
+{
+  "id": "ideogram",
+  "title": "Ideogram 4.6",
+  "category": "Image",
+  "assets": [
+    {
+      "id": "ideogram",
+      "folder": "diffusion_models",
+      "file": "ideogram_4.6_int8_convrot.safetensors",
+      "source": "https://huggingface.co/ideogram-ai/Ideogram-4.6-dev-Comfy",
+      "url": "https://huggingface.co/ideogram-ai/Ideogram-4.6-dev-Comfy/resolve/d93b2476272e07ca999f8931ed950b7d8691c2ac/diffusion_models/ideogram_4.6_int8_convrot.safetensors",
+      "license": "Ideogram 4.6 model terms",
+      "gated": true,
+      "publisher": "ideogram-ai",
+      "bytes": 9588217306,
+      "sha256": "065b12b2ccd96cf7a79a89d8bb8bd932e7fd756b24ed249c980d1a712042d5af",
+      "workflow_group": "Ideogram 4.6"
+    },
+    {
+      "id": "magic",
+      "folder": "loras",
+      "file": "qwen3vl_8b_ideogram_4.6_magic_prompt_lora_bf16.safetensors",
+      "source": "https://huggingface.co/ideogram-ai/Ideogram-4.6-dev-Comfy",
+      "url": "https://huggingface.co/ideogram-ai/Ideogram-4.6-dev-Comfy/resolve/d93b2476272e07ca999f8931ed950b7d8691c2ac/loras/qwen3vl_8b_ideogram_4.6_magic_prompt_lora_bf16.safetensors",
+      "license": "Ideogram 4.6 model terms",
+      "gated": true,
+      "publisher": "ideogram-ai",
+      "bytes": 840052936,
+      "sha256": "6619532aa6cd3ee869a5efeb7f808b35fbdf48c0e96e52bcba24fdcedf2670c0"
+    },
+    {
+      "id": "qwen8",
+      "folder": "text_encoders",
+      "file": "qwen3vl_8b_int8_convrot.safetensors",
+      "source": "https://huggingface.co/Comfy-Org/Qwen3-VL",
+      "url": "https://huggingface.co/Comfy-Org/Qwen3-VL/resolve/6676014092425d9eb192d4f2974b5f04d5d6ca02/text_encoders/qwen3vl_8b_int8_convrot.safetensors",
+      "license": "See publisher terms",
+      "bytes": 9350798360,
+      "sha256": "8bfd0f6e12abf2d2d697ecc888e5e90b0d6741d6708f05799f53afa560452e8f",
+      "publisher": "Comfy-Org",
+      "workflow_group": "Qwen3-VL 8B"
+    },
+    {
+      "id": "fluxvae",
+      "folder": "vae",
+      "file": "flux2-vae.safetensors",
+      "source": "https://huggingface.co/Comfy-Org/Flux-2-Dev",
+      "url": "https://huggingface.co/Comfy-Org/Flux-2-Dev/resolve/9630c1b4b6e690497ae0c19bb6b1b35d4ebedcb7/split_files/vae/flux2-vae.safetensors",
+      "license": "See publisher terms",
+      "bytes": 336213556,
+      "sha256": "d64f3a68e1cc4f9f4e29b6e0da38a0204fe9a49f2d4053f0ec1fa1ca02f9c4b5",
+      "publisher": "Comfy-Org"
+    },
+    {
+      "id": "ideogrambf16",
+      "folder": "diffusion_models",
+      "file": "ideogram_4.6_bf16.safetensors",
+      "source": "https://huggingface.co/ideogram-ai/Ideogram-4.6-dev-Comfy",
+      "url": "https://huggingface.co/ideogram-ai/Ideogram-4.6-dev-Comfy/resolve/d4f38f69f28862cd88c9bbe9a65b316218bc1442/diffusion_models/ideogram_4.6_bf16.safetensors",
+      "license": "Ideogram 4.6 model terms",
+      "publisher": "ideogram-ai",
+      "gated": true,
+      "workflow_group": "Ideogram 4.6"
+    },
+    {
+      "id": "qwen8vlbf16",
+      "folder": "text_encoders",
+      "file": "qwen3vl_8b_bf16.safetensors",
+      "source": "https://huggingface.co/Comfy-Org/Qwen3-VL",
+      "url": "https://huggingface.co/Comfy-Org/Qwen3-VL/resolve/3388a7eba0975235cdcfab53e2584662d25ee377/text_encoders/qwen3vl_8b_bf16.safetensors",
+      "license": "See publisher terms",
+      "publisher": "Comfy-Org",
+      "sha256": "68bdc82bc1b66851162ae656225e7e2068166b603db19bd5d5a3b90eb12669a9",
+      "bytes": 17534334616,
+      "workflow_group": "Qwen3-VL 8B"
+    }
+  ],
+  "bundles": [
+    {
+      "id": "ideogram-int8",
+      "title": "INT8",
+      "assets": [
+        "ideogram",
+        "qwen8",
+        "fluxvae"
+      ]
+    },
+    {
+      "id": "ideogram-magic",
+      "title": "INT8 + Magic Prompt",
+      "assets": [
+        "ideogram",
+        "qwen8",
+        "fluxvae",
+        "magic"
+      ]
+    },
+    {
+      "id": "ideogrambf16-bundle",
+      "title": "BF16",
+      "assets": [
+        "ideogrambf16",
+        "qwen8",
+        "fluxvae"
+      ]
+    }
+  ],
+  "workflow_fields": {
+    "ideogram46_magic_prompt": {
+      "lora": "loras"
+    },
+    "ideogram46_magic_diagnostic": {
+      "lora": "loras"
+    }
+  }
+}

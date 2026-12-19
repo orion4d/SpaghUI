@@ -850,6 +850,48 @@ function renderImageBatchFolderActions(node) {
   return actions;
 }
 
+// Commit a confirmed Model Manager selection as a single native undo step.
+function applyWorkflowModel(root, bindings, value) {
+  if (!activeTab || workflow() !== root || !Array.isArray(bindings) || !bindings.length ||
+      typeof value !== "string" || !value) return false;
+  const byId = new Map([...graphNodes(root)].map(entry => [entry.id, entry.node]));
+  const changes = new Map();
+  for (const {node: id, type, field, row, before} of bindings) {
+    const node = byId.get(id);
+    if (!node || node.type !== type || node.mode === "mute" || node.mode === "bypass" ||
+        node.inputs?.[field] || !node.params || !Object.hasOwn(node.params, field)) return false;
+    const edits = changes.get(id) || new Map();
+    if (row === null) {
+      if (node.params[field] !== before) return false;
+      edits.set(field, value);
+    } else {
+      if (type !== "model_only_lora_stack" || field !== "stack" || !Number.isInteger(row)) return false;
+      const stack = JSON.parse(edits.get(field) ?? node.params[field]);
+      const entry = (Array.isArray(stack) ? stack : stack.rows)?.[row];
+      if (!entry || stack.stack_enabled === false || entry.enabled === false || entry.name !== before) return false;
+      entry.name = value;
+      edits.set(field, JSON.stringify(stack));
+    }
+    changes.set(id, edits);
+  }
+  // Validate every target before changing any of them, including repeated LoRA rows.
+  const before = snapshot();
+  const affected = new Set();
+  for (const [id, edits] of changes) {
+    const node = byId.get(id);
+    for (const [field, next] of edits) node.params[field] = next;
+    checkpointLists.delete(node);
+    const parts = id.split("/");
+    if (activeTab.path.every((part, i) => parts[i] === part) && parts.length > activeTab.path.length)
+      affected.add(parts[activeTab.path.length]);
+  }
+  recordChange(before);
+  invalidateDownstream([...affected]);
+  redraw();
+  updateViewer(activeTab);
+  return true;
+}
+
 function renderCheckpointPicker(node, host = node, caption = nodeDefinition(node).fields.path.label) {
   const tab = activeTab;
   const path = node.params.path ?? "";
@@ -3319,20 +3361,20 @@ function restoreWorkflow(data, depth = 0) {
   return graph;
 }
 
-async function openWorkflowFile(file) {
+async function openWorkflowFile(file, dropped = false) {
   if (!file) return;
-  if (workflowImageFile(file)) return openWorkflowImage(file);
+  if (workflowImageFile(file)) return openWorkflowImage(file, dropped);
   if (file.size > 512 * 1024) throw new Error("Workflow file size is limited to 512 KB.");
   const bytes = await file.arrayBuffer();
   const label = file.name.replace(/\.json$/i, "");
   const digest = await crypto.subtle.digest("SHA-256", bytes);
   const version = Array.from(new Uint8Array(digest), value => value.toString(16).padStart(2, "0")).join("");
-  showWorkflow(JSON.parse(new TextDecoder().decode(bytes)), label, version);
+  showWorkflow(JSON.parse(new TextDecoder().decode(bytes)), label, version, "", dropped);
 }
 
 const workflowImageFile = file => /\.(png|jpe?g|webp|tiff?)$/i.test(file.name);
 
-function showWorkflow(data, label, version = null, folder = "") {
+function showWorkflow(data, label, version = null, folder = "", dropped = false) {
   const restored = restoreWorkflow(data);
   restored.cacheId ??= version ?? crypto.randomUUID().replaceAll("-", "");
   let tab;
@@ -3353,14 +3395,16 @@ function showWorkflow(data, label, version = null, folder = "") {
   renderTabs();
   if (tab.protectedOriginal) notice(unknownSchemaMessage, true);
   else notice(`Opened workflow ${label}.`);
+  if (dropped) window.dispatchEvent(new Event("spaghui:workflow-dropped"));
+  else window.dispatchEvent(new Event("spaghui:workflow-opened"));
 }
 
-async function openWorkflowImage(file) {
+async function openWorkflowImage(file, dropped = false) {
   const response = await request("/api/workflows/image", {
     method: "POST", headers: { "Content-Type": "application/octet-stream" }, body: file
   });
   const { workflow: embedded } = await response.json();
-  showWorkflow(embedded, file.name.replace(/\.[^.]+$/, ""));
+  showWorkflow(embedded, file.name.replace(/\.[^.]+$/, ""), null, "", dropped);
 }
 
 function openSaveDialog() {
@@ -4516,7 +4560,7 @@ board.addEventListener("drop", event => {
   if (transfer.types.includes(workflowMime)) {
     event.preventDefault();
     const workflow = draggedWorkflow(transfer);
-    if (workflow) openSavedWorkflow(workflow.name, workflow.folder);
+    if (workflow) openSavedWorkflow(workflow.name, workflow.folder, true);
     return;
   }
   if (transfer.types.includes(nodeMime)) {
@@ -4533,12 +4577,12 @@ board.addEventListener("drop", event => {
   }
   const file = transfer.files[0];
   if (/\.json$/i.test(file.name) || file.type === "application/json") {
-    openWorkflowFile(file).catch(error => notice(error.message, true));
+    openWorkflowFile(file, true).catch(error => notice(error.message, true));
     return;
   }
   const target = event.target.closest('.node[data-editor="asset"]');
   if (!target) {
-    if (workflowImageFile(file)) openWorkflowImage(file).catch(error => notice(error.message, true));
+    if (workflowImageFile(file)) openWorkflowImage(file, true).catch(error => notice(error.message, true));
     else notice("Drop the image onto a Load Image node.", true);
     return;
   }
@@ -4988,15 +5032,24 @@ async function manageSavedWorkflow(action, name = "", { folder = workflowFolder,
   } catch (error) { notice(error.message, true); }
 }
 
-async function openSavedWorkflow(name, folder) {
+async function openSavedWorkflow(name, folder, dropped = false) {
   const existing = tabs.find(tab => tab.saved?.name === name && tab.saved.folder === folder);
-  if (existing) { switchTab(existing); return; }
+  if (existing) {
+    switchTab(existing);
+    if (dropped) window.dispatchEvent(new Event("spaghui:workflow-dropped"));
+    else window.dispatchEvent(new Event("spaghui:workflow-opened"));
+    return;
+  }
   try {
     const response = await request(`/api/workflows?${new URLSearchParams({ name, folder })}`);
     const entry = await response.json();
     const opened = tabs.find(tab => tab.saved?.name === entry.name && tab.saved.folder === entry.folder);
-    if (opened) switchTab(opened);
-    else showWorkflow(entry.workflow, entry.name, entry.version, entry.folder);
+    if (opened) {
+      switchTab(opened);
+      if (dropped) window.dispatchEvent(new Event("spaghui:workflow-dropped"));
+      else window.dispatchEvent(new Event("spaghui:workflow-opened"));
+    }
+    else showWorkflow(entry.workflow, entry.name, entry.version, entry.folder, dropped);
   } catch (error) { notice(error.message, true); }
 }
 
@@ -5247,7 +5300,15 @@ function initializeSettings() {
   const key = "orion4d.display-settings";
   let settings = {};
   try { settings = JSON.parse(localStorage.getItem(key)) ?? {}; } catch {}
+  const skipCheck = element("input");
+  skipCheck.type = "checkbox";
+  skipCheck.id = "setting-skip-model-check-on-drop";
+  const label = element("label");
+  label.append(skipCheck, " Skip model checks when dropping a workflow");
+  label.title = "You can still check the current workflow from Models.";
+  byId("session-status").before(label);
   const controls = [
+    ["skip-model-check-on-drop", () => {}],
     ["grid", visible => board.classList.toggle("grid-hidden", !visible)],
     ["snap-grid", () => {}],
     ["resources", visible => { document.querySelector(".resource-gauges").hidden = !visible; }],

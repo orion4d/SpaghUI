@@ -1,0 +1,404 @@
+{
+  "id": "h3",
+  "title": "MiniMax H3",
+  "category": "Video",
+  "assets": [
+    {
+      "id": "minimax_h3_fl2va_pruned_bf16",
+      "folder": "diffusion_models",
+      "file": "minimax_h3_fl2va_pruned_bf16.safetensors",
+      "source": "https://huggingface.co/Comfy-Org/MiniMax-H3",
+      "url": "https://huggingface.co/Comfy-Org/MiniMax-H3/resolve/4b53a35191437de05370da548e59aeabe2a5a09a/diffusion_models/minimax_h3_fl2va_pruned_bf16.safetensors",
+      "license": "See publisher terms",
+      "bytes": 40225724176,
+      "sha256": "a32572fb90b5508b201ec7c2eddcc184b13ddfd3c6f6d2cf06a0b46535d541b4",
+      "publisher": "Comfy-Org",
+      "note": "Dense BF16 · high memory requirement",
+      "workflow_group": "MiniMax H3 · FL2VA"
+    },
+    {
+      "id": "h3fl",
+      "folder": "diffusion_models",
+      "file": "minimax_h3_fl2va_pruned_int8_convrot.safetensors",
+      "source": "https://huggingface.co/Comfy-Org/MiniMax-H3",
+      "url": "https://huggingface.co/Comfy-Org/MiniMax-H3/resolve/4b53a35191437de05370da548e59aeabe2a5a09a/diffusion_models/minimax_h3_fl2va_pruned_int8_convrot.safetensors",
+      "license": "See publisher terms",
+      "bytes": 20970379616,
+      "sha256": "e889202c41dafb67b10d67b97f0d8541508036a6090af23425a5c2615d03c47a",
+      "publisher": "Comfy-Org",
+      "workflow_group": "MiniMax H3 · FL2VA",
+      "suggest_for": [
+        "Minimax_H3_CreArt_int8_6steps.safetensors"
+      ]
+    },
+    {
+      "id": "minimax_h3_fl2va_pruned_w6a8",
+      "folder": "diffusion_models",
+      "file": "minimax_h3_fl2va_pruned_w6a8.safetensors",
+      "source": "https://huggingface.co/Comfy-Org/MiniMax-H3",
+      "url": "https://huggingface.co/Comfy-Org/MiniMax-H3/resolve/4b53a35191437de05370da548e59aeabe2a5a09a/diffusion_models/minimax_h3_fl2va_pruned_w6a8.safetensors",
+      "license": "See publisher terms",
+      "bytes": 15983746636,
+      "sha256": "ac746a2e41628ab25afd44d2b22a7fab8d7e66cd07a01bf89ed9d74b0d3f0c35",
+      "publisher": "Comfy-Org",
+      "workflow_group": "MiniMax H3 · FL2VA"
+    },
+    {
+      "id": "minimax_h3_ref2va_pruned_bf16",
+      "folder": "diffusion_models",
+      "file": "minimax_h3_ref2va_pruned_bf16.safetensors",
+      "source": "https://huggingface.co/Comfy-Org/MiniMax-H3",
+      "url": "https://huggingface.co/Comfy-Org/MiniMax-H3/resolve/4b53a35191437de05370da548e59aeabe2a5a09a/diffusion_models/minimax_h3_ref2va_pruned_bf16.safetensors",
+      "license": "See publisher terms",
+      "bytes": 40225724176,
+      "sha256": "37c0da793e20ca735272ec2be655f08a2e10f97a3ec8fdfb40f5b39a736ed6fe",
+      "publisher": "Comfy-Org",
+      "note": "Dense BF16 · high memory requirement",
+      "workflow_group": "MiniMax H3 · Ref2VA"
+    },
+    {
+      "id": "h3ref",
+      "folder": "diffusion_models",
+      "file": "minimax_h3_ref2va_pruned_int8_convrot.safetensors",
+      "source": "https://huggingface.co/Comfy-Org/MiniMax-H3",
+      "url": "https://huggingface.co/Comfy-Org/MiniMax-H3/resolve/4b53a35191437de05370da548e59aeabe2a5a09a/diffusion_models/minimax_h3_ref2va_pruned_int8_convrot.safetensors",
+      "license": "See publisher terms",
+      "bytes": 20970379616,
+      "sha256": "9255f52b6677845ad238f20dfaafa94727053694127ab7f255c048f0f9365779",
+      "publisher": "Comfy-Org",
+      "workflow_group": "MiniMax H3 · Ref2VA"
+    },
+    {
+      "id": "minimax_h3_ref2va_pruned_w6a8",
+      "folder": "diffusion_models",
+      "file": "minimax_h3_ref2va_pruned_w6a8.safetensors",
+      "source": "https://huggingface.co/Comfy-Org/MiniMax-H3",
+      "url": "https://huggingface.co/Comfy-Org/MiniMax-H3/resolve/4b53a35191437de05370da548e59aeabe2a5a09a/diffusion_models/minimax_h3_ref2va_pruned_w6a8.safetensors",
+      "license": "See publisher terms",
+      "bytes": 15983746636,
+      "sha256": "ece96bbbce76670ec782de84acc888fd9d9b210bd2ab97c1957b39896734f9f1",
+      "publisher": "Comfy-Org",
+      "workflow_group": "MiniMax H3 · Ref2VA"
+    },
+    {
+      "id": "minimax_h3_fl2v_turbo_4step_v1.0_768p_comfyui_bf16",
+      "folder": "loras",
+      "file": "minimax_h3_fl2v_turbo_4step_v1.0_768p_comfyui_bf16.safetensors",
+      "source": "https://huggingface.co/Comfy-Org/MiniMax-H3",
+      "url": "https://huggingface.co/Comfy-Org/MiniMax-H3/resolve/4b53a35191437de05370da548e59aeabe2a5a09a/loras/minimax_h3_fl2v_turbo_4step_v1.0_768p_comfyui_bf16.safetensors",
+      "license": "See publisher terms",
+      "bytes": 1956192992,
+      "sha256": "c396a9a06f58399e9df9754b18299818d84a2ddd371724ba48fe4a41221437dc",
+      "publisher": "Comfy-Org",
+      "note": "FL2VA checkpoint"
+    },
+    {
+      "id": "minimax_h3_fl2v_turbo_8step_v1.0_comfyui_bf16",
+      "folder": "loras",
+      "file": "minimax_h3_fl2v_turbo_8step_v1.0_comfyui_bf16.safetensors",
+      "source": "https://huggingface.co/Comfy-Org/MiniMax-H3",
+      "url": "https://huggingface.co/Comfy-Org/MiniMax-H3/resolve/4b53a35191437de05370da548e59aeabe2a5a09a/loras/minimax_h3_fl2v_turbo_8step_v1.0_comfyui_bf16.safetensors",
+      "license": "See publisher terms",
+      "bytes": 1956193000,
+      "sha256": "2339acdf19bfe123f46b971ea35d367a84adb85de43627e1eceafa5a5b2b111e",
+      "publisher": "Comfy-Org",
+      "note": "FL2VA checkpoint"
+    },
+    {
+      "id": "minimax_h3_ref2v_turbo_4step_v0.1_comfyui_bf16",
+      "folder": "loras",
+      "file": "minimax_h3_ref2v_turbo_4step_v0.1_comfyui_bf16.safetensors",
+      "source": "https://huggingface.co/Comfy-Org/MiniMax-H3",
+      "url": "https://huggingface.co/Comfy-Org/MiniMax-H3/resolve/4b53a35191437de05370da548e59aeabe2a5a09a/loras/minimax_h3_ref2v_turbo_4step_v0.1_comfyui_bf16.safetensors",
+      "license": "See publisher terms",
+      "bytes": 1956193000,
+      "sha256": "5b9ab5ade15d0775676d01a907268a69a1468dc6033b3b0d3ded5502f3ebb84c",
+      "publisher": "Comfy-Org",
+      "note": "Ref2VA checkpoint"
+    },
+    {
+      "id": "h3flpika",
+      "folder": "loras",
+      "file": "pika_h3_flex_fl2va_v1_bf16.safetensors",
+      "source": "https://huggingface.co/Comfy-Org/MiniMax-H3",
+      "url": "https://huggingface.co/Comfy-Org/MiniMax-H3/resolve/4b53a35191437de05370da548e59aeabe2a5a09a/loras/pika_h3_flex_fl2va_v1_bf16.safetensors",
+      "license": "See publisher terms",
+      "bytes": 1956172304,
+      "sha256": "cc5453aeecd6189468409003fe4cf1b57e52ff3a830a0a154b87decbe07358b7",
+      "publisher": "Comfy-Org",
+      "suggest_for": [
+        "minimax_pika_h3_flex_fl2va_v1_bf16.safetensors"
+      ]
+    },
+    {
+      "id": "h3pika",
+      "folder": "loras",
+      "file": "pika_h3_flex_ref2va_v1_bf16.safetensors",
+      "source": "https://huggingface.co/Comfy-Org/MiniMax-H3",
+      "url": "https://huggingface.co/Comfy-Org/MiniMax-H3/resolve/4b53a35191437de05370da548e59aeabe2a5a09a/loras/pika_h3_flex_ref2va_v1_bf16.safetensors",
+      "license": "See publisher terms",
+      "bytes": 1956172304,
+      "sha256": "de3745ceb7d8d5c20898dd8fa3a05f1c0b00089ccd55297b2a8bab95c766b0e0",
+      "publisher": "Comfy-Org",
+      "suggest_for": [
+        "minimax_pika_h3_flex_ref2va_v1_bf16.safetensors"
+      ]
+    },
+    {
+      "id": "h3te",
+      "folder": "text_encoders",
+      "allow_trailing": true,
+      "file": "qwen3vl_32b_minimax_h3_int4_convrot.safetensors",
+      "source": "https://huggingface.co/Merserk/MiniMax-H3-INT4-ConvRot",
+      "url": "https://huggingface.co/Merserk/MiniMax-H3-INT4-ConvRot/resolve/3c167bc916cab6cf3b85b9e3769952757ebb2e5d/qwen3vl_32b_minimax_h3_int4_convrot.safetensors",
+      "license": "See publisher terms",
+      "bytes": 14952506624,
+      "sha256": "4389571ab5db4180bcae33d13d07855319530f60a85ab0f1061379401a8ef66c",
+      "publisher": "Merserk",
+      "format": "INT4 ConvRot W4A4",
+      "workflow_group": "MiniMax H3 · Qwen3-VL 32B"
+    },
+    {
+      "id": "h3comfyte",
+      "folder": "text_encoders",
+      "allow_trailing": true,
+      "file": "qwen3vl_32b_minimax_h3_int8_convrot.safetensors",
+      "source": "https://huggingface.co/Comfy-Org/MiniMax-H3",
+      "url": "https://huggingface.co/Comfy-Org/MiniMax-H3/resolve/4b53a35191437de05370da548e59aeabe2a5a09a/text_encoders/qwen3vl_32b_minimax_h3_int8_convrot.safetensors",
+      "license": "See publisher terms",
+      "bytes": 27141342152,
+      "sha256": "bc2ced0fbea64757fa9acddccfc0b3f4819d1dcf1da6c124d690d368be283923",
+      "publisher": "Comfy-Org",
+      "workflow_group": "MiniMax H3 · Qwen3-VL 32B"
+    },
+    {
+      "id": "h3comfyaudio",
+      "folder": "vae",
+      "file": "minimax_h3_audio_vae_fp32.safetensors",
+      "source": "https://huggingface.co/Comfy-Org/MiniMax-H3",
+      "url": "https://huggingface.co/Comfy-Org/MiniMax-H3/resolve/4b53a35191437de05370da548e59aeabe2a5a09a/vae/minimax_h3_audio_vae_fp32.safetensors",
+      "license": "See publisher terms",
+      "bytes": 605254808,
+      "sha256": "8e505d95dd1561d47abd43d4238fd40d9bb1ae9e147ed0a4cba778d76ae4db48",
+      "publisher": "Comfy-Org",
+      "suggest_for": [
+        "minimax_h3_audio_vae_mt_fp32.safetensors"
+      ]
+    },
+    {
+      "id": "h3comfyvideo",
+      "folder": "vae",
+      "file": "minimax_h3_video_vae_int8_convrot.safetensors",
+      "source": "https://huggingface.co/Comfy-Org/MiniMax-H3",
+      "url": "https://huggingface.co/Comfy-Org/MiniMax-H3/resolve/4b53a35191437de05370da548e59aeabe2a5a09a/vae/minimax_h3_video_vae_int8_convrot.safetensors",
+      "license": "See publisher terms",
+      "bytes": 2811065184,
+      "sha256": "52a2c8c73583c86e4f41cdcce3a6ad0ea562987bc0bf3d60a0cef5f5c8e60c0e",
+      "publisher": "Comfy-Org",
+      "workflow_group": "MiniMax H3 · Video",
+      "suggest_for": [
+        "minimax_h3_mt_video_vae_int8_convrot.safetensors"
+      ]
+    },
+    {
+      "id": "h3_fl2va_fp8",
+      "folder": "diffusion_models",
+      "file": "minimax_h3_fl2va_pruned_fp8_scaled.safetensors",
+      "source": "https://huggingface.co/Comfy-Org/MiniMax-H3",
+      "url": "https://huggingface.co/Comfy-Org/MiniMax-H3/resolve/3a0baa48f785be7ad84a00f48428c207a7bafb96/diffusion_models/minimax_h3_fl2va_pruned_fp8_scaled.safetensors",
+      "license": "See publisher terms",
+      "publisher": "Comfy-Org",
+      "sha256": "12944c1f7791637e7de12208aef04da82bd26b95271b1b47d817364315ade993",
+      "bytes": 20958205608,
+      "workflow_group": "MiniMax H3 · FL2VA"
+    },
+    {
+      "id": "h3_ref2va_fp8",
+      "folder": "diffusion_models",
+      "file": "minimax_h3_ref2va_pruned_fp8_scaled.safetensors",
+      "source": "https://huggingface.co/Comfy-Org/MiniMax-H3",
+      "url": "https://huggingface.co/Comfy-Org/MiniMax-H3/resolve/f9ac699c76709e1407b6f1ed08bf61b4d42e8440/diffusion_models/minimax_h3_ref2va_pruned_fp8_scaled.safetensors",
+      "license": "See publisher terms",
+      "publisher": "Comfy-Org",
+      "sha256": "f86f2f79ebd2d76eb8eeb46091e83982e6ff51d255747e7b16e92834b392b8e9",
+      "bytes": 20958205608,
+      "workflow_group": "MiniMax H3 · Ref2VA"
+    },
+    {
+      "id": "h3tebf16",
+      "folder": "text_encoders",
+      "allow_trailing": true,
+      "file": "qwen3vl_32b_minimax_h3_bf16.safetensors",
+      "source": "https://huggingface.co/Comfy-Org/MiniMax-H3",
+      "url": "https://huggingface.co/Comfy-Org/MiniMax-H3/resolve/3f57e8291d2ef846f9a074b1b76d2767db434abe/text_encoders/qwen3vl_32b_minimax_h3_bf16.safetensors",
+      "license": "See publisher terms",
+      "publisher": "Comfy-Org",
+      "sha256": "600d567f6a9629c8574e8e7041b199bdd9c59a986afa7906910a81919610607d",
+      "bytes": 51506295256,
+      "workflow_group": "MiniMax H3 · Qwen3-VL 32B"
+    },
+    {
+      "id": "h3tenvfp4",
+      "folder": "text_encoders",
+      "allow_trailing": true,
+      "file": "qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors",
+      "source": "https://huggingface.co/Comfy-Org/MiniMax-H3",
+      "url": "https://huggingface.co/Comfy-Org/MiniMax-H3/resolve/3f57e8291d2ef846f9a074b1b76d2767db434abe/text_encoders/qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors",
+      "license": "See publisher terms",
+      "publisher": "Comfy-Org",
+      "sha256": "35a88d51044231fe332301d7a62aa81e3f2cba62febeb446e2c1e3e0ef76f2c6",
+      "bytes": 15687142551,
+      "workflow_group": "MiniMax H3 · Qwen3-VL 32B"
+    },
+    {
+      "id": "h3videofp16",
+      "folder": "vae",
+      "file": "minimax_h3_video_vae_fp16.safetensors",
+      "source": "https://huggingface.co/Comfy-Org/MiniMax-H3",
+      "url": "https://huggingface.co/Comfy-Org/MiniMax-H3/resolve/77aac5182eb85bb20930536bac73e498bbe2bfd7/vae/minimax_h3_video_vae_fp16.safetensors",
+      "license": "See publisher terms",
+      "publisher": "Comfy-Org",
+      "sha256": "7c1f131492e7eddacaac9069a61b81bdd39de5cc96561e677c5eab1cdce5e522",
+      "bytes": 5207808496,
+      "workflow_group": "MiniMax H3 · Video"
+    },
+    {
+      "id": "h3_fl2va_w4a8",
+      "folder": "diffusion_models",
+      "file": "minimax_h3_fl2va_pruned_w4a8_mixed.safetensors",
+      "source": "https://huggingface.co/starsfriday/MiniMax-H3-w4a8",
+      "url": "https://huggingface.co/starsfriday/MiniMax-H3-w4a8/resolve/2a5ad5871296af3506fda7c5edd571612253cedb/minimax_h3_fl2va_pruned_w4a8_mixed.safetensors",
+      "license": "MiniMax H3 Community License Agreement",
+      "publisher": "starsfriday",
+      "sha256": "29d0a0e4be82dacdc4a5849bf756c2b32d34131f7a18f9aac754e16a2e215eb5",
+      "bytes": 12540858008,
+      "format": "INT4 W4A8",
+      "workflow_group": "MiniMax H3 · FL2VA"
+    },
+    {
+      "id": "h3_ref2va_w4a8",
+      "folder": "diffusion_models",
+      "file": "minimax_h3_ref2va_pruned_w4a8_mixed.safetensors",
+      "source": "https://huggingface.co/starsfriday/MiniMax-H3-w4a8",
+      "url": "https://huggingface.co/starsfriday/MiniMax-H3-w4a8/resolve/2a5ad5871296af3506fda7c5edd571612253cedb/minimax_h3_ref2va_pruned_w4a8_mixed.safetensors",
+      "license": "MiniMax H3 Community License Agreement",
+      "publisher": "starsfriday",
+      "sha256": "daf6a8227ac3f37065bcce6bdb9c9a96ff0d4c0ce9cf790c5a7e1d1c94f692e0",
+      "bytes": 12540858008,
+      "format": "INT4 W4A8",
+      "workflow_group": "MiniMax H3 · Ref2VA"
+    }
+  ],
+  "bundles": [
+    {
+      "id": "h3-comfyfl",
+      "title": "FL2VA INT8",
+      "assets": [
+        "h3fl",
+        "h3comfyte",
+        "h3comfyvideo",
+        "h3comfyaudio",
+        "h3flpika"
+      ]
+    },
+    {
+      "id": "h3-comfyref",
+      "title": "Ref2VA INT8",
+      "assets": [
+        "h3ref",
+        "h3comfyte",
+        "h3comfyvideo",
+        "h3comfyaudio",
+        "h3pika"
+      ]
+    },
+    {
+      "id": "h3_fl2va_fp8-bundle",
+      "title": "FL2VA FP8 Scaled",
+      "assets": [
+        "h3_fl2va_fp8",
+        "h3comfyte",
+        "h3comfyvideo",
+        "h3comfyaudio",
+        "h3flpika"
+      ]
+    },
+    {
+      "id": "h3_ref2va_fp8-bundle",
+      "title": "REF2VA FP8 Scaled",
+      "assets": [
+        "h3_ref2va_fp8",
+        "h3comfyte",
+        "h3comfyvideo",
+        "h3comfyaudio",
+        "h3pika"
+      ]
+    },
+    {
+      "id": "h3_fl2va_w4a8-bundle",
+      "title": "FL2VA W4A8 mixed",
+      "assets": [
+        "h3_fl2va_w4a8",
+        "h3comfyte",
+        "h3comfyvideo",
+        "h3comfyaudio",
+        "h3flpika"
+      ]
+    },
+    {
+      "id": "minimax_h3_fl2va_pruned_bf16-bundle",
+      "title": "FL2VA BF16",
+      "assets": [
+        "minimax_h3_fl2va_pruned_bf16",
+        "h3comfyte",
+        "h3comfyvideo",
+        "h3comfyaudio",
+        "h3flpika"
+      ]
+    },
+    {
+      "id": "minimax_h3_fl2va_pruned_w6a8-bundle",
+      "title": "FL2VA W6A8",
+      "assets": [
+        "minimax_h3_fl2va_pruned_w6a8",
+        "h3comfyte",
+        "h3comfyvideo",
+        "h3comfyaudio",
+        "h3flpika"
+      ]
+    },
+    {
+      "id": "h3_ref2va_w4a8-bundle",
+      "title": "REF2VA W4A8 mixed",
+      "assets": [
+        "h3_ref2va_w4a8",
+        "h3comfyte",
+        "h3comfyvideo",
+        "h3comfyaudio",
+        "h3pika"
+      ]
+    },
+    {
+      "id": "minimax_h3_ref2va_pruned_bf16-bundle",
+      "title": "REF2VA BF16",
+      "assets": [
+        "minimax_h3_ref2va_pruned_bf16",
+        "h3comfyte",
+        "h3comfyvideo",
+        "h3comfyaudio",
+        "h3pika"
+      ]
+    },
+    {
+      "id": "minimax_h3_ref2va_pruned_w6a8-bundle",
+      "title": "REF2VA W6A8",
+      "assets": [
+        "minimax_h3_ref2va_pruned_w6a8",
+        "h3comfyte",
+        "h3comfyvideo",
+        "h3comfyaudio",
+        "h3pika"
+      ]
+    }
+  ]
+}

@@ -131,12 +131,12 @@ def _relative(value):
     return path
 
 
-def resolve_model(folder, value):
+def resolve_model(folder, value, *, data=None):
     path = Path(str(value).strip()).expanduser()
     if path.is_absolute():
         return path.resolve()
     relative = _relative(value)
-    directories = roots(folder)
+    directories = roots(folder, data)
     fallback = None
     for root in directories:
         candidate = (root / relative).resolve()
@@ -152,7 +152,7 @@ def resolve_model(folder, value):
     return fallback
 
 
-def resolve_project_model(value):
+def resolve_project_model(value, *, data=None):
     path = Path(str(value).strip()).expanduser()
     if path.is_absolute():
         return path.resolve()
@@ -161,7 +161,7 @@ def resolve_project_model(value):
         for alias in aliases:
             prefix = Path(alias)
             if relative.is_relative_to(prefix):
-                return resolve_model(alias, relative.relative_to(prefix))
+                return resolve_model(alias, relative.relative_to(prefix), data=data)
     candidate = (MODEL_ROOT / relative).resolve()
     if not candidate.is_relative_to(MODEL_ROOT.resolve()):
         raise ValueError('Invalid relative model path.')
@@ -187,20 +187,20 @@ def preferred_directory(folder):
     return next((path for path in available if path.is_dir()), MODEL_ROOT)
 
 
-def relative_choice(folder, file):
+def relative_choice(folder, file, *, data=None):
     file = Path(file).resolve()
-    for root in roots(folder):
+    for root in roots(folder, data):
         if file.is_relative_to(root):
             relative = file.relative_to(root).as_posix()
-            if resolve_model(folder, relative) == file:
+            if resolve_model(folder, relative, data=data) == file:
                 return relative
     # A same-name local model wins; keep absolute selection in that case.
     return str(file)
 
 
-def list_models(folder, extensions=('.safetensors',)):
+def list_models(folder, extensions=('.safetensors',), *, data=None):
     found = {}
-    for root in roots(folder):
+    for root in roots(folder, data):
         if not root.is_dir():
             continue
         for directory, subdirs, files in os.walk(root, followlinks=False):

@@ -1,0 +1,130 @@
+#model-manager {
+  width: min(1050px, calc(100vw - 32px));
+  max-height: 92vh;
+  max-height: min(92dvh, calc(100dvh - 24px));
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  color: inherit;
+  padding: 18px;
+  overflow: auto;
+}
+#model-manager[open] {
+  display: flex;
+  flex-direction: column;
+}
+#model-manager > header, #model-manager > nav, #model-manager > footer,
+#model-manager > .mm-toolbar, #model-manager > .mm-message { flex-shrink: 0; }
+#model-manager::backdrop { background: #0d131fb3; }
+#model-manager header, #model-manager nav, #model-manager footer,
+#model-manager .mm-toolbar, #model-manager .mm-job-top, #model-manager .mm-job-actions,
+#model-manager .mm-file-actions, #model-manager .mm-auth { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+#model-manager header h2 { margin: 0 auto 0 0; font-size: 19px; }
+#model-manager nav { margin: 16px 0 12px; }
+#model-manager nav button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, var(--panel)); }
+#model-manager .mm-toolbar { margin-bottom: 12px; }
+#model-manager .mm-toolbar input { flex: 1; min-width: 160px; }
+#model-manager .mm-toolbar [hidden] { display: none; }
+#model-manager .mm-body {
+  flex: 1 1 auto;
+  min-height: min(260px, 30vh);
+  max-height: 64vh;
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-gutter: stable;
+  /* Keep the cards outside the scrollbar, including overlay scrollbars. */
+  padding-inline-end: 18px;
+  min-width: 0;
+}
+@media (max-height: 500px) {
+  #model-manager .mm-body { min-height: 0; }
+}
+#model-manager .mm-family, #model-manager .mm-job {
+  border: 1px solid var(--line); border-radius: 7px; margin: 8px 0; padding: 12px;
+}
+#model-manager summary { cursor: pointer; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+#model-manager details > summary::before { content: "▸"; color: var(--muted); }
+#model-manager details[open] > summary::before { content: "▾"; }
+#model-manager summary .mm-hint { margin-left: auto; }
+#model-manager .mm-file {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  border-top: 1px solid var(--line); padding: 10px 0; min-width: 0;
+}
+#model-manager .mm-info { flex: 1; min-width: 0; }
+#model-manager strong, #model-manager .mm-hint { overflow-wrap: anywhere; }
+#model-manager .mm-hint { color: var(--muted); font-size: 12px; margin: 3px 0; }
+#model-manager .mm-chip { border: 1px solid var(--line); border-radius: 4px; padding: 3px 7px; white-space: nowrap; font-size: 11px; }
+#model-manager .mm-paths {
+  display: grid; grid-template-columns: max-content minmax(0, 1fr);
+  gap: 4px 10px; user-select: text;
+}
+#model-manager .mm-paths .mm-priority { color: var(--accent); }
+#model-manager .mm-ok { color: #9ae5c5; }
+#model-manager .mm-warning { color: #efbf7c; }
+#model-manager a { color: var(--accent); font-size: 12px; }
+#model-manager .mm-message { min-height: 24px; font-size: 12px; overflow-wrap: anywhere; color: var(--accent); }
+#model-manager .mm-error { color: #ff858e; }
+#model-manager .mm-remove { color: #ffabb1; }
+#model-manager .mm-remove:hover:not(:disabled) { border-color: #ff858e; background: #482d37; }
+#model-manager .mm-stock { flex-wrap: wrap; }
+#model-manager .mm-stock .mm-info { flex-basis: min(320px, 100%); user-select: text; }
+#model-manager .mm-job-top { justify-content: space-between; }
+#model-manager progress { width: 100%; height: 8px; margin: 10px 0; accent-color: var(--accent); }
+#model-manager .mm-form { display: grid; gap: 12px; margin: 14px 0 18px; }
+#model-manager .mm-form label { display: grid; gap: 5px; font-size: 12px; color: var(--muted); }
+#model-manager .mm-form input, #model-manager .mm-form select, #model-manager .mm-auth input { width: 100%; min-width: 0; }
+#model-manager .mm-auth { border-top: 1px solid var(--line); padding-top: 12px; }
+#model-manager .mm-auth h3 { width: 100%; margin: 0; font-size: 14px; }
+#model-manager .mm-auth input { flex: 1; }
+#model-manager .mm-empty { color: var(--muted); padding: 30px 0; text-align: center; }
+#model-manager footer { justify-content: space-between; margin-top: 14px; }
+#model-manager footer .mm-hint { flex: 1; }
+
+/* The coloured outline distinguishes expanded component classes only. */
+#model-manager .mm-family[open] {
+  border-color: var(--accent);
+}
+#model-manager .mm-catalog-groups {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+}
+#model-manager .mm-catalog-group {
+  --mm-group-color: #9ca3af;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  padding: 8px 10px;
+  min-width: 0;
+}
+#model-manager .mm-group-checkpoints { --mm-group-color: #6fa7fa; }
+#model-manager .mm-group-encoders { --mm-group-color: #b4a0f4; }
+#model-manager .mm-group-vae { --mm-group-color: #55c5b5; }
+#model-manager .mm-group-loras { --mm-group-color: #e9b05d; }
+#model-manager .mm-group-upscale { --mm-group-color: #e49ac0; }
+#model-manager .mm-catalog-group[open] {
+  border-color: var(--mm-group-color);
+  background: color-mix(in srgb, var(--mm-group-color) 4%, var(--panel));
+}
+#model-manager .mm-catalog-group[open] > summary strong,
+#model-manager .mm-catalog-group[open] > summary::before {
+  color: var(--mm-group-color);
+}
+#model-manager .mm-catalog-group[open] > summary { margin-bottom: 8px; }
+#model-manager .mm-catalog-files .mm-file:last-child { padding-bottom: 2px; }
+#model-manager .mm-selection { margin: 10px 0; }
+#model-manager .mm-selection > .mm-file:last-child { padding-bottom: 2px; }
+
+/* Keep offscreen histories and large inventories out of layout until visible. */
+#model-manager .mm-stock, #model-manager .mm-job {
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto 90px;
+}
+#model-manager .mm-job { contain-intrinsic-block-size: auto 155px; }
+
+#model-manager .mm-apply { border-color: var(--accent); color: var(--accent); }
+#model-manager .mm-selection .mm-file { flex-wrap: wrap; }
+#model-manager .mm-selection .mm-info { flex-basis: min(320px, 100%); }
+
+#model-manager .mm-failures { flex: 0 0 auto; max-height: 15vh; overflow: auto; }
+#model-manager .mm-failures > div { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+#model-manager .mm-failures span { flex: 1; overflow-wrap: anywhere; }

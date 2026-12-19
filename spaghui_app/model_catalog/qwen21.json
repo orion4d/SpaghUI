@@ -1,0 +1,145 @@
+{
+  "id": "qwen21",
+  "title": "Qwen Image 2.1",
+  "category": "Image",
+  "assets": [
+    {
+      "id": "qwen21",
+      "folder": "diffusion_models",
+      "file": "qwen_image_2.1_turbo_int8_convrot.safetensors",
+      "source": "https://huggingface.co/Comfy-Org/Qwen-Image-2.1",
+      "url": "https://huggingface.co/Comfy-Org/Qwen-Image-2.1/resolve/aacf31a6d48e707f352ecba714cee0680da3479b/diffusion_models/qwen_image_2.1_turbo_int8_convrot.safetensors",
+      "license": "See publisher terms",
+      "bytes": 7256787829,
+      "sha256": "8144a0182964aa8403ad6dbc011db837304167d235161b9aabaa8532e967314c",
+      "publisher": "Comfy-Org",
+      "workflow_group": "Qwen Image 2.1"
+    },
+    {
+      "id": "p_q_image_2.1_5_steps_v0.1_comfyui_bf16",
+      "folder": "loras",
+      "file": "p_q_image_2.1_5_steps_v0.1_comfyui_bf16.safetensors",
+      "source": "https://huggingface.co/Comfy-Org/Qwen-Image-2.1",
+      "url": "https://huggingface.co/Comfy-Org/Qwen-Image-2.1/resolve/aacf31a6d48e707f352ecba714cee0680da3479b/loras/p_q_image_2.1_5_steps_v0.1_comfyui_bf16.safetensors",
+      "license": "See publisher terms",
+      "bytes": 335621080,
+      "sha256": "1e6bf020221d890bfd838f99f1136a4cacc33a07a14752d583ed99e7c35673c6",
+      "publisher": "Comfy-Org",
+      "note": "Acceleration adapter · select the corresponding base/checkpoint and sampling settings."
+    },
+    {
+      "id": "p_q_image_2.1_6_steps_upsampled_v0.2_comfyui_bf16",
+      "folder": "loras",
+      "file": "p_q_image_2.1_6_steps_upsampled_v0.2_comfyui_bf16.safetensors",
+      "source": "https://huggingface.co/Comfy-Org/Qwen-Image-2.1",
+      "url": "https://huggingface.co/Comfy-Org/Qwen-Image-2.1/resolve/aacf31a6d48e707f352ecba714cee0680da3479b/loras/p_q_image_2.1_6_steps_upsampled_v0.2_comfyui_bf16.safetensors",
+      "license": "See publisher terms",
+      "bytes": 344061264,
+      "sha256": "b10e6231bebc4852d921f168366fdb0f495ff867bcabd592a0626ca11dba7561",
+      "publisher": "Comfy-Org",
+      "note": "Acceleration adapter · select the corresponding base/checkpoint and sampling settings."
+    },
+    {
+      "id": "p_q_image_2.1_6_steps_v0.2_comfyui_bf16",
+      "folder": "loras",
+      "file": "p_q_image_2.1_6_steps_v0.2_comfyui_bf16.safetensors",
+      "source": "https://huggingface.co/Comfy-Org/Qwen-Image-2.1",
+      "url": "https://huggingface.co/Comfy-Org/Qwen-Image-2.1/resolve/aacf31a6d48e707f352ecba714cee0680da3479b/loras/p_q_image_2.1_6_steps_v0.2_comfyui_bf16.safetensors",
+      "license": "See publisher terms",
+      "bytes": 344061256,
+      "sha256": "683877d06c234b8bd8b870855b38b914642a41d050593db7661faf57d66596b0",
+      "publisher": "Comfy-Org",
+      "note": "Acceleration adapter · select the corresponding base/checkpoint and sampling settings."
+    },
+    {
+      "id": "p_q_image_2.1_8_steps_v0.1_comfyui_bf16",
+      "folder": "loras",
+      "file": "p_q_image_2.1_8_steps_v0.1_comfyui_bf16.safetensors",
+      "source": "https://huggingface.co/Comfy-Org/Qwen-Image-2.1",
+      "url": "https://huggingface.co/Comfy-Org/Qwen-Image-2.1/resolve/aacf31a6d48e707f352ecba714cee0680da3479b/loras/p_q_image_2.1_8_steps_v0.1_comfyui_bf16.safetensors",
+      "license": "See publisher terms",
+      "bytes": 335621112,
+      "sha256": "0c9ff10dc5f8007ed53db3e9084f7082b60d5c82d4e2eb74326048e0d55740eb",
+      "publisher": "Comfy-Org",
+      "note": "Acceleration adapter · select the corresponding base/checkpoint and sampling settings."
+    },
+    {
+      "id": "qwen_image_2.1_turbo_lora_avg_rank_178_bf16",
+      "folder": "loras",
+      "file": "qwen_image_2.1_turbo_lora_avg_rank_178_bf16.safetensors",
+      "source": "https://huggingface.co/Comfy-Org/Qwen-Image-2.1",
+      "url": "https://huggingface.co/Comfy-Org/Qwen-Image-2.1/resolve/aacf31a6d48e707f352ecba714cee0680da3479b/loras/qwen_image_2.1_turbo_lora_avg_rank_178_bf16.safetensors",
+      "license": "See publisher terms",
+      "bytes": 913314512,
+      "sha256": "208dd43250e1e01467ba190572ae2e7107a7870ec1ff026bc65f791fa1e80e95",
+      "publisher": "Comfy-Org"
+    },
+    {
+      "id": "qwen8",
+      "folder": "text_encoders",
+      "file": "qwen3vl_8b_int8_convrot.safetensors",
+      "source": "https://huggingface.co/Comfy-Org/Qwen3-VL",
+      "url": "https://huggingface.co/Comfy-Org/Qwen3-VL/resolve/6676014092425d9eb192d4f2974b5f04d5d6ca02/text_encoders/qwen3vl_8b_int8_convrot.safetensors",
+      "license": "See publisher terms",
+      "bytes": 9350798360,
+      "sha256": "8bfd0f6e12abf2d2d697ecc888e5e90b0d6741d6708f05799f53afa560452e8f",
+      "publisher": "Comfy-Org",
+      "workflow_group": "Qwen3-VL 8B"
+    },
+    {
+      "id": "qwen21vae",
+      "folder": "vae",
+      "file": "qwen_image_2.1_vae_bf16.safetensors",
+      "source": "https://huggingface.co/Comfy-Org/Qwen-Image-2.1",
+      "url": "https://huggingface.co/Comfy-Org/Qwen-Image-2.1/resolve/aacf31a6d48e707f352ecba714cee0680da3479b/vae/qwen_image_2.1_vae_bf16.safetensors",
+      "license": "See publisher terms",
+      "bytes": 675509688,
+      "sha256": "bb21f7473051e1ac368515dd3f2e15cd44d7a11748ee8823e1ddca3e4876b7c9",
+      "publisher": "Comfy-Org"
+    },
+    {
+      "id": "qwen21base",
+      "folder": "diffusion_models",
+      "file": "qwen_image_2.1_int8_convrot.safetensors",
+      "source": "https://huggingface.co/Comfy-Org/Qwen-Image-2.1",
+      "url": "https://huggingface.co/Comfy-Org/Qwen-Image-2.1/resolve/eee52e917df0f00d910bc1f04f8a4d825dcef255/diffusion_models/qwen_image_2.1_int8_convrot.safetensors",
+      "license": "Qwen Research",
+      "publisher": "Comfy-Org",
+      "sha256": "cb74113cb03faecd79611b01fd7fd642f0aa60d6f0b95086abee214d75eaa57d",
+      "bytes": 7256783064,
+      "workflow_group": "Qwen Image 2.1"
+    },
+    {
+      "id": "qwen8vlbf16",
+      "folder": "text_encoders",
+      "file": "qwen3vl_8b_bf16.safetensors",
+      "source": "https://huggingface.co/Comfy-Org/Qwen3-VL",
+      "url": "https://huggingface.co/Comfy-Org/Qwen3-VL/resolve/3388a7eba0975235cdcfab53e2584662d25ee377/text_encoders/qwen3vl_8b_bf16.safetensors",
+      "license": "See publisher terms",
+      "publisher": "Comfy-Org",
+      "sha256": "68bdc82bc1b66851162ae656225e7e2068166b603db19bd5d5a3b90eb12669a9",
+      "bytes": 17534334616,
+      "workflow_group": "Qwen3-VL 8B"
+    }
+  ],
+  "bundles": [
+    {
+      "id": "qwen21-turbo",
+      "title": "Turbo INT8 · T2I / Edit",
+      "assets": [
+        "qwen21",
+        "qwen8",
+        "qwen21vae"
+      ]
+    },
+    {
+      "id": "qwen21base-bundle",
+      "title": "Base INT8 ConvRot",
+      "assets": [
+        "qwen21base",
+        "qwen8",
+        "qwen21vae"
+      ]
+    }
+  ]
+}

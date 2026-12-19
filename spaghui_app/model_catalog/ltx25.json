@@ -1,0 +1,159 @@
+{
+  "id": "ltx25",
+  "title": "LTX-2.5",
+  "category": "Video",
+  "assets": [
+    {
+      "id": "ltxditbf16",
+      "folder": "diffusion_models",
+      "file": "ltx-2.5-22b-distilled-transformer-bf16.safetensors",
+      "source": "https://huggingface.co/Lightricks/LTX-2.5",
+      "url": "https://huggingface.co/Lightricks/LTX-2.5/resolve/69ecadd4932572caf956135d41cbcdbd697aa442/diffusion_models/ltx-2.5-22b-distilled-transformer-bf16.safetensors",
+      "license": "LTX-2.5 model terms",
+      "gated": true,
+      "publisher": "Lightricks",
+      "bytes": 42018190584,
+      "sha256": "31eb3cad89b9e54e99dd3baf286f70825ac4f6c660a70d9184d895be76d7bff4",
+      "note": "Dense BF16; requires substantially more memory. SpaghUI PR #16 or later.",
+      "workflow_group": "LTX-2.5 Distilled"
+    },
+    {
+      "id": "ltxdit",
+      "folder": "diffusion_models",
+      "file": "ltx-2.5-22b-distilled-transformer-comfy-int8-convrot.safetensors",
+      "source": "https://huggingface.co/Lightricks/LTX-2.5",
+      "url": "https://huggingface.co/Lightricks/LTX-2.5/resolve/69ecadd4932572caf956135d41cbcdbd697aa442/diffusion_models/ltx-2.5-22b-distilled-transformer-comfy-int8-convrot.safetensors",
+      "license": "LTX-2.5 model terms",
+      "gated": true,
+      "publisher": "Lightricks",
+      "bytes": 21504034224,
+      "sha256": "c4279eeff115cbeaca494bd2183e7d768c38fe85a184dc6afbb7159157c44334",
+      "workflow_group": "LTX-2.5 Distilled"
+    },
+    {
+      "id": "ltxup",
+      "folder": "latent_upscale_models",
+      "file": "ltx-2.5-latent-spatial-upscaler-x2-bf16-1.0.safetensors",
+      "source": "https://huggingface.co/Lightricks/LTX-2.5",
+      "url": "https://huggingface.co/Lightricks/LTX-2.5/resolve/69ecadd4932572caf956135d41cbcdbd697aa442/latent_upscale_models/ltx-2.5-latent-spatial-upscaler-x2-bf16-1.0.safetensors",
+      "license": "LTX-2.5 model terms",
+      "gated": true,
+      "publisher": "Lightricks",
+      "bytes": 995778752,
+      "sha256": "eb5a71fe4068ee87ccdb1c3aa635e547ca76bd2d30ae20ae889f2c325c0677e8"
+    },
+    {
+      "id": "ltx-2.5-22b-distilled-lora-450-bf16",
+      "folder": "loras",
+      "file": "ltx-2.5-22b-distilled-lora-450-bf16.safetensors",
+      "source": "https://huggingface.co/Lightricks/LTX-2.5",
+      "url": "https://huggingface.co/Lightricks/LTX-2.5/resolve/69ecadd4932572caf956135d41cbcdbd697aa442/loras/ltx-2.5-22b-distilled-lora-450-bf16.safetensors",
+      "license": "See publisher terms",
+      "bytes": 8899889568,
+      "sha256": "86370bbf79a9eb4edaa158907e2b48a5188fe4c5dc8ce30c7eb8f2f131a9bbf5",
+      "publisher": "Lightricks",
+      "gated": true,
+      "note": "Distillation adapter; select the matching publisher base checkpoint."
+    },
+    {
+      "id": "ltxtebf16",
+      "folder": "text_encoders",
+      "file": "gemma4-12b-with-proj-ltx-2.5-bf16.safetensors",
+      "source": "https://huggingface.co/Lightricks/LTX-2.5",
+      "url": "https://huggingface.co/Lightricks/LTX-2.5/resolve/69ecadd4932572caf956135d41cbcdbd697aa442/text_encoders/gemma4-12b-with-proj-ltx-2.5-bf16.safetensors",
+      "license": "LTX-2.5 model terms",
+      "gated": true,
+      "publisher": "Lightricks",
+      "bytes": 26263858182,
+      "sha256": "ef7243612fdae7a75cb4d5cee9433e81380675fb6c213bd98ae74a9cd16561d1",
+      "note": "Dense BF16; requires substantially more memory. SpaghUI PR #16 or later.",
+      "workflow_group": "LTX-2.5 · Gemma 4 12B"
+    },
+    {
+      "id": "ltxte",
+      "folder": "text_encoders",
+      "file": "gemma4-12b-with-proj-ltx-2.5-comfy-int8-convrot.safetensors",
+      "source": "https://huggingface.co/Lightricks/LTX-2.5",
+      "url": "https://huggingface.co/Lightricks/LTX-2.5/resolve/69ecadd4932572caf956135d41cbcdbd697aa442/text_encoders/gemma4-12b-with-proj-ltx-2.5-comfy-int8-convrot.safetensors",
+      "license": "LTX-2.5 model terms",
+      "gated": true,
+      "publisher": "Lightricks",
+      "bytes": 15372969374,
+      "sha256": "6ce688a0aa98a5fa36a9f1e6c3f42152a498cc2b53ee8c15674c64244f91487f",
+      "workflow_group": "LTX-2.5 · Gemma 4 12B"
+    },
+    {
+      "id": "ltxaudio",
+      "folder": "vae",
+      "file": "ltx-2.5-audio-vae-bf16.safetensors",
+      "source": "https://huggingface.co/Lightricks/LTX-2.5",
+      "url": "https://huggingface.co/Lightricks/LTX-2.5/resolve/69ecadd4932572caf956135d41cbcdbd697aa442/vae/ltx-2.5-audio-vae-bf16.safetensors",
+      "license": "LTX-2.5 model terms",
+      "gated": true,
+      "publisher": "Lightricks",
+      "bytes": 364866540,
+      "sha256": "c52733d37f6a7fb7949c3dc0fb468c6cb2169e4d836983a73babb9f0d54837a5"
+    },
+    {
+      "id": "ltxvideo",
+      "folder": "vae",
+      "file": "ltx-2.5-video-vae-bf16.safetensors",
+      "source": "https://huggingface.co/Lightricks/LTX-2.5",
+      "url": "https://huggingface.co/Lightricks/LTX-2.5/resolve/69ecadd4932572caf956135d41cbcdbd697aa442/vae/ltx-2.5-video-vae-bf16.safetensors",
+      "license": "LTX-2.5 model terms",
+      "gated": true,
+      "publisher": "Lightricks",
+      "bytes": 1472223346,
+      "sha256": "847e14ca7f3355debca0cea4eaa24ac0fbcdf0061da054ac89ca638a869ddba3"
+    }
+  ],
+  "bundles": [
+    {
+      "id": "ltx25-direct",
+      "title": "Distilled INT8 · Direct",
+      "assets": [
+        "ltxdit",
+        "ltxte",
+        "ltxvideo",
+        "ltxaudio"
+      ]
+    },
+    {
+      "id": "ltx25-twopass",
+      "title": "Distilled INT8 · Two-pass",
+      "assets": [
+        "ltxdit",
+        "ltxte",
+        "ltxvideo",
+        "ltxaudio",
+        "ltxup"
+      ]
+    },
+    {
+      "id": "ltx25-direct-bf16",
+      "title": "Distilled BF16 · Direct",
+      "assets": [
+        "ltxditbf16",
+        "ltxtebf16",
+        "ltxvideo",
+        "ltxaudio"
+      ]
+    },
+    {
+      "id": "ltx25-twopass-bf16",
+      "title": "Distilled BF16 · Two-pass",
+      "assets": [
+        "ltxditbf16",
+        "ltxtebf16",
+        "ltxvideo",
+        "ltxaudio",
+        "ltxup"
+      ]
+    }
+  ],
+  "workflow_fields": {
+    "ltx25_load_upscaler": {
+      "path": "latent_upscale_models"
+    }
+  }
+}
