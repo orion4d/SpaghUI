@@ -3,7 +3,12 @@
 Model weights are not included in the repository or release ZIP.
 Install only the models you need and follow each model publisher's licence.
 
-Create or populate these folders inside SpaghUI:
+Open **Models** in the toolbar to browse the built-in catalogue, review missing
+files in **Current workflow**, or download a compatible bundle. Use **Settings →
+Model directories** to point SpaghUI to an existing shared library. See the
+[catalogue guide](../spaghui_app/model_catalog/README.md) for details.
+
+For manual installation, place files in these folders inside SpaghUI.
 
 - models/diffusion_models — diffusion checkpoints for Qwen, Krea, Klein, Z-Image, MOSS and SeedVR2.
 - models/text_encoders — corresponding text encoders.
@@ -11,7 +16,7 @@ Create or populate these folders inside SpaghUI:
 - models/vae — matching VAEs.
 - models/loras — LoRA files.
 - models/upscale_models — Spandrel image upscalers.
-- models/birefnet — BiRefNet safetensors or PTH checkpoints.
+- models/BiRefNet — BiRefNet Safetensors checkpoints.
 
 The model selectors accept local files through Browse. Workflows include example
 filenames, so select your own matching checkpoints before running.

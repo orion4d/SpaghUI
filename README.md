@@ -1,4 +1,4 @@
-# SpaghUI · 0.1.6-dev
+# SpaghUI · 0.1.6
 
 <img width="2536" height="1300" alt="image" src="https://github.com/user-attachments/assets/e92cda1c-8145-4840-b02e-17090445ad7e" />
 
@@ -6,10 +6,42 @@ SpaghUI is a standalone node editor for image, video and audio workflows. The
 JavaScript interface runs in your browser, and the Python server executes
 workflows locally. TensorRT is optional.
 
-## Changes in 0.1.6-dev
+## What's new in 0.1.6
 
-The `main` branch contains the development version. For the stable Windows build,
-download [SpaghUI 0.1.5](https://github.com/orion4d/SpaghUI/releases/tag/0.1.5).
+**Thank you to [@tritant](https://github.com/tritant)** for the native Model Manager
+([#24](https://github.com/orion4d/SpaghUI/pull/24)) and the media import improvements
+([#25](https://github.com/orion4d/SpaghUI/pull/25)).
+
+### Model Manager
+
+Open **Models** next to **Manager** in the toolbar. The built-in catalogue lists
+135 files across 12 families, including 64 bundles of matching components.
+Browse it offline, then choose which files to download from Hugging Face.
+Model weights are separate from the [Windows release ZIP](https://github.com/orion4d/SpaghUI/releases).
+
+- **Catalogue** lets you search by family or component and choose a local or
+  shared destination. **Installed** lists files and lets you remove one at a time
+  after confirmation. Check the path before removing a file from a shared library.
+- **Downloads** shows progress and lets you pause, resume or cancel transfers.
+  Interrupted downloads return paused after a restart.
+- **Current workflow** identifies missing files when you open a workflow.
+  If a compatible variant is available, use **Apply to workflow** to update the
+  loader. Save the workflow to keep the change. To skip the automatic check on
+  drag and drop, enable **Settings → Skip model checks when dropping a workflow**.
+- **Direct URL** accepts direct HTTPS links to Safetensors files. For gated
+  repositories, accept the publisher's terms on Hugging Face and enter a read
+  token here. Tokens entered in the dialog last for the current server session.
+
+See the [catalogue guide](spaghui_app/model_catalog/README.md) for supported
+families, file checks and download recovery.
+
+### Media imports
+
+The native file picker remembers the last successful import folder separately
+for images, audio and video, even after a restart. If a folder is gone, the
+picker opens its default location. Audio and video nodes now offer **Browse**
+alongside **Upload from browser**. Browser uploads do not change the folders
+remembered by the native picker.
 
 ### MaskPro
 
@@ -64,9 +96,8 @@ model in **Global Tools & AI**. Manual editing works without model weights.
 
 ### Custom Nodes Manager
 
-- **Pack compatibility** uses the numeric part of the SpaghUI version. For
-  example, `0.1.6-dev` meets a pack's minimum requirement of `0.1.6`. The
-  pack list scrolls independently so the header and footer stay in view.
+- **Pack compatibility** uses the numeric part of the SpaghUI version,
+  including for development builds. The pack list scrolls independently so the header and footer stay in view.
   ([#17](https://github.com/orion4d/SpaghUI/pull/17))
 - **Release lists** come from the community registry's `releases.json` when
   available. This reduces GitHub API calls while browsing. The Manager can
@@ -233,8 +264,7 @@ from **requirements.txt**, and checks the installation. After it succeeds, run:
 The browser opens at the address printed in the console, normally
 http://127.0.0.1:8189. Keep the cloned folder for future updates.
 
-**Alternative: versioned ZIP.** Once a version has been published, download its
-**SpaghUI-version-Windows-x64.zip** asset from
+**Windows ZIP.** Download **SpaghUI-0.1.6-Windows-x64.zip** from
 [Releases](https://github.com/orion4d/SpaghUI/releases), extract it completely into
 a writable folder, then run **installer_windows.bat** and **lancer_windows.bat**.
 The ZIP provides an archived version; the Git clone follows the repository.

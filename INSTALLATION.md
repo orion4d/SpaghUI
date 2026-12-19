@@ -1,4 +1,4 @@
-# Installer SpaghUI 0.1.5 — Windows x64
+# Installer SpaghUI 0.1.6 — Windows x64
 
 ## Installation conseillée : git clone
 
@@ -36,7 +36,7 @@ que le retour à un tag de version. Garder ce dossier pour les mises à jour sui
 ## Alternative : archive ZIP d'une version
 
 Lorsqu'une Release est publiée, télécharger son fichier
-**SpaghUI-0.1.5-Windows-x64.zip** depuis les
+**SpaghUI-0.1.6-Windows-x64.zip** depuis les
 [Releases](https://github.com/orion4d/SpaghUI/releases).
 Extraire entièrement l'archive dans un nouveau dossier accessible en écriture,
 puis lancer **installer_windows.bat** et, après réussite, **lancer_windows.bat**.
@@ -82,7 +82,7 @@ l'index CUDA et les options TensorRT.
 
 ## Éléments à installer séparément
 
-- **Poids de modèles** : voir [docs/MODELS.md](docs/MODELS.md).
+- **Poids de modèles** — ouvrir **Models** dans la barre d’outils pour choisir les fichiers à télécharger ou consulter [docs/MODELS.md](docs/MODELS.md).
 - **Ollama** : installer et lancer [Ollama](https://ollama.com/download), puis télécharger
   ses modèles. Le paquet Python ollama n'installe pas le serveur.
 - **FFmpeg / ffprobe** : nécessaires à certaines fonctions audio/vidéo, disponibles sur PATH.
