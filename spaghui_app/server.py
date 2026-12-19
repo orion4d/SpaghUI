@@ -17,6 +17,7 @@ from copy import deepcopy
 from dataclasses import replace
 from functools import lru_cache
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from itertools import count
 from math import isfinite
 from pathlib import Path
 from tempfile import NamedTemporaryFile, TemporaryDirectory
@@ -114,6 +115,11 @@ model_directories = dict.fromkeys(MODEL_FORMATS, MODELS)
 IDENTIFIER = re.compile(r"[a-zA-Z0-9_-]{1,48}")
 RUN_LOCK = threading.Lock()
 PICKER_LOCK = threading.Lock()
+MEDIA_DIRS = ROOT / "data" / "media_picker.json"
+MEDIA_DIRS_LOCK = threading.Lock()
+MEDIA_SELECTIONS = count(1)
+MEDIA_LAST_SUCCESS = {}
+VIDEO_EXTENSIONS = (".mp4", ".mov", ".mkv", ".webm", ".avi", ".m4v")
 CACHE_LIMIT = 192 * 1024 * 1024
 CACHE = OrderedDict()
 CACHE_BYTES = 0
@@ -233,18 +239,112 @@ def save_models_directory(kind, value):
         return backend_status()
 
 
+def media_directories():
+    try:
+        data = json.loads(MEDIA_DIRS.read_text(encoding="utf-8"))
+    except (FileNotFoundError, ValueError, RecursionError):
+        return {}
+    if not isinstance(data, dict):
+        return {}
+    return {key: data[key] for key in ("image", "audio", "video")
+            if isinstance(data.get(key), str) and data[key] and "\0" not in data[key]}
+
+
+def media_start(kind, default):
+    try:
+        saved = media_directories().get(kind)
+    except OSError:
+        return default
+    if saved:
+        directory = Path(saved)
+        try:
+            if directory.is_absolute() and directory.is_dir():
+                return directory
+        except (OSError, ValueError):
+            pass
+    return default
+
+
+def remember_media_directory(kind, directory, order):
+    # Keep local preferences independent of workflow files and model settings.
+    with MEDIA_DIRS_LOCK:
+        # A slow copy must not undo a later successful choice, even of the same folder.
+        if order <= MEDIA_LAST_SUCCESS.get(kind, 0):
+            return
+        MEDIA_LAST_SUCCESS[kind] = order
+        try:
+            # A transient read error must never turn into a write of an empty history.
+            paths = media_directories()
+            if paths.get(kind) == str(directory):
+                return
+            paths[kind] = str(directory)
+            MEDIA_DIRS.parent.mkdir(parents=True, exist_ok=True)
+            temp = None
+            try:
+                with NamedTemporaryFile(dir=MEDIA_DIRS.parent, delete=False) as file:
+                    temp = Path(file.name)
+                    file.write(json.dumps(paths).encode("utf-8"))
+                temp.replace(MEDIA_DIRS)
+            finally:
+                if temp is not None:
+                    temp.unlink(missing_ok=True)
+        except OSError as exc:
+            log.warning("Could not save the last %s folder · %s", kind, exc)
+
+
 def pick_directory(initial, title, mode="directory"):
+    return run_picker(initial, title, mode)[0]
+
+
+def run_picker(initial, title, mode, extensions=()):
     if not PICKER_LOCK.acquire(blocking=False):
         raise ValueError("A file picker is already open.")
     try:
-        result = subprocess.run([sys.executable, str(APP_ROOT / "pick_directory.py"), str(initial), title, mode],
-                                capture_output=True, text=True,
+        command = [sys.executable, str(APP_ROOT / "pick_directory.py"), str(initial), title, mode]
+        if extensions:
+            command.append(" ".join("*" + ext for ext in extensions))
+        result = subprocess.run(command, capture_output=True, text=True,
                                 creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
         if result.returncode:
             raise ValueError("The native picker is unavailable.")
-        return json.loads(result.stdout)
+        # Assign the order while the dialog lock is still held. File I/O stays outside.
+        return json.loads(result.stdout), next(MEDIA_SELECTIONS)
     finally:
         PICKER_LOCK.release()
+
+
+def pick_media(kind, video_filter=None):
+    extensions = AUDIO_EXTENSIONS if kind == "audio" else ()
+    if kind == "video":
+        extensions = VIDEO_EXTENSIONS
+        if video_filter is not None:
+            requested = {ext.strip().lower() for ext in video_filter.split(",")}
+            if not requested.issubset(VIDEO_EXTENSIONS):
+                raise ValueError("Invalid video format filter.")
+            extensions = tuple(ext for ext in VIDEO_EXTENSIONS if ext in requested)
+    selected, order = run_picker(media_start(kind, Path.home()), "Open " + kind.title(), kind, extensions)
+    if not selected:
+        return {}
+    path = Path(selected)
+    if not path.is_file():
+        raise ValueError("Choose an existing file.")
+    if kind == "image":
+        with path.open("rb") as source:
+            raw = source.read(MAX_IMAGE_UPLOAD + 1)
+        if not 0 < len(raw) <= MAX_IMAGE_UPLOAD:
+            raise ValueError("Image uploads are limited to 160 MiB.")
+        result = {**store_asset(raw), "directory": str(path.parent)}
+    else:
+        audio = kind == "audio"
+        if path.suffix.lower() not in extensions:
+            raise ValueError(f"Choose a supported {kind} file.")
+        with path.open("rb") as source:
+            length = os.fstat(source.fileno()).st_size
+            if not 0 < length <= (MAX_AUDIO_UPLOAD if audio else MAX_UPLOAD):
+                raise ValueError("Audio uploads are limited to 256 MB." if audio else "File size is limited to 32 MB.")
+            result = {"key": save_upload_stream(source, length, path.name)}
+    remember_media_directory(kind, path.parent, order)
+    return {**result, "label": path.name}
 
 
 def model_path(kind, name):
@@ -1688,17 +1788,10 @@ class Handler(BaseHTTPRequestHandler):
                     raise ValueError("Image uploads are limited to 160 MiB.")
                 self.json(201, store_asset(self.rfile.read(length)))
                 return
-            if path == "/api/assets/pick":
-                selected = pick_directory(Path.home(), "Open Image", "image")
-                if not selected:
-                    self.json(200, {})
-                    return
-                selected = Path(selected)
-                with selected.open("rb") as source:
-                    raw = source.read(MAX_IMAGE_UPLOAD + 1)
-                if not 0 < len(raw) <= MAX_IMAGE_UPLOAD:
-                    raise ValueError("Image uploads are limited to 160 MiB.")
-                self.json(201, {**store_asset(raw), "label": selected.name, "directory": str(selected.parent)})
+            pickers = {"/api/assets/pick": "image", "/api/audio/pick": "audio", "/api/video/pick": "video"}
+            if path in pickers:
+                result = pick_media(pickers[path], self.headers.get("X-Video-Extensions"))
+                self.json(201 if result else 200, result)
                 return
             clipboard = re.fullmatch(r"/api/assets/(demo|[a-f0-9]{64})/clipboard", path)
             if clipboard:
@@ -1901,7 +1994,16 @@ class Handler(BaseHTTPRequestHandler):
                 initial = request.get("path")
                 default = MODELS if request.get("kind") == "qwen_model_loader" else ROOT
                 directory = Path(initial).expanduser() if isinstance(initial, str) and initial else default
-                self.json(200, {"path": pick_directory(directory, "Choose Directory")})
+                batch = request.get("kind") == "image_batch"
+                if batch and not initial:
+                    directory = media_start("image", default)
+                if batch:
+                    selected, order = run_picker(directory, "Choose Directory", "directory")
+                    if selected:
+                        remember_media_directory("image", Path(selected), order)
+                else:
+                    selected = pick_directory(directory, "Choose Directory")
+                self.json(200, {"path": selected})
                 return
             if path == "/api/image-batch/count":
                 workflow = request.get("workflow")

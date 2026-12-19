@@ -463,6 +463,8 @@ span.cluster-crumb { color: #c7e1e2; padding-inline: 5px; }
 [data-type="vae"] { --port-color: #ed9a94; }
 [data-type="conditioning"] { --port-color: #e2ae70; }
 [data-type="latent"] { --port-color: #e29bea; }
+.field-control.media-file { grid-template-columns: minmax(0, 1fr) minmax(112px, 52%); }
+.media-file-actions { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px; }
 .file-select { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; }
 #preview-audio { width: calc(100% - 14px); }
 .port.optional, .port.connected { background: #263142; }
