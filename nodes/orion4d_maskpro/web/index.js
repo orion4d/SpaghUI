@@ -33,7 +33,7 @@ async function inputs(context, resolveInputs) {
 async function edit(context, status) {
   const id = crypto.randomUUID();
   const popup = window.open("about:blank", "maskpro-" + id, "popup,width=1450,height=950,resizable=yes");
-  if (!popup) { status.textContent = "Allow pop-ups to open MaskPro."; return; }
+  if (!popup) { status.title = status.textContent = "Allow pop-ups to open MaskPro."; return; }
   try {
     const key = sourceKey(context);
     const session = await inputs(context, true);
@@ -59,7 +59,7 @@ async function edit(context, status) {
     popup.location.replace(new URL("./editor.html?session=" + id, import.meta.url));
   } catch (error) {
     popup.close();
-    status.textContent = error.message;
+    status.title = status.textContent = error.message;
   }
 }
 
@@ -87,7 +87,7 @@ async function preview(context, canvas, status, disposed) {
     }
     ctx.putImageData(pixels, 0, 0);
   }
-  status.textContent = width + " × " + height + (session.project ? " · Saved layers" : mask ? " · Input mask" : "");
+  status.title = status.textContent = width + " × " + height + (session.project ? " · Saved layers" : mask ? " · Input mask" : "");
 }
 
 export function render(panel, context) {
@@ -98,6 +98,7 @@ export function render(panel, context) {
   canvas.title = "Double-click to edit the mask";
   const open = element("button", "Edit Mask"), clear = element("button", "Clear Mask");
   open.type = clear.type = "button";
+  open.dataset.action = "edit-mask";
   open.onclick = canvas.ondblclick = () => edit(context, status);
   clear.disabled = !params.project;
   clear.onclick = () => context.setParam("project", "");
@@ -108,7 +109,9 @@ export function render(panel, context) {
   const row = element("label", "Preview");
   row.style.cssText = "display:flex;align-items:center;justify-content:space-between";
   row.append(mode);
-  status.style.cssText = "color:var(--muted);overflow-wrap:anywhere";
+  // Wire endpoints are measured before the preview and its caption arrive.
+  status.style.cssText = "color:var(--muted);min-width:0;height:1.4em;line-height:1.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis";
+  status.setAttribute("aria-live", "polite");
   panel.append(canvas, status, row);
   for (const [key, label] of [["invert_mask","Invert mask"],["auto_run","Run after save"]]) {
     const control = element("input"), line = element("label");
@@ -121,5 +124,5 @@ export function render(panel, context) {
   panel.append(open, clear);
   let disposed = false;
   context.onDispose(() => { disposed = true; });
-  preview(context, canvas, status, () => disposed).catch(error => { status.textContent = error.message; });
+  preview(context, canvas, status, () => disposed).catch(error => { status.title = status.textContent = error.message; });
 }

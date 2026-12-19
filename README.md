@@ -15,6 +15,11 @@ download [SpaghUI 0.1.5](https://github.com/orion4d/SpaghUI/releases/tag/0.1.5).
 
 Use **Image → Background removal → MaskPro** or open the **Remove Background / MaskPro**
 example. Connect **Load Image** and optionally a grayscale mask, then select **Edit Mask**.
+You can also right-click the image in **Load Image** and choose **Open in MaskPro**.
+This opens a connected MaskPro or creates one using the original image and its alpha
+channel. Existing connections stay intact. If several MaskPro nodes share the image,
+choose the one you want from the menu.
+
 The editor supports brushes, lasso and magic wand selections, Bézier paths, Shape Builder,
 pixel layers, mask transforms and undo. For AI cutout, choose an installed BiRefNet
 model in **Global Tools & AI**. Manual editing works without model weights.
@@ -23,6 +28,7 @@ model in **Global Tools & AI**. Manual editing works without model weights.
   become transparent. White on the **Mask** output keeps pixels. **Image** passes
   through the original, and **Image RGBA** uses the mask as alpha. **Invert mask**
   reverses the output. **Run after save** optionally queues the active workflow.
+- Output wires now stay aligned as the preview loads. ([#23](https://github.com/orion4d/SpaghUI/issues/23))
 - **Clear Mask** returns to the connected mask or a fully opaque mask. Without
   an image the canvas uses the mask dimensions, or 512 × 512 if both inputs are empty.
 - The workflow references editable revisions in `data/maskpro/projects/`. Back up

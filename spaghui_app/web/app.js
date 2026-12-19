@@ -1149,7 +1149,45 @@ function closeImageMenu() {
   imageMenu = null;
 }
 
-function openImageMenu(event, url) {
+function openMaskPro(source, editor) {
+  if (nodeById(source.id) !== source) return;
+  if (!editor) {
+    if (nodes.length >= 100) {
+      notice("A workflow can contain up to 100 nodes.", true);
+      return;
+    }
+    const before = snapshot();
+    const bounds = nodeBounds(source);
+    const x = snapCoordinate(bounds.x + bounds.width + 54);
+    let y = snapCoordinate(bounds.y);
+    // Keep the new card beside the source, below any nodes already in its way.
+    const occupied = nodes.filter(item => !clusterPorts.has(item.type)).map(nodeBounds)
+      .filter(box => box.x < x + 330 && box.x + box.width > x - 20)
+      .sort((a, b) => a.y - b.y);
+    for (const box of occupied) {
+      if (box.y < y + 540 && box.y + box.height > y - 20) y = snapCoordinate(box.y + box.height + 36);
+    }
+    editor = newNode("orion4d_maskpro", x, y);
+    editor.width = 310;
+    editor.params.preview_mode = "rgba";
+    editor.inputs = { image: source.id, mask: { node: source.id, port: "out_mask" } };
+    nodes.push(editor);
+    recordChange(before);
+    redraw();
+  } else if (editor.collapsed) {
+    const before = snapshot();
+    delete editor.collapsed;
+    recordChange(before);
+    redraw();
+  }
+  select(editor.id);
+  // Keep the click synchronous so the browser allows the editor popup.
+  const edit = nodeCard(editor.id)?.querySelector('[data-action="edit-mask"]');
+  if (edit) edit.click();
+  else notice("The MaskPro editor is unavailable.", true);
+}
+
+function openImageMenu(event, url, source) {
   event.preventDefault();
   closeImageMenu();
   closeNodeMenu();
@@ -1174,6 +1212,18 @@ function openImageMenu(event, url) {
   open.target = "_blank";
   open.rel = "noopener";
   menu.append(copy, open);
+  if (source.type === "source" && nodeWeb.has("orion4d_maskpro")) {
+    const linked = nodes.filter(node => {
+      const input = connection(node.inputs.image);
+      return node.type === "orion4d_maskpro" && input?.node === source.id && input.port === "out";
+    });
+    if (linked.length <= 1) {
+      menu.append(button("Open in MaskPro", () => openMaskPro(source, linked[0])));
+    } else {
+      linked.forEach((node, i) => menu.append(button(`Open in MaskPro ${i + 1}${node.title ? " · " + node.title : ""}`,
+        () => openMaskPro(source, node))));
+    }
+  }
   menu.addEventListener("click", () => setTimeout(closeImageMenu, 0));
   document.body.append(menu);
   imageMenu = menu;
@@ -1205,7 +1255,7 @@ function renderAsset(node) {
     if (img.getAttribute("src") !== src) img.src = src;
     open.append(img);
     open.addEventListener("contextmenu", event => {
-      if (img.naturalWidth) openImageMenu(event, imported ? `/api/assets/${encodeURIComponent(asset)}/image` : src);
+      if (img.naturalWidth) openImageMenu(event, imported ? `/api/assets/${encodeURIComponent(asset)}/image` : src, node);
     });
   }
   const filename = element("div", "asset-filename", label);
