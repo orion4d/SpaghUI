@@ -2,7 +2,8 @@
 
 import gc
 from collections import OrderedDict
-from contextlib import contextmanager
+from contextlib import contextmanager, ExitStack
+from time import perf_counter
 
 import numpy as np
 import psutil
@@ -10,6 +11,7 @@ from PIL import Image
 from studio_log import log
 
 from . import krea2_weights as krea2
+from . import krea2_runtime, krea2_int8
 from . import qwen_weights as weights
 from .dynamic_vram import DynamicVRAM
 from .cache_pressure import guard
@@ -31,9 +33,11 @@ class QwenRuntime:
     def __init__(self):
         self.models = None
         self.transformer = None
+        self.int8_scratch = 0
         self.lora_adapters = ()
         self.lora_hooks = []
         self.lora_scratch = 0
+        self.lora_text_scratch = 0
         self.vae = None
         self.vae_encoder = None
         self.resident = {}
@@ -49,7 +53,8 @@ class QwenRuntime:
     def use(self, model):
         if not torch.cuda.is_available() or not torch.cuda.is_bf16_supported():
             raise ValueError("Local diffusion needs a CUDA device with BF16 support.")
-        names = {"diffusion_model": ("transformer",), "vae": ("vae", "vae_encoder")}.get(model.kind, ())
+        names = {"diffusion_model": ("transformer",), "vae": ("vae", "vae_encoder"),
+                 "text_encoder": ("text_encoder",)}.get(model.kind, ())
         if any(name in self.resident and self.resident[name] != model.identity for name in names):
             self.release(*names)
         self.models = model
@@ -80,6 +85,7 @@ class QwenRuntime:
         self.lora_hooks.clear()
         self.lora_adapters = ()
         self.lora_scratch = 0
+        self.lora_text_scratch = 0
 
     def available_vram(self):
         free, _ = torch.cuda.mem_get_info(DEVICE)
@@ -103,7 +109,14 @@ class QwenRuntime:
                 self.release(name)
                 free = self.available_vram()
         if size > free:
-            raise ValueError(f"{component} needs about {size / GIB:.2f} GiB of additional VRAM. "
+            missing = size - free
+            if missing >= GIB:
+                amount = f"{missing / GIB:.2f} GiB"
+            elif missing >= MIB:
+                amount = f"{missing / MIB:.2f} MiB"
+            else:
+                amount = f"{missing} B"
+            raise ValueError(f"{component} needs about {amount} of additional VRAM. "
                              "Free GPU memory, raise the VRAM budget, or reduce the resolution.")
 
     def park_inactive(self, name):
@@ -148,7 +161,8 @@ class QwenRuntime:
         others = tuple(other for other in ("vae_encoder", "vae", "transformer") if other != name)
         if component is None:
             load_on_gpu = model.memory_mode == "resident"
-            if model.memory_mode == "dynamic" and not model.vram_gib:
+            if (model.memory_mode == "dynamic" and not model.vram_gib
+                    and not krea2_runtime.prefer_mapped(self, model, name, incoming, workspace)):
                 try:
                     self.require_vram(incoming + workspace, name, evict=others)
                     load_on_gpu = True
@@ -182,6 +196,16 @@ class QwenRuntime:
             except ValueError:
                 self.make_dynamic(name, check)
         base, groups = self.memory.models[name]
+        # A warm Krea 2 model needs no transfer slot if every layer already fits.
+        if (name == "transformer" and krea2_runtime.dynamic(self.models) and base.loaded
+                and all(unit.loaded for unit in groups) and self.available_vram() >= workspace):
+            check()
+            self.memory.end()
+            self.memory.current, self.memory.check = name, check
+            self.memory.preferred = {base, *groups}
+            base.active = 1
+            log.info("Krea 2 · Reused all %d resident layers", len(groups))
+            return
         needed = workspace + max((unit.size for unit in groups), default=0)
         if not base.loaded:
             needed += base.size
@@ -247,11 +271,15 @@ class QwenRuntime:
                 output = backend.encode(self, model, prompt, check)
             elif model.family == "krea2":
                 log.info("Krea 2 · Loading text encoder %s", model.path.name)
+                started = perf_counter()
                 try:
-                    output = krea2.encode_prompt(model.path, self.tokenizer, prompt, DEVICE, check,
-                        load_model=lambda loader: self.load_component("text_encoder", model, loader, 512 * MIB, check))
+                    with ExitStack() as scope:
+                        output = krea2.encode_prompt(model.path, self.tokenizer, prompt, DEVICE, check,
+                            load_with_tokens=lambda loader, tokens: krea2_runtime.load_text(
+                                self, model, loader, check, scope, tokens=tokens))
                 finally:
                     self.release("text_encoder")
+                log.info("Krea 2 · Text encoder · %.2f s", perf_counter() - started)
             else:
                 output = self.encode_qwen_prompt(model, prompt, check)
             result = QwenConditioning(signature, output, model.family)
@@ -270,16 +298,21 @@ class QwenRuntime:
             raise ValueError("The Qwen prompt exceeds 4096 tokens.")
         prefix_length = len(self.tokenizer.encode(SYSTEM, add_special_tokens=False))
         log.info("Qwen · Loading text encoder %s (%d tokens)", model.path.name, len(tokens))
-        encoder = self.load_component("text_encoder", model,
-            lambda device: weights.load_text_encoder(model.path, device, check), 512 * MIB, check)
+        # Activation can be cancelled after the component has been registered.
+        encoder = None
         try:
+            encoder = self.load_component("text_encoder", model,
+                lambda device: weights.load_text_encoder(model.path, device, check), 512 * MIB, check)
             ids = torch.tensor([tokens], dtype=torch.long, device=DEVICE)
             return encoder(input_ids=ids, use_cache=False).last_hidden_state[:, prefix_length:].cpu().contiguous()
         finally:
             del encoder
             self.release("text_encoder")
 
-    def prepare_transformer(self, model, workspace, rows, check):
+    def lora_workspace(self, rows, text_tokens):
+        return 2 * max(rows * self.lora_scratch, text_tokens * self.lora_text_scratch)
+
+    def prepare_transformer(self, model, workspace, rows, check, scope=None, *, text_tokens=0):
         if self.lora_adapters != model.loras:
             self.release_loras()
         backend = get_backend(model.family)
@@ -289,12 +322,18 @@ class QwenRuntime:
             log.info("%s · Loading diffusion model %s", label, model.path.name)
         self.load_component("transformer", model,
             lambda device: loader(model.path, device, check), workspace, check, activate=False)
+        self.int8_scratch = (krea2_runtime.int8_workspace(self.transformer, rows, text_tokens, self.memory.device)
+                             if model.family == "krea2" else 0)
+        workspace += self.int8_scratch
         if self.lora_adapters != model.loras:
             self.memory.remove("transformer")
             plans, resident_bytes, scratch_width = plan_loras(self.transformer, model.loras, check)
+            text_width = (krea2_runtime.text_lora_width(self.transformer, plans)
+                          if model.family == "krea2" else 0)
             if "transformer" not in self.managed_components:
                 try:
-                    self.require_vram(workspace + resident_bytes + 2 * rows * scratch_width,
+                    scratch = 2 * max(rows * scratch_width, text_tokens * text_width)
+                    self.require_vram(workspace + resident_bytes + scratch,
                                       f"{label} sampling with LoRAs", evict=("vae_encoder", "vae"))
                 except ValueError:
                     if model.memory_mode == "resident":
@@ -304,17 +343,27 @@ class QwenRuntime:
             adapter_device = "cpu" if "transformer" in self.managed_components else DEVICE
             self.lora_hooks = mount_loras(plans, adapter_device, check)
             self.lora_scratch = scratch_width
+            self.lora_text_scratch = text_width
             self.lora_adapters = model.loras
             log.info("%s · Loaded %d LoRA(s) · %.1f MiB of adapter weights",
                      label, len(model.loras), resident_bytes / MIB)
-        workspace += 2 * rows * self.lora_scratch
+        workspace += self.lora_workspace(rows, text_tokens)
         if model.memory_mode == "dynamic":
             if "transformer" in self.managed_components and "transformer" not in self.memory.models:
                 self.memory.add("transformer", self.transformer)
-            self.activate_component("transformer", workspace, check)
+            reserve = krea2_runtime.activation_workspace(self, model, workspace)
+            if krea2_runtime.dynamic(model):
+                pending = krea2_int8.start_overlap(self, model, reserve, check, scope)
+                if pending:
+                    return pending
+                with krea2_int8.packed_loading(self, model):
+                    self.activate_component("transformer", reserve, check)
+            else:
+                self.activate_component("transformer", reserve, check)
         else:
             self.require_vram(workspace, f"{label} sampling", evict=("vae_encoder", "vae"))
 
+    @krea2_runtime.release_after("transformer")
     def sample(self, models, positive, negative, latent, seed, cfg, checkpoint, *, steps=8, sampler_name="euler",
                scheduler="turbo", denoise=1):
         model = component(models, "diffusion_model")
@@ -337,7 +386,7 @@ class QwenRuntime:
         sigmas = schedule(scheduler, steps, denoise, mu=1.15 if is_krea else .69)
         if not sigmas:
             return latent
-        with self.operation(model, checkpoint) as check:
+        with self.operation(model, checkpoint) as check, ExitStack() as scope:
             if not isinstance(positive, QwenConditioning) or positive.family != model.family:
                 expected = "Qwen3-VL 4B" if is_krea else "Qwen3-VL 8B INT8 ConvRot"
                 raise ValueError(f"{label} needs conditioning from {expected}.")
@@ -350,10 +399,24 @@ class QwenRuntime:
                 raise ValueError("Connect negative conditioning when CFG differs from 1.")
             height, width = latent.height // 16, latent.width // 16
             tokens = height * width
-            workspace = (max(512 * MIB, tokens * 176 * 1024) if is_krea
-                         else max(768 * MIB, tokens * 256 * 1024))
-            rows = tokens + max(positive.embeddings.shape[1], negative.embeddings.shape[1] if negative else 0)
-            self.prepare_transformer(model, workspace, rows, check)
+            pos = positive.embeddings.shape[1]
+            neg = negative.embeddings.shape[1] if negative and (not is_krea or cfg != 1) else 0
+            workspace = (krea2_runtime.sampling_workspace(tokens, pos, neg)
+                         if is_krea else max(768 * MIB, tokens * 256 * 1024))
+            rows = tokens + max(pos, neg)
+            started = perf_counter()
+            if is_krea:
+                # The text projection cache tracks parameter versions across
+                # steps. Keep counters on loaded weights, without autograd.
+                with torch.inference_mode(False), torch.no_grad():
+                    overlap = self.prepare_transformer(model, workspace, rows, check, scope, text_tokens=max(pos, neg))
+                reserve = workspace + self.int8_scratch + self.lora_workspace(rows, max(pos, neg))
+                look = scope.enter_context(krea2_runtime.prefetch(
+                    self, model, reserve, pending=overlap or ()))
+                scope.enter_context(krea2_runtime.attention(self.transformer, DEVICE))
+                prepared_at = perf_counter()
+            else:
+                self.prepare_transformer(model, workspace, rows, check, scope, text_tokens=max(pos, neg))
 
             generator = torch.Generator(device="cpu").manual_seed(seed)
             def packed(values):
@@ -373,7 +436,8 @@ class QwenRuntime:
 
             def prepared(conditioning):
                 if is_krea:
-                    return krea2.predict_with(self.transformer, conditioning, times, height, width, DEVICE)
+                    return krea2.predict_with(self.transformer, conditioning, times, height, width, DEVICE,
+                                              memory=self.memory)
                 from diffusers.models.transformers.transformer_qwenimage21 import QwenImage21KVCache
 
                 embeddings = conditioning.embeddings.to(device=DEVICE, dtype=torch.bfloat16)
@@ -418,7 +482,15 @@ class QwenRuntime:
                     report(index / total)
             result = (krea2.unpack(samples, height, width) if is_krea
                       else samples.transpose(1, 2).reshape(1, 64, 1, height, width))
-            return QwenLatent(latent.width, latent.height, result.contiguous().cpu(), model.family)
+            output = QwenLatent(latent.width, latent.height, result.contiguous().cpu(), model.family)
+            if is_krea:
+                log.info("Krea 2 DiT · Total inference time · %.2f s · prepare=%.2fs · prefetch=%d",
+                         perf_counter() - prepared_at, prepared_at - started, look.count if look else 0)
+                if look:
+                    log.info("Krea 2 · Transfer buffers=%s · reused=%d · skipped driver=%d budget=%d other=%d",
+                             "fixed" if look.fixed else "dynamic", look.reused,
+                             look.raw_skips, look.budget_skips, look.other_skips)
+            return output
 
     def prepare_vae(self, model, width, height, check, *, encode=False):
         if model.family == "seedvr2":
@@ -448,6 +520,7 @@ class QwenRuntime:
             if adjustable:
                 (vae.enable_tiling if previous else vae.disable_tiling)()
 
+    @krea2_runtime.release_after("vae_encoder")
     def encode_image(self, models, image, checkpoint):
         model = component(models, "vae")
         if backend := get_backend(model.family):
@@ -473,6 +546,7 @@ class QwenRuntime:
             std = modes.new_tensor(vae.config.latents_std).view(1, -1, 1, 1, 1)
             return QwenLatent(width, height, modes.sub_(mean).div_(std).cpu(), model.family)
 
+    @krea2_runtime.release_after("vae")
     def decode(self, models, latent, checkpoint, *, tiled=None):
         model = component(models, "vae")
         if backend := get_backend(model.family):
@@ -480,7 +554,9 @@ class QwenRuntime:
         if latent.family is not None and latent.family != model.family:
             raise ValueError("The VAE and latent belong to different model families.")
         with self.operation(model, checkpoint) as check:
+            started = perf_counter()
             vae = self.prepare_vae(model, latent.width, latent.height, check)
+            prepared_at = perf_counter()
             values = latent.samples
             is_krea = model.family == "krea2"
             channels, stride = (16, 8) if is_krea else (64, 16)
@@ -492,14 +568,26 @@ class QwenRuntime:
             std = values.new_tensor(vae.config.latents_std).view(1, channels, 1, 1, 1)
             # Single-image decoding skips the copies for the VAE's video feature cache.
             values = values * std + mean
-            if is_krea or tiled:
+            if is_krea:
+                direct = krea2_runtime.single_frame(vae, values, tiled)
+                free, _ = torch.cuda.mem_get_info(DEVICE)
+                if direct:
+                    pixels = krea2_runtime.decode_image(vae, values)
+                else:
+                    pixels = self.decode_vae(vae, values, tiled=tiled)
+            elif tiled:
                 pixels = self.decode_vae(vae, values, tiled=tiled)
             else:
                 values = values.squeeze(2).contiguous(memory_format=torch.channels_last).unsqueeze(2)
                 with guard(vae.decoder, torch):
                     pixels = vae.decoder(vae.post_quant_conv(values), first_chunk=True)
             rgba = ((pixels[0, :, 0].float() + 1) * 127.5).clamp_(0, 255).round_().to(torch.uint8)
-            return Image.fromarray(rgba.permute(1, 2, 0).contiguous().cpu().numpy())
+            image = Image.fromarray(rgba.permute(1, 2, 0).contiguous().cpu().numpy())
+            if is_krea:
+                log.info("Krea 2 · VAE decode · %.2f s · prepare=%.2fs · mode=%s · free_before=%.0f MiB",
+                         perf_counter() - prepared_at, prepared_at - started,
+                         "single-frame" if direct else "native", free / MIB)
+            return image
 
 
 runtime = QwenRuntime()
