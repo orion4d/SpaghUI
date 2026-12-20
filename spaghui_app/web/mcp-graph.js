@@ -349,8 +349,7 @@ async function mcpEditGraph(operations, clusterPath = "", guard = () => {}, proj
   const checkDraft = () => {
     guard();
     if (activeTab !== tab || revision !== start || before.path.join("/") !== tab.path.join("/") ||
-        before.graph !== JSON.stringify(workflow(tab)) ||
-        [...graphNodes(tab.root)].some(({ node }) => fileUploads.get(node)?.size || assetUploads.has(node))) {
+        before.graph !== JSON.stringify(workflow(tab))) {
       throw new Error("Workflow changed or busy. Inspect again before editing.");
     }
   };

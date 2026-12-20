@@ -101,6 +101,9 @@ to a preview node and run the tab. To do this directly, call `new_tab`, then
 Call `run_tab` with the tab ID and the revision returned by `edit_tab`.
 The preview appears in the editor. Editing also supports `set`, `move`,
 `mode`, `disconnect` and `remove`. Use the latest revision for each change.
+While an image, audio or video import is pending, you can still inspect the
+workflow or switch tabs. Wait for the import to finish and inspect the tab
+again before editing, undoing an MCP edit or starting a run.
 If the editor reports a stale revision, inspect the tab again. After a
 timeout, check the tab and the queue before repeating a command.
 

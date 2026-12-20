@@ -71,8 +71,15 @@ const mcpLive = (() => {
     if (drag) throw new Error("Release the pointer to finish dragging on the SpaghUI canvas.");
     if (wireDrag) throw new Error("Release the cable being dragged in SpaghUI.");
     // Native tab navigation discards a selected output port without changing any links.
-    if (pending && !["new_tab", "select_tab", "open_workflow", "focus_node"].includes(action)) {
-      throw new Error("An output port is selected. Click the empty canvas to cancel the pending connection.");
+    if (!["new_tab", "select_tab", "open_workflow", "focus_node"].includes(action)) {
+      if (pending) throw new Error("An output port is selected. Click the empty canvas to cancel the pending connection.");
+      // Until an import commits, the revision still describes the previous file.
+      // Running would use that file and restoring history would detach the upload.
+      for (const { node } of graphNodes(activeTab.root)) {
+        if (assetUploads.has(node) || fileUploads.get(node)?.size) {
+          throw new Error("Media import in progress. Wait for it to finish, then inspect the tab again.");
+        }
+      }
     }
     if (editing.has(document.activeElement)) {
       throw new Error("A field is being edited. Click the empty SpaghUI canvas to finish the edit.");
@@ -80,12 +87,15 @@ const mcpLive = (() => {
   }
 
   async function revert(tab, guard = () => {}) {
-    guard();
-    if (activeTab !== tab) throw new Error("Active tab changed.");
-    ready();
-    if ([...queuedJobs.values()].some(job => job.tab === tab)) throw new Error("Wait for this tab's jobs to finish.");
-    if (!canUndo(tab)) throw new Error("The latest change is not a reversible MCP edit.");
-    await applyHistory(true, guard);
+    const check = () => {
+      guard();
+      if (activeTab !== tab) throw new Error("Active tab changed.");
+      ready();
+      if ([...queuedJobs.values()].some(job => job.tab === tab)) throw new Error("Wait for this tab's jobs to finish.");
+      if (!canUndo(tab)) throw new Error("The latest change is not a reversible MCP edit.");
+    };
+    check();
+    await applyHistory(true, check);
     edits.delete(tab);
     show("Edit undone in " + tab.label);
     return info(tab);
