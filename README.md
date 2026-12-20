@@ -13,6 +13,8 @@ Krea 2 – Inference Acceleration INT8 et INT4 ConvRot **[By @tritant](https://g
 
 The MCP server expands from 8 to 28 commands, while retaining the existing commands. **[By @tritant](https://github.com/tritant)**
 
+Added a "Thinking" setting to the Ollama Generate node, with three options: Auto, Off, and On. In "Auto" mode, it is now disabled for Qwen3-VL.
+
 ## New in 0.1.6
 
 **Thank you to [@tritant](https://github.com/tritant)** for the native Model Manager
