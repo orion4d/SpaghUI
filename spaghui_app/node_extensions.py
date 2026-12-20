@@ -16,8 +16,8 @@ from urllib.parse import parse_qs, unquote, urlsplit
 
 from PIL import Image
 from app_paths import PROJECT_ROOT
+from imaging import MAX_IMAGE_PIXELS as MAX_PIXELS
 
-MAX_PIXELS = 40_000_000
 MAX_BODY = 160 * 1024 * 1024
 _CONTEXT = ContextVar("node_editor_context", default=None)
 EDITOR_ROUTE = re.compile(r"/api/node-editors/([a-f0-9]{32,64})/((?:[a-zA-Z0-9_-]{1,48}/){0,8}[a-zA-Z0-9_-]{1,48})/(state|[a-zA-Z0-9_-]+\.png)")
@@ -231,7 +231,7 @@ def adapt_node(cls, name, category, *, labels=None, dynamic_layers=0, volatile=F
             args["unique_id"] = node_context.url if node_context else ""
         for width, height in (("canvas_width", "canvas_height"), ("width", "height")):
             if width in args and height in args and args[width] * args[height] > MAX_PIXELS:
-                raise ValueError("Output exceeds 40 megapixels.")
+                raise ValueError("Output exceeds 40.96 megapixels.")
         if checkpoint:
             checkpoint()
         if node_context:

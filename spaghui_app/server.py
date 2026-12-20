@@ -112,7 +112,7 @@ NODE_WEB_TYPES = {
     ".otf": "font/otf",
     ".html": "text/html; charset=utf-8",
 }
-model_directories = dict.fromkeys(MODEL_FORMATS, MODELS)
+model_directories = dict.fromkeys(MODEL_FORMATS)
 IDENTIFIER = re.compile(r"[a-zA-Z0-9_-]{1,48}")
 RUN_LOCK = threading.Lock()
 PICKER_LOCK = threading.Lock()
@@ -140,7 +140,7 @@ CLUSTER_WIDGETS = {"number", "text", "boolean", "color"}
 
 
 def read_model_directories():
-    directories = dict.fromkeys(MODEL_FORMATS, MODELS)
+    directories = dict.fromkeys(MODEL_FORMATS)
     try:
         saved = json.loads(SETTINGS.read_text(encoding="utf-8"))
         if not isinstance(saved, dict):
@@ -204,9 +204,20 @@ def set_mcp_enabled(payload):
         return mcp_settings()
 
 
+def default_model_directory(kind):
+    if kind == "load_upscale_model":
+        return model_paths.preferred_directory("upscale_models")
+    return MODELS
+
+
+def model_directory(kind):
+    return model_directories[kind] or default_model_directory(kind)
+
+
 def backend_status():
     models = {}
-    for kind, directory in model_directories.items():
+    for kind in model_directories:
+        directory = model_directory(kind)
         entry = {"directory": str(directory), "files": [], "error": None}
         try:
             entry["files"] = scan_models(directory, MODEL_FORMATS[kind].extensions)
@@ -218,21 +229,21 @@ def backend_status():
 
 def save_models_directory(kind, value):
     if value is None:
-        directory = MODELS
+        directory = None
     else:
         if not isinstance(value, str) or not value.strip().strip('"'):
             raise ValueError("Enter the full path to the model directory.")
         directory = Path(value.strip().strip('"')).expanduser()
         if not directory.is_absolute():
             raise ValueError("Enter an absolute directory path.")
-    scan_models(directory, MODEL_FORMATS[kind].extensions)
+    scan_models(directory or default_model_directory(kind), MODEL_FORMATS[kind].extensions)
     with RUN_LOCK:
         directories = {**model_directories, kind: directory}
         SETTINGS.parent.mkdir(parents=True, exist_ok=True)
         with NamedTemporaryFile(dir=SETTINGS.parent, delete=False) as temporary:
             temp_path = Path(temporary.name)
         try:
-            saved = {spec.settings_key: None if directories[engine] == MODELS else str(directories[engine])
+            saved = {spec.settings_key: str(directories[engine]) if directories[engine] else None
                      for engine, spec in MODEL_FORMATS.items()}
             temp_path.write_text(json.dumps(saved, indent=2), encoding="utf-8")
             temp_path.replace(SETTINGS)
@@ -356,7 +367,7 @@ def model_path(kind, name):
     spec = MODEL_FORMATS[kind]
     if not isinstance(name, str) or Path(name).name != name or Path(name).suffix.lower() not in spec.extensions:
         raise ValueError(f"Select a compatible file in the {spec.name} node properties.")
-    directory = model_directories[kind].resolve()
+    directory = model_directory(kind).resolve()
     path = (directory / name).resolve()
     if path.parent != directory or not path.is_file():
         raise ValueError(f"File {name} was not found in the selected {spec.name} directory.")
@@ -797,7 +808,7 @@ def evaluate(workflow, target, output=None, *, checkpoint=None, execution_number
                     raise ValueError("A sequence cannot produce another sequence.")
                 if any(isinstance(value, Image.Image) and value.width * value.height > imaging.MAX_IMAGE_PIXELS
                        for value in outputs.values()):
-                    raise ValueError("Output exceeds 40 megapixels.")
+                    raise ValueError("Output exceeds 40.96 megapixels.")
                 if kind == "output":
                     preview = outputs["out"]
                     if isinstance(preview, Series) and on_item is not None:
@@ -1863,7 +1874,7 @@ class Handler(BaseHTTPRequestHandler):
                 if not isinstance(kind, str) or kind not in MODEL_FORMATS:
                     raise ValueError("Invalid model type.")
                 if path == "/api/models/pick":
-                    self.json(200, {"path": pick_directory(model_directories[kind], "Choose Model Directory")})
+                    self.json(200, {"path": pick_directory(model_directory(kind), "Choose Model Directory")})
                 elif "path" in payload:
                     self.json(200, save_models_directory(kind, payload["path"]))
                 else:

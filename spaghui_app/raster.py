@@ -10,7 +10,7 @@ from imaging import MAX_IMAGE_PIXELS
 
 def size_ok(width, height):
     if min(width, height) < 1 or width * height > MAX_IMAGE_PIXELS:
-        raise ValueError("The output must contain between 1 pixel and 40 megapixels.")
+        raise ValueError("The output must contain between 1 pixel and 40.96 megapixels.")
     return width, height
 
 

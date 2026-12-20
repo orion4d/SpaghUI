@@ -1,0 +1,92 @@
+{
+  "version": 1,
+  "nodes": [
+    {
+      "id": "model",
+      "type": "load_upscale_model",
+      "x": 40,
+      "y": 40,
+      "params": {
+        "engine": "4x_NMKD-Siax_200k.pth"
+      },
+      "inputs": {},
+      "width": 370
+    },
+    {
+      "id": "source",
+      "type": "source",
+      "x": 40,
+      "y": 375,
+      "params": {
+        "asset": "demo",
+        "label": "Sample Image"
+      },
+      "inputs": {},
+      "width": 370
+    },
+    {
+      "id": "upscale",
+      "type": "tiled_image_upscale",
+      "x": 490,
+      "y": 100,
+      "params": {
+        "upscale_factor": 5,
+        "tile_size": 512,
+        "overlap": 32,
+        "feather": 0,
+        "resample_method": "lanczos",
+        "clear_memory": false,
+        "precision": "auto"
+      },
+      "inputs": {
+        "upscale_model": "model",
+        "image": "source"
+      },
+      "width": 345
+    },
+    {
+      "id": "fb13803b-2605-4e08-87ab-46dd57473d96",
+      "type": "note",
+      "x": 486,
+      "y": -180,
+      "params": {
+        "note": "Models here : https://openmodeldb.info/",
+        "markdown": false
+      },
+      "inputs": {}
+    },
+    {
+      "id": "946f8221-5807-4bef-bce0-113e328a993e",
+      "type": "image_comparer",
+      "x": 1170,
+      "y": -162,
+      "params": {},
+      "inputs": {
+        "image_b": "upscale",
+        "image_a": "source"
+      },
+      "width": 773,
+      "previewHeight": 699,
+      "alignImages": true
+    },
+    {
+      "id": "22f4c24d-f4b7-4712-ad71-cda792563806",
+      "type": "save_image",
+      "x": 882,
+      "y": 288,
+      "params": {
+        "prefix": "",
+        "filename": "Upscale",
+        "subfolder": "",
+        "naming": "random",
+        "format": "PNG",
+        "quality": 92
+      },
+      "inputs": {
+        "image": "upscale"
+      },
+      "mode": "bypass"
+    }
+  ],
+  "groups": []
+}

@@ -14,6 +14,13 @@ from diffusion.minimax_h3.values import AVLatent
 from diffusion.minimax_h3.reference_input import VideoReferenceFile
 
 
+@dataclass(frozen=True)
+class UpscaleModel:
+    # Cache only the file identity in the graph, never a GPU allocation.
+    path: Path
+    fingerprint: tuple
+
+
 class InactiveOutput(ValueError):
     pass
 
@@ -58,6 +65,8 @@ class Series:
 
 
 def kind_of(value):
+    if isinstance(value, UpscaleModel):
+        return "upscale_model"
     if isinstance(value, VideoReferenceFile):
         return "video"
     if isinstance(value, Audio):
@@ -98,6 +107,8 @@ def check_type(value, accepted):
 
 
 def json_value(value):
+    if isinstance(value, UpscaleModel):
+        return "Upscale model · " + value.path.name
     if isinstance(value, VideoReferenceFile):
         return "Video reference · " + value.path.name
     if isinstance(value, QwenModels):

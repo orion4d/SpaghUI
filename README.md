@@ -1,4 +1,4 @@
-# SpaghUI · 0.1.7 - dev 
+# SpaghUI · 0.1.7-dev
 
 <img width="2536" height="1300" alt="image" src="https://github.com/user-attachments/assets/e92cda1c-8145-4840-b02e-17090445ad7e" />
 
@@ -6,14 +6,27 @@ SpaghUI is a standalone node editor for image, video and audio workflows. The
 JavaScript interface runs in your browser, and the Python server executes
 workflows locally. TensorRT is optional.
 
+[Install on Windows](#install-on-windows) · [Try an upscale workflow](#using-pytorch-upscale-models) · [Set up MCP Live](docs/MCP.md) · [Releases](https://github.com/orion4d/SpaghUI/releases)
 
-## New in 0.1.7
+## New in 0.1.7-dev
 
-Krea 2 – Inference Acceleration INT8 et INT4 ConvRot **[By @tritant](https://github.com/tritant)**
+This is the development version. Clone the repository to try the changes below.
+The [0.1.6 Windows ZIP](https://github.com/orion4d/SpaghUI/releases) contains the previous release.
 
-The MCP server expands from 8 to 28 commands, while retaining the existing commands. **[By @tritant](https://github.com/tritant)**
-
-Added a "Thinking" setting to the Ollama Generate node, with three options: Auto, Off, and On. In "Auto" mode, it is now disabled for Qwen3-VL.
+- **[PyTorch upscaling](#using-pytorch-upscale-models)** now has a shared model
+  loader. Choose a model folder once, then use the same model for native-scale
+  restoration, tiled resizing or [Pixel Shift](#pixel-shift-upscale).
+  Three example workflows include an interactive before/after comparison.
+- **[Krea 2 Turbo](#krea-2-turbo)** has faster inference for INT8 and INT4
+  ConvRot models. Thanks to [@tritant](https://github.com/tritant).
+- **[MCP Live](docs/MCP.md#mcp-live)** expands the local server from 8 to 28 tools.
+  An assistant can now inspect and edit open workflows, run the active tab and
+  undo its last edit. The original tools are still available.
+  Thanks to [@tritant](https://github.com/tritant).
+- **[Ollama Generate](nodes/ollama_models/README.md)** adds **Thinking** with
+  **Auto**, **Off** and **On**. Auto disables thinking for Qwen3-VL to leave
+  room for the final answer. Other models keep their server defaults.
+  An empty answer now produces an error in the job queue.
 
 ## New in 0.1.6
 
@@ -382,8 +395,8 @@ the published app version; Git installations also show their current commit.
   one. Choose **Filename regex** to position tiles named like `tiles_r00_c01.png`.
 - **Save** asks for a name, writes a JSON file into the project's `workflow/`
   directory, and renames the tab. The file contains the graph, settings, and
-  image references. To move a project, copy `data/assets/` as well and configure
-  the model directory in the properties of an Upscale TensorRT node.
+  image references. To move a project, copy `data/assets/` as well and check
+  the model folders on the destination machine.
 
 ## Local generative models and Ollama
 
@@ -465,28 +478,81 @@ under its [MIT license](nodes/SECRET_AGENT_LICENSE.txt).
 - Video muxing requires `ffmpeg` and `ffprobe` on PATH. OCR uses Tesseract
   and its installed language packs.
 
-## Using PyTorch upscale models (.pth)
+## Using PyTorch upscale models
 
-Use the [official PyTorch selector](https://pytorch.org/get-started/locally/)
-to install PyTorch and torchvision in the SpaghUI environment. Select
-Windows, Pip, Python, and a CUDA version supported by your graphics driver.
-If PyTorch and torchvision are already installed in that environment, install
-Spandrel.
+Open **Workflows → Upscale** and choose an example. Each one uses the same
+**Load Upscale Model** node and compares the original image with the result.
 
-```powershell
-.\.venv\Scripts\python.exe -m pip install spandrel
-.\.venv\Scripts\python.exe -c "import torch, spandrel; print('CUDA available:', torch.cuda.is_available())"
-```
+| What you want to do | Example workflow | Processing node |
+| --- | --- | --- |
+| Restore at 1× or enlarge at the model's native scale | [PyTorch - Native scale](workflow/Upscale/PyTorch%20-%20Native%20scale.json) | Upscale Image (using Model) |
+| Choose the final size independently of the model, from 1× to 16× | [PyTorch - Tiled 5x](workflow/Upscale/PyTorch%20-%20Tiled%205x.json) | Tiled Image Upscale (With Model) |
+| Blend several aligned passes at the model's native scale | [PyTorch - Pixel Shift - Before and After](workflow/Upscale/PyTorch%20-%20Pixel%20Shift%20-%20Before%20and%20After.json) | Pixel Shift Upscale |
 
-Restart SpaghUI and add **Upscale PyTorch**. Set the directory containing
-the `.pth` files, such as `F:\models\upscale_models`, select a model, and
-connect **Load Image → Upscale PyTorch → Preview Image**. Each model backend lists
-files directly inside its configured directory.
+### Run your first comparison
 
-Spandrel detects the architecture when it loads a model. The node supports
-RGB image-to-image models recognized by Spandrel, runs on CUDA when available,
-and processes tiles for architectures that support tiling. The processed export
-is limited to 24 megapixels.
+1. In **Load Upscale Model**, click **Browse…** or enter the folder path and
+   click **Apply**. SpaghUI remembers this folder locally for all instances of
+   the loader. **Default** returns to the configured `upscale_models` location.
+2. Select a model. The examples reference `4x_NMKD-Siax_200k.pth`. Weights
+   are separate from SpaghUI. You can substitute any RGB image-to-image model
+   that Spandrel recognizes. Click **Refresh list** after adding a `.pth`,
+   `.pt` or `.safetensors` file directly inside the selected folder.
+3. Keep the sample in **Load Image** or drop in your own image. Click **Run**.
+4. Drag the divider in **Image Comparer**. **A** shows the original on the
+   left and **B** shows the result on the right. **Match size** is enabled so
+   you can zoom into the same detail on both sides.
+5. **Save Image** starts in bypass mode. To write a PNG, disable bypass on
+   that node and run the workflow again.
+
+To build your own graph, connect **Load Upscale Model** and **Load Image** to
+the two inputs of a processing node. For comparison, connect the original to
+**Image A** and the processed image to **Image B**.
+
+### Tiled upscaling and GPU memory
+
+A 4× model turns a 1,280 × 1,280 image into 5,120 × 5,120 pixels. In the
+**Tiled 5x** example, SpaghUI runs the same model once per tile and resamples
+the result to 6,400 × 6,400 pixels. That reaches the **40.96 MP** output limit.
+The extra enlargement comes from interpolation.
+
+| Setting | Starting point | What it controls |
+| --- | --- | --- |
+| Tile size | 512 px | Lower it to 256 px to reduce GPU memory use. |
+| Overlap | 32 px | Shared input pixels between tiles. Try 64 px if seams are visible. The maximum is half the tile size. |
+| Feather | 0 | Blends across the full overlap. A positive value sets the blend width in output pixels. |
+| Precision | Auto | Uses FP16 on compatible CUDA models and FP32 otherwise. |
+| Release model | Off | Turn it on to free the cached upscaler after processing. |
+
+**Tiled Image Upscale** and **Pixel Shift Upscale** report the last input and
+output sizes, scale, tile count and precision. If GPU memory runs out during
+tiled inference, SpaghUI retries with smaller tiles down to 64 px. Models
+that require the full image run in a single pass per transformation.
+
+Existing **Upscale PyTorch (Legacy)** workflows keep their original folder,
+`.pth` loader and 24 MP limit.
+
+### Pixel Shift Upscale
+
+Pixel Shift uses a single input image. The first pass runs without a shift
+or flip. Later passes use small translations and flips. SpaghUI reverses
+each transformation at the output scale and blends the aligned predictions.
+All tiles use the same sequence of transformations.
+
+Start with **4 passes**, **Seed 42**, **Shift 0.5 px**, **Bicubic** and
+**Mix**. Compare fine textures and edges at the same zoom. Try **8 passes**
+with the same seed to judge whether the extra processing time is worthwhile.
+
+- **Mean** averages predictions as they arrive and uses the least memory.
+- **Median** reduces the effect of outliers across passes.
+- **Mix** combines both. **Median weight** ranges from 0 (mean) to 1 (median)
+  and defaults to 0.5.
+- **Sharpen** applies an unsharp mask after fusion. For a single-pass baseline,
+  set **Passes** to 1 and turn off **Sharpen**.
+
+Connect a **Seed** node in randomize mode to vary the shifts on each run.
+The output is an **8-bit SDR image** at the model's native scale. SpaghUI
+resizes the alpha channel separately.
 
 ## Trying TensorRT on an RTX GPU
 
@@ -655,7 +721,7 @@ crops the padding, restores the reference alpha and offers Lab, Wavelet and
 AdaIN color correction. Image Comparer, Preview Image and Save Image receive
 the result. The VAE defaults are 512-pixel tiles and 128-pixel overlap. The
 SeedVR2 nodes operate on still images and each image in a batch independently.
-The image size limit is 40 megapixels.
+The shared image size limit is 40.96 megapixels. Individual nodes may have lower limits.
 
 ### Preview cache and job queue
 

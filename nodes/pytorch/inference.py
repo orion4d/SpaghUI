@@ -10,7 +10,7 @@ OVERLAP = 32
 
 
 @lru_cache(maxsize=1)
-def load_model(path, fingerprint):
+def read_model(path, fingerprint):
     try:
         import torch
         from spandrel import ImageModelDescriptor, ModelLoader, ModelTiling, UnsupportedModelError
@@ -18,20 +18,50 @@ def load_model(path, fingerprint):
         raise ValueError(f"Installe PyTorch et Spandrel dans le .venv (voir README.md). {exc}") from exc
 
     try:
-        weights = torch.load(path, map_location="cpu", weights_only=True)
+        if str(path).lower().endswith(".safetensors"):
+            from safetensors.torch import load_file
+            weights = load_file(str(path), device="cpu")
+        else:
+            weights = torch.load(path, map_location="cpu", weights_only=True)
     except UnpicklingError as exc:
-        raise ValueError("This .pth file could not be read as PyTorch weights.") from exc
+        raise ValueError("This file could not be read as PyTorch weights.") from exc
     if not isinstance(weights, dict):
-        raise ValueError("The .pth file must contain a weight dictionary.")
+        raise ValueError("The file must contain a weight dictionary.")
     try:
         model = ModelLoader().load_from_state_dict(weights)
     except UnsupportedModelError as exc:
         raise ValueError("Spandrel does not recognize this model architecture.") from exc
     if not isinstance(model, ImageModelDescriptor) or (model.input_channels, model.output_channels) != (3, 3):
         raise ValueError("This node requires a three-channel RGB image-to-image model.")
+    return torch, model.eval(), model.tiling is ModelTiling.SUPPORTED
+
+
+def load_model(path, fingerprint, precision="fp32"):
+    torch, model, supports_tiling = read_model(path, fingerprint)
     device = torch.device("cuda:0" if torch.cuda.is_available() else "cpu")
-    model.to(device).eval()
-    return torch, model, device, model.tiling is ModelTiling.SUPPORTED
+    if precision not in {"auto", "fp32", "fp16", "bf16"}:
+        raise ValueError("Unsupported upscale precision.")
+    half = device.type == "cuda" and model.supports_half
+    if precision == "auto":
+        precision = "fp16" if half else "fp32"
+    if precision == "fp16" and not half:
+        raise ValueError("Float16 is not supported by this device or model. Choose Auto.")
+    if precision == "bf16" and not (device.type == "cuda" and model.supports_bfloat16
+                                    and torch.cuda.is_bf16_supported()):
+        raise ValueError("BFloat16 is not supported by this device or model. Choose Auto.")
+    dtype = {"fp32": torch.float32, "fp16": torch.float16, "bf16": torch.bfloat16}[precision]
+    # Do not silently use rounded half-precision weights for a later FP32 pass.
+    if model.dtype != dtype and model.dtype != torch.float32:
+        read_model.cache_clear()
+        del model
+        torch, model, supports_tiling = read_model(path, fingerprint)
+    if model.device != device or model.dtype != dtype:
+        try:
+            model.to(device=device, dtype=dtype)
+        except RuntimeError:
+            read_model.cache_clear()
+            raise
+    return torch, model, device, supports_tiling
 
 
 def upscale(image, path, fingerprint):

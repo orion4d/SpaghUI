@@ -1,0 +1,84 @@
+{
+  "version": 1,
+  "nodes": [
+    {
+      "id": "model",
+      "type": "load_upscale_model",
+      "x": 40,
+      "y": 40,
+      "params": {
+        "engine": "4x_NMKD-Siax_200k.pth"
+      },
+      "inputs": {},
+      "width": 370
+    },
+    {
+      "id": "source",
+      "type": "source",
+      "x": 40,
+      "y": 375,
+      "params": {
+        "asset": "demo",
+        "label": "Sample Image"
+      },
+      "inputs": {},
+      "width": 370
+    },
+    {
+      "id": "upscale",
+      "type": "upscale_image",
+      "x": 490,
+      "y": 100,
+      "params": {},
+      "inputs": {
+        "upscale_model": "model",
+        "image": "source"
+      },
+      "width": 345
+    },
+    {
+      "id": "64caf715-ea04-483f-9cd8-a6fc245b5088",
+      "type": "image_comparer",
+      "x": 882,
+      "y": 0,
+      "params": {},
+      "inputs": {
+        "image_a": "source",
+        "image_b": "upscale"
+      },
+      "width": 773,
+      "previewHeight": 699,
+      "alignImages": true
+    },
+    {
+      "id": "3468c3bc-6b24-44e2-8e82-b9b719b2fec3",
+      "type": "save_image",
+      "x": 594,
+      "y": 378,
+      "params": {
+        "prefix": "",
+        "filename": "Upscale",
+        "subfolder": "",
+        "naming": "random",
+        "format": "PNG",
+        "quality": 92
+      },
+      "inputs": {
+        "image": "upscale"
+      },
+      "mode": "bypass"
+    },
+    {
+      "id": "894fde12-eab1-43a7-b60e-27dd6fde86a5",
+      "type": "note",
+      "x": 144,
+      "y": -234,
+      "params": {
+        "note": "Models here : https://openmodeldb.info/",
+        "markdown": false
+      },
+      "inputs": {}
+    }
+  ],
+  "groups": []
+}

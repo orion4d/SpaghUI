@@ -8,7 +8,7 @@ from PIL import Image, ImageOps, PngImagePlugin
 from color_models import CMYK_ALPHA, COLOR_MODEL, display_image, rgb_from_profile
 
 
-MAX_IMAGE_PIXELS = 40_000_000
+MAX_IMAGE_PIXELS = 40_960_000
 
 
 def decode(data):
@@ -18,7 +18,7 @@ def decode(data):
 def read_image(file):
     with Image.open(file) as source:
         if source.width * source.height > MAX_IMAGE_PIXELS:
-            raise ValueError("Image is too large (40 megapixels maximum).")
+            raise ValueError("Image is too large (40.96 megapixels maximum).")
         oriented = ImageOps.exif_transpose(source)
         oriented.info.pop(COLOR_MODEL, None)
         oriented.info.pop(CMYK_ALPHA, None)

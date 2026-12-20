@@ -6,7 +6,7 @@ TYPES = (("any", "Toute valeur"), ("image", "Image"), ("number", "Nombre"),
          ("text", "Texte"), ("boolean", "Booléen"), ("color", "Couleur"),
          ("audio", "Audio"), ("directory", "Dossier"), ("color_fx", "Effet couleur"), ("lut", "LUT 3D"),
          ("diffusion_models", "Diffusion models"), ("diffusion_model", "Model"), ("text_encoder", "Text Encoder"),
-         ("vae", "VAE"), ("conditioning", "Conditioning"), ("latent", "Latent"))
+         ("upscale_model", "Upscale model"), ("vae", "VAE"), ("conditioning", "Conditioning"), ("latent", "Latent"))
 
 
 def identity(params, value):

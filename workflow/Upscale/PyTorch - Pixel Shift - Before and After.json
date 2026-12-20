@@ -1,0 +1,102 @@
+{
+  "version": 1,
+  "nodes": [
+    {
+      "id": "model",
+      "type": "load_upscale_model",
+      "x": 30,
+      "y": 30,
+      "params": {
+        "engine": "4x_NMKD-Siax_200k.pth"
+      },
+      "inputs": {},
+      "width": 370
+    },
+    {
+      "id": "source",
+      "type": "source",
+      "x": 30,
+      "y": 365,
+      "params": {
+        "asset": "demo",
+        "label": "Sample Image"
+      },
+      "inputs": {},
+      "width": 370
+    },
+    {
+      "id": "upscale",
+      "type": "pixel_shift_upscale",
+      "x": 465,
+      "y": 30,
+      "params": {
+        "passes": 4,
+        "seed": 42,
+        "use_flip": true,
+        "use_translate": true,
+        "translate_pixels": 0.5,
+        "interpolation": "bicubic",
+        "fusion_mode": "mix",
+        "mix_weight": 0.5,
+        "use_unsharp": true,
+        "unsharp_amount": 0.3,
+        "tile_size": 512,
+        "overlap": 32,
+        "feather": 0,
+        "clear_memory": false,
+        "precision": "auto"
+      },
+      "inputs": {
+        "upscale_model": "model",
+        "image": "source"
+      },
+      "width": 360
+    },
+    {
+      "id": "compare",
+      "type": "image_comparer",
+      "x": 900,
+      "y": 30,
+      "params": {},
+      "inputs": {
+        "image_a": "source",
+        "image_b": "upscale"
+      },
+      "width": 805,
+      "previewHeight": 688,
+      "alignImages": true
+    },
+    {
+      "id": "save",
+      "type": "save_image",
+      "x": 900,
+      "y": 940,
+      "params": {
+        "prefix": "",
+        "filename": "PixelShift",
+        "subfolder": "",
+        "naming": "random",
+        "format": "PNG",
+        "quality": 92
+      },
+      "inputs": {
+        "image": "upscale"
+      },
+      "mode": "bypass",
+      "width": 330
+    },
+    {
+      "id": "guide",
+      "type": "note",
+      "x": 1270,
+      "y": 940,
+      "params": {
+        "note": "A = original. B = Pixel Shift at the model's native scale. Drag the divider to compare. Try 4 passes, then 8 with the same seed. Enable Save Image to write the result.\n\nModels at https://openmodeldb.info/",
+        "markdown": false
+      },
+      "inputs": {},
+      "width": 435
+    }
+  ],
+  "groups": []
+}

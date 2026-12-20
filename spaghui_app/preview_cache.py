@@ -121,7 +121,7 @@ class BatchWriter:
         if not isinstance(image, Image.Image):
             raise ValueError("Preview Image needs a batch of images.")
         if image.width * image.height > MAX_IMAGE_PIXELS:
-            raise ValueError("Output exceeds 40 megapixels.")
+            raise ValueError("Output exceeds 40.96 megapixels.")
         normalized = display_image(image)
         metadata = _metadata(self.revision, workflow)
         with LOCK:
@@ -166,7 +166,7 @@ def save_batch(key, node, images, length, workflow, checkpoint):
             if not isinstance(image, Image.Image):
                 raise ValueError("Preview Image needs a batch of images.")
             if image.width * image.height > MAX_IMAGE_PIXELS:
-                raise ValueError("Output exceeds 40 megapixels.")
+                raise ValueError("Output exceeds 40.96 megapixels.")
             if index == 0:
                 first = image
             if length == 1:

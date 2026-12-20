@@ -2842,7 +2842,11 @@ function renderGraph() {
       actions.append(button("Browse…", () => browseDirectory(node)));
       body.append(actions);
     }
-    if (def.models) body.append(element("div", "node-summary", summary(node)));
+    if (node.type === "load_upscale_model") {
+      const controls = element("div", "upscale-loader");
+      renderModelControls(controls, node, def);
+      body.append(controls);
+    } else if (def.models) body.append(element("div", "node-summary", summary(node)));
     const outputs = outputPorts(def);
     const port = Object.keys(def.outputTypes)[0];
     if (outputs.length) {
@@ -3149,6 +3153,82 @@ function canExportImage(node, port) {
     (node.inputs[key] && nodeMode(nodeById(connection(node.inputs[key]).node)) !== "mute"));
 }
 
+function renderModelControls(panel, node, def) {
+  const kind = node.type;
+  const info = modelInfo(kind);
+  const { label, extensions } = def.models;
+  const folderField = element("label", "field", "Model directory");
+  const folderPath = element("input");
+  Object.assign(folderPath, {
+    type: "text", value: info.directory, spellcheck: false, title: info.directory
+  });
+  folderField.append(folderPath);
+  folderField.title = "Shared by all nodes of this type";
+  const folderActions = element("div", "folder-actions");
+  const saveFolder = async path => {
+    updateBackend(await modelsRequest("directory", { kind, path }));
+    const current = modelInfo(kind);
+    notice(current.error ?? "Model directory saved.", Boolean(current.error));
+  };
+  const runFolderAction = async action => {
+    folderPath.disabled = true;
+    const controls = [...folderActions.children];
+    for (const control of controls) control.disabled = true;
+    try {
+      await action();
+      if (kind === "load_upscale_model") redraw();
+      else if (selected === node.id) showProperties();
+    } catch (error) {
+      notice(error.message, true);
+    } finally {
+      folderPath.disabled = false;
+      for (const control of controls) control.disabled = false;
+    }
+  };
+  const apply = button("Apply", () => runFolderAction(() => saveFolder(folderPath.value)));
+  folderPath.addEventListener("keydown", event => {
+    if (event.key === "Enter") apply.click();
+  });
+  folderActions.append(button("Browse…", () => runFolderAction(async () => {
+    const { path } = await modelsRequest("pick", { kind });
+    if (path !== null) await saveFolder(path);
+  })), apply, button("Default", () => runFolderAction(() => saveFolder(null))));
+  panel.append(folderField, folderActions);
+  if (info.error || !info.files.length) {
+    const hint = `No compatible files (${extensions.join(", ")}) in this directory.`;
+    panel.append(element("p", "hint", info.error ?? hint));
+  }
+
+  const field = element("label", "field", label);
+  const menu = element("select");
+  const options = [...new Set(["", node.params.engine || "", ...info.files])];
+  for (const name of options) {
+    const text = name && !info.files.includes(name) ? name + " (missing)" : name;
+    const option = element("option", "", text || `Select ${label}`);
+    option.value = name;
+    menu.append(option);
+  }
+  menu.value = node.params.engine || "";
+  menu.addEventListener("change", () => {
+    const before = snapshot();
+    node.params.engine = menu.value;
+    recordChange(before);
+    redraw();
+  });
+  field.append(menu);
+  panel.append(field, button("Refresh list", async () => {
+    try {
+      await refreshBackend();
+      if (kind === "load_upscale_model") redraw();
+      else if (selected === node.id) showProperties();
+      const error = modelInfo(kind).error;
+      if (error) notice(error, true);
+    } catch (error) {
+      notice(error.message, true);
+    }
+  }));
+}
+
 function showProperties() {
   const panel = byId("properties");
   const node = selectedNode();
@@ -3189,78 +3269,7 @@ function showProperties() {
   }
   if (def.editor === "anaglyph-presets") panel.append(anaglyphPresetPanel(node));
   if (node.type.startsWith("color_fx_") || def.editor === "curves-pro") panel.append(colorPresetPanel(node));
-  if (def.models) {
-    const kind = node.type;
-    const info = modelInfo(kind);
-    const { label, extensions } = def.models;
-    const folderField = element("label", "field", "Model directory");
-    const folderPath = element("input");
-    Object.assign(folderPath, {
-      type: "text", value: info.directory, spellcheck: false, title: info.directory
-    });
-    folderField.append(folderPath);
-    const folderActions = element("div", "folder-actions");
-    const saveFolder = async path => {
-      updateBackend(await modelsRequest("directory", { kind, path }));
-      const current = modelInfo(kind);
-      notice(current.error ?? "Model directory saved.", Boolean(current.error));
-    };
-    const runFolderAction = async action => {
-      folderPath.disabled = true;
-      const controls = [...folderActions.children];
-      for (const control of controls) control.disabled = true;
-      try {
-        await action();
-        if (selected === node.id) showProperties();
-      } catch (error) {
-        notice(error.message, true);
-      } finally {
-        folderPath.disabled = false;
-        for (const control of controls) control.disabled = false;
-      }
-    };
-    const apply = button("Apply", () => runFolderAction(() => saveFolder(folderPath.value)));
-    folderPath.addEventListener("keydown", event => {
-      if (event.key === "Enter") apply.click();
-    });
-    folderActions.append(button("Browse…", () => runFolderAction(async () => {
-      const { path } = await modelsRequest("pick", { kind });
-      if (path !== null) await saveFolder(path);
-    })), apply, button("Default", () => runFolderAction(() => saveFolder(null))));
-    panel.append(folderField, folderActions);
-    if (info.error || !info.files.length) {
-      const hint = `No compatible files (${extensions.join(", ")}) in this directory.`;
-      panel.append(element("p", "hint", info.error ?? hint));
-    }
-
-    const field = element("label", "field", label);
-    const menu = element("select");
-    const options = [...new Set(["", node.params.engine || "", ...info.files])];
-    for (const name of options) {
-      const text = name && !info.files.includes(name) ? name + " (missing)" : name;
-      const option = element("option", "", text || `Select ${label}`);
-      option.value = name;
-      menu.append(option);
-    }
-    menu.value = node.params.engine || "";
-    menu.addEventListener("change", () => {
-      const before = snapshot();
-      node.params.engine = menu.value;
-      recordChange(before);
-      renderGraph();
-    });
-    field.append(menu);
-    panel.append(field, button("Refresh list", async () => {
-      try {
-        await refreshBackend();
-        if (selected === node.id) showProperties();
-        const error = modelInfo(kind).error;
-        if (error) notice(error, true);
-      } catch (error) {
-        notice(error.message, true);
-      }
-    }));
-  }
+  if (def.models) renderModelControls(panel, node, def);
   const actions = element("div", "prop-actions");
   if (node.type === "cluster") {
     actions.append(button("Open cluster", () => openCanvas([...activeTab.path, node.id])),
@@ -5650,7 +5659,9 @@ async function initialize() {
     byId(id).disabled = false;
   }
   refreshBackend().then(() => {
-    if (definitions[selectedNode()?.type]?.models) showProperties();
+    // Restored graphs can be drawn before the initial folder scan completes.
+    if (nodes.some(node => node.type === "load_upscale_model")) redraw();
+    else if (definitions[selectedNode()?.type]?.models) showProperties();
   }).catch(error => console.warn("Could not load model settings.", error));
   byId("queue-toggle").disabled = false;
   const refreshQueue = () => pollQueue().catch(error => notice(error.message, true));
