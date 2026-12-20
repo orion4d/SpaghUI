@@ -3,6 +3,7 @@
 import json
 import re
 from collections import defaultdict
+from contextlib import ExitStack
 from dataclasses import dataclass
 from math import isfinite, sqrt
 
@@ -14,7 +15,9 @@ from .convrot import ConvRotEmbedding, ConvRotLinear, ConvRotW4A4Linear
 from .krea2_weights import ScaledLinear
 
 
-PAIR_SUFFIX = re.compile(r"^(.+)\.(lora_A|lora_B|lora_down|lora_up|lora\.down|lora\.up)(?:\.default)?\.weight$")
+_FACTOR = r"^(.+)\.(lora_A|lora_B|lora_down|lora_up|lora\.down|lora\.up)(?:\.default)?"
+PAIR_SUFFIX = re.compile(_FACTOR + r"\.weight$")
+_BIAS_SUFFIX = re.compile(_FACTOR + r"\.bias$")
 DOWN_SUFFIXES = {"lora_A", "lora_down", "lora.down"}
 TEXT_PREFIXES = ("text_encoder.", "text_encoder_2.", "lora_te_", "lora_te1_", "lora_te2_")
 
@@ -32,6 +35,7 @@ class Patch:
     down: str
     up: str
     scale: float
+    rank: int = 0
 
 
 def projections(model):
@@ -57,6 +61,62 @@ def target_name(name):
     return name.removeprefix("diffusion_model.").removeprefix("transformer.")
 
 
+def _alpha_patterns(patterns, alpha):
+    """Normalize literal PEFT module paths without executing regexes from a checkpoint."""
+    if not isinstance(patterns, dict):
+        raise ValueError("Invalid LoRA alpha pattern.")
+    result = {}
+    for key, raw in patterns.items():
+        path = key.removeprefix("^").removesuffix("$").replace(r"\.", ".")
+        if not re.fullmatch(r"[\w-]+(?:\.[\w-]+)*", path):
+            raise ValueError(f"Unsupported LoRA alpha pattern · {key}")
+        if key.startswith("^") or path != target_name(path):
+            path = "^" + target_name(path)
+        value = alpha(raw)
+        if path in result and result[path] != value:
+            raise ValueError(f"Conflicting LoRA alphas for {path}.")
+        result[path] = value
+    return result
+
+
+def _adapter_info(metadata):
+    """Read both PEFT model saves and Diffusers pipeline saves once per adapter."""
+    raw = json.loads(metadata.get("lora_adapter_metadata", "{}"))
+    if not isinstance(raw, dict):
+        raise ValueError("Invalid LoRA metadata.")
+
+    def alpha(value):
+        if isinstance(value, bool):
+            raise ValueError("Invalid LoRA alpha.")
+        value = float(value)
+        if not isfinite(value):
+            raise ValueError("Invalid LoRA alpha.")
+        return value
+
+    # Keep text-encoder settings separate from the diffusion projections.
+    info = {}
+    unsupported = ("use_dora", "fan_in_fan_out", "lora_bias")
+    for field in ("lora_alpha", "alpha_pattern", "use_rslora", *unsupported):
+        scoped = "transformer." + field
+        for key in (scoped, field):
+            if key not in raw:
+                continue
+            value = raw[key]
+            if field == "lora_alpha":
+                value = alpha(value)
+            elif field == "alpha_pattern":
+                value = _alpha_patterns(value, alpha)
+            elif value not in (False, True):
+                raise ValueError(f"Invalid LoRA flag · {key}")
+            if scoped in info and info[scoped] != value:
+                raise ValueError(f"Conflicting LoRA metadata · {field}")
+            info[scoped] = value
+    for field in unsupported:
+        if info.get("transformer." + field):
+            raise ValueError(f"Unsupported LoRA option · {field}")
+    return info
+
+
 def scaling(file, file_keys, name, rank, info, metadata):
     alpha_key = name + ".alpha"
     if alpha_key in file_keys:
@@ -67,11 +127,20 @@ def scaling(file, file_keys, name, rank, info, metadata):
     else:
         pattern = info.get("transformer.alpha_pattern", {})
         alpha = info.get("transformer.lora_alpha", metadata.get("ss_network_alpha", rank))
+        target = target_name(name)
+        matched = False
         for suffix, value in pattern.items():
-            target = target_name(name)
-            if target == suffix or target.endswith("." + suffix):
+            # Diffusers anchors per-layer alphas for mixed ranks. Match the
+            # full module path literally, including the block index.
+            if suffix.startswith("^"):
+                matches = target == target_name(suffix[1:])
+            else:
+                matches = target == suffix or target.endswith("." + suffix)
+            if matches:
+                if matched and alpha != value:
+                    raise ValueError(f"Conflicting LoRA alpha patterns for {target}.")
                 alpha = value
-                break
+                matched = True
     alpha = float(alpha)
     if not isfinite(alpha):
         raise ValueError(f"Invalid LoRA alpha for {name}.")
@@ -86,11 +155,7 @@ def plan_loras(model, adapters, checkpoint):
         try:
             with safe_open(adapter.path, framework="pt", device="cpu") as file:
                 metadata = file.metadata() or {}
-                info = json.loads(metadata.get("lora_adapter_metadata", "{}"))
-                if not isinstance(info, dict) or not isinstance(info.get("transformer.alpha_pattern", {}), dict):
-                    raise ValueError("Invalid LoRA metadata.")
-                if info.get("transformer.use_dora") or info.get("transformer.fan_in_fan_out"):
-                    raise ValueError("Only standard low-rank LoRA projections are supported.")
+                info = _adapter_info(metadata)
                 pairs = defaultdict(dict)
                 file_keys = set(file.keys())
                 for key in sorted(file_keys):
@@ -98,6 +163,8 @@ def plan_loras(model, adapters, checkpoint):
                         continue
                     if ".dora_scale" in key or ".lora_magnitude_vector" in key:
                         raise ValueError("DoRA adapters are unsupported.")
+                    if key.endswith(".bias") and _BIAS_SUFFIX.fullmatch(key):
+                        raise ValueError(f"Unsupported LoRA bias tensor · {key}")
                     if match := PAIR_SUFFIX.fullmatch(key):
                         name, suffix = match.groups()
                         side = "down" if suffix in DOWN_SUFFIXES else "up"
@@ -120,7 +187,9 @@ def plan_loras(model, adapters, checkpoint):
                         raise ValueError(f"LoRA dimensions or dtype do not match the diffusion model · {name}")
                     rank = down_shape[0]
                     scale = scaling(file, file_keys, name, rank, info, metadata) * adapter.strength
-                    patches.append(Patch(target, down, up, scale))
+                    if not isfinite(scale):
+                        raise ValueError(f"Invalid LoRA scale for {name}.")
+                    patches.append(Patch(target, down, up, scale, rank))
                     resident_bytes += 2 * rank * (down_shape[1] + target.width)
                     scratch_width = max(scratch_width, rank + target.width + target.module.in_features)
                 plans.append((adapter, patches))
@@ -141,6 +210,8 @@ def add_residuals(factors):
             down, up = getattr(storage, f"down_{index}"), getattr(storage, f"up_{index}")
             delta = F.linear(F.linear(values, down), up)
             output[..., offset:offset + up.shape[0]].add_(delta, alpha=scale)
+            # Only one full-width residual is budgeted, even for stacked LoRAs.
+            del delta
         return output
     return apply
 
@@ -162,12 +233,22 @@ def mount_loras(plans, device, checkpoint):
         except (OSError, SafetensorError, ValueError) as exc:
             raise ValueError(f"LoRA {path.name} · {exc}") from exc
     hooks = []
-    for layer, factors in layers.items():
-        storage = nn.Module()
-        for index, (_, down, up, _) in enumerate(factors):
-            storage.register_buffer(f"down_{index}", down)
-            storage.register_buffer(f"up_{index}", up)
-        layer.add_module("_spagh_lora", storage)
-        hooks.append(layer.register_forward_hook(
-            add_residuals([(offset, scale) for offset, _, _, scale in factors]), with_kwargs=True))
+    # A failed mount must not leave a partial adapter in a cached model.
+    with ExitStack() as rollback:
+        for layer, factors in layers.items():
+            storage = nn.Module()
+            for index, (_, down, up, _) in enumerate(factors):
+                storage.register_buffer(f"down_{index}", down)
+                storage.register_buffer(f"up_{index}", up)
+            previous = layer._modules.get("_spagh_lora")
+            layer.add_module("_spagh_lora", storage)
+            if previous is None:
+                rollback.callback(delattr, layer, "_spagh_lora")
+            else:
+                rollback.callback(layer.add_module, "_spagh_lora", previous)
+            hook = layer.register_forward_hook(
+                add_residuals([(offset, scale) for offset, _, _, scale in factors]), with_kwargs=True)
+            rollback.callback(hook.remove)
+            hooks.append(hook)
+        rollback.pop_all()
     return hooks
