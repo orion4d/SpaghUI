@@ -54,17 +54,29 @@ def delete(host, model, confirm, *, checkpoint):
     return packed(request(host, "delete", {"model": model_name(model)}, method="DELETE", checkpoint=checkpoint))
 
 
-def generate(host, model, prompt, system, seed, temperature, keep_alive, image, *, checkpoint):
+def generate(host, model, prompt, system, seed, temperature, keep_alive, image, thinking="auto", *, checkpoint):
     message = {"role": "user", "content": prompt}
     if image is not None:
         output = io.BytesIO()
         image.convert("RGB").save(output, format="PNG")
         message["images"] = [base64.b64encode(output.getvalue()).decode("ascii")]
     messages = ([{"role": "system", "content": system}] if system.strip() else []) + [message]
-    result = request(host, "chat", {"model": model_name(model), "messages": messages,
-                                   "options": {"seed": seed, "temperature": temperature},
-                                   "keep_alive": keep_alive, "stream": True}, checkpoint=checkpoint)
-    return result.get("response", result.get("message", {}).get("content", "")), packed(result)
+    model = model_name(model)
+    payload = {"model": model, "messages": messages,
+               "options": {"seed": seed, "temperature": temperature},
+               "keep_alive": keep_alive, "stream": True}
+    # Qwen3-VL may spend the entire context on thinking before emitting content.
+    # Keep the server default for other models, including level-only models.
+    family = model.rsplit("/", 1)[-1].partition(":")[0].lower()
+    if thinking != "auto" or family == "qwen3-vl":
+        payload["think"] = thinking == "on"
+    result = request(host, "chat", payload, checkpoint=checkpoint)
+    answer = result.get("response") or (result.get("message") or {}).get("content")
+    if not isinstance(answer, str) or not answer.strip():
+        reason = "Ollama reached its token limit" if result.get("done_reason") == "length" else "Ollama finished"
+        raise ValueError(f"{reason} without returning any text. Try Thinking = Off, a smaller image, "
+                         "a shorter prompt or a larger Ollama context.")
+    return answer, packed(result)
 
 
 def node(name, operation, inputs, outputs=OUTPUT, description=""):
@@ -90,6 +102,7 @@ NODES = {
         number("temperature", "Temperature", .7, minimum=0, maximum=2, step=.05),
         text("keep_alive", "Keep alive", "5m", socket=False),
         slot("image", "Image (vision)", "image", optional=True),
+        choice("thinking", "Thinking", "auto", (("auto", "Auto"), ("off", "Off"), ("on", "On"))),
     ), (("out", "Text", "text"), ("metadata", "Response JSON", "text"))),
 }
 
