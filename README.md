@@ -1,4 +1,4 @@
-# SpaghUI · 0.1.7-dev
+# SpaghUI · 0.1.7 - dev
 
 <img width="2536" height="1300" alt="image" src="https://github.com/user-attachments/assets/e92cda1c-8145-4840-b02e-17090445ad7e" />
 
@@ -7,11 +7,11 @@ JavaScript interface runs in your browser, and the Python server executes
 workflows locally. TensorRT is optional.
 
 
-## What's new in 0.1.7
+## New in 0.1.7
 
 Krea 2 – Inference Acceleration INT8 et INT4 ConvRot **[By @tritant](https://github.com/tritant)**
 
-## What's new in 0.1.6
+## New in 0.1.6
 
 **Thank you to [@tritant](https://github.com/tritant)** for the native Model Manager
 ([#24](https://github.com/orion4d/SpaghUI/pull/24)) and the media import improvements
