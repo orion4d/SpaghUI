@@ -6,6 +6,11 @@ SpaghUI is a standalone node editor for image, video and audio workflows. The
 JavaScript interface runs in your browser, and the Python server executes
 workflows locally. TensorRT is optional.
 
+
+## What's new in 0.1.7
+
+Krea 2 – Inference Acceleration INT8 et INT4 ConvRot **[By @tritant](https://github.com/tritant)**
+
 ## What's new in 0.1.6
 
 **Thank you to [@tritant](https://github.com/tritant)** for the native Model Manager
