@@ -156,6 +156,7 @@ class EditorContext:
         temporary.write_text(json.dumps({"inputs": self.inputs, "images": self.images, "params": self.params, "ui": ui or {}},
                                         ensure_ascii=False), encoding="utf-8")
         temporary.replace(target)
+        self.ui = ui  # Only this invocation, never read an older editor cache for job reports.
 
 
 def editor_image(image, key):

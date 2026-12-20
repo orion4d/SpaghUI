@@ -40,6 +40,7 @@ from media_files import MAX_UPLOAD, UPLOAD_ID, commit as commit_exports, decode_
 from media_files import save_upload_stream, temporary_exports
 from nodes import NODE_PACKAGES, Node, discover, english_label
 import node_extensions
+from spaghui_app import mcp_editor, mcp_results
 from spaghui_app.custom_nodes_manager import CustomNodesManager
 from spaghui_app.model_manager import ModelManager
 from spaghui_app.registry_browser import RegistryBrowser
@@ -175,6 +176,9 @@ def mcp_enabled():
         return False
 
 
+EDITOR = mcp_editor.EditorBridge(mcp_enabled)
+
+
 def mcp_settings():
     return {"enabled": mcp_enabled(), "projectRoot": str(ROOT),
             "clientConfig": {"mcpServers": {"spaghui": {
@@ -196,6 +200,7 @@ def set_mcp_enabled(payload):
                 temporary.replace(MCP_SETTINGS)
             finally:
                 temporary.unlink(missing_ok=True)
+            EDITOR.reset()
         return mcp_settings()
 
 
@@ -584,7 +589,7 @@ def validate_acyclic(indexed):
 
 def evaluate(workflow, target, output=None, *, checkpoint=None, execution_number=1, multiple=False,
              skip_inactive=False, indexed=None, seed_updates=None, queued_seeds=None, on_step=None, on_progress=None,
-             on_item=None, on_batch=None, on_value=None, controls_only=False, preview_only=False):
+             on_item=None, on_batch=None, on_value=None, on_editor_result=None, controls_only=False, preview_only=False):
     if indexed is None:
         indexed = index_workflow(workflow)
     validate_acyclic(indexed)
@@ -781,8 +786,13 @@ def evaluate(workflow, target, output=None, *, checkpoint=None, execution_number
                 if preview_only and not (definition.control_provider or definition.preview_provider):
                     raise ValueError("Run the upstream image nodes once to cache this editor input.")
                 values = [argument(port) for port, _ in definition.ports]
+                context = model_args.get("node_context")
+                if context is not None and on_editor_result:
+                    context.ui = None
                 result = definition.process(params, *values, **model_args)
                 outputs = result if isinstance(result, dict) else {"out": result}
+                if context is not None and on_editor_result and context.ui:
+                    on_editor_result(node_id, context, outputs)
                 if index is not None and any(isinstance(value, Series) for value in outputs.values()):
                     raise ValueError("A sequence cannot produce another sequence.")
                 if any(isinstance(value, Image.Image) and value.width * value.height > imaging.MAX_IMAGE_PIXELS
@@ -1140,6 +1150,7 @@ def execute_run(run, payload):
             run.start_progress(planned_nodes(indexed, targets, None if all_outputs else payload.get('output')))
             log.info("Job %s · %d node(s), %d target(s)", job, len(indexed), len(targets))
             results, timings, saved = {}, {}, []
+            report = mcp_results.Report(OUTPUTS) if mcp_enabled() else None
             seed_updates = {}
             clipboard_value = None
             def image_workflow():
@@ -1214,7 +1225,7 @@ def execute_run(run, payload):
                                           indexed=indexed, seed_updates=seed_updates if all_outputs else None,
                                           queued_seeds=payload.get("_queued_seeds"), on_step=report_step,
                                           on_progress=run.report_progress, on_item=receive_item, on_batch=start_item,
-                                          on_value=publish_display)
+                                          on_value=publish_display, on_editor_result=report.collect if report else None)
                 for step in timing:
                     previous = timings.get(step["id"])
                     if previous is None or previous["cached"]:
@@ -1235,6 +1246,7 @@ def execute_run(run, payload):
                                 results[target] = result_payload(published[value], True)
                 if not has_exports and clipboard_value is None:
                     run.checkpoint()
+            run.mcp_report = report
             run.finish("completed", results=results, timings=list(timings.values()), saved=saved,
                        copied=clipboard_value is not None, seeds=seed_updates)
             log.info("Job %s %s in %.2f s", job, run.state, perf_counter() - started)
@@ -1574,7 +1586,11 @@ class Handler(BaseHTTPRequestHandler):
         if route and (route[2] is None or route[3] is not None):
             run = RUNS.find(route[1])
             if run is not None and route[2] is None:
-                self.json(200, run.status())
+                status = run.status()
+                report = getattr(run, "mcp_report", None)
+                if report and status["state"] == "completed":
+                    report.add_to(status, mcp=address.path.startswith("/api/mcp/"))
+                self.json(200, status)
             elif run is not None and (result := run.result(route[3])) is not None:
                 content_type, body, headers = result
                 self.reply(200, content_type, body, headers)
@@ -1641,6 +1657,11 @@ class Handler(BaseHTTPRequestHandler):
         routes = {
             "/logonode.svg": ("logonode.svg", "image/svg+xml"),
             "/": ("index.html", "text/html; charset=utf-8"),
+            "/mcp-graph.js": ("mcp-graph.js", "text/javascript; charset=utf-8"),
+            "/mcp-creaprompt.js": ("mcp-creaprompt.js", "text/javascript; charset=utf-8"),
+            "/mcp-modes.js": ("mcp-modes.js", "text/javascript; charset=utf-8"),
+            "/mcp-extender.js": ("mcp-extender.js", "text/javascript; charset=utf-8"),
+            "/mcp-live.js": ("mcp-live.js", "text/javascript; charset=utf-8"),
             "/app.js": ("app.js", "text/javascript; charset=utf-8"),
             "/model-manager.js": ("model-manager.js", JS_MIME),
             "/model-manager.css": ("model-manager.css", "text/css; charset=utf-8"),
@@ -1663,7 +1684,13 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         try:
-            with UPDATES.request_scope(urlsplit(self.path).path):
+            path = urlsplit(self.path).path
+            if path == mcp_editor.PREFIX + "poll":
+                # A passive long poll must not keep Update / Restart busy.
+                # All editor commands still enter the normal request scope.
+                self.handle_post()
+                return
+            with UPDATES.request_scope(path):
                 self.handle_post()
         except ValueError as exc:
             self.json(409, {"error": str(exc)})
@@ -1711,6 +1738,9 @@ class Handler(BaseHTTPRequestHandler):
                 if self.headers.get_content_type() != "application/json" or not 0 < length <= 1024:
                     raise ValueError("Invalid MCP settings request.")
                 self.json(200, set_mcp_enabled(json.loads(self.rfile.read(length))))
+                return
+            if path.startswith(mcp_editor.PREFIX):
+                EDITOR.post(self, path, length)
                 return
             mcp_request = path.startswith("/api/mcp/")
             if mcp_request:

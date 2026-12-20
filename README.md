@@ -319,6 +319,10 @@ the published app version; Git installations also show their current commit.
 - **＋** opens a blank workflow in a new tab. Drop a workflow JSON file on the
   canvas or use **Open**. The **Workflows** panel lists saved JSON files in
   the project. **×** closes a tab and prompts before discarding unsaved changes.
+- **MCP Live** lets a connected assistant inspect unsaved edits, switch tabs,
+  edit nodes and run the visible graph. **Enable MCP access** also enables
+  these actions. Use **Save** to keep changes to the workflow file.
+  [MCP setup guide](docs/MCP.md)
 - Drag a node from the **Nodes** panel, or use **＋ Add**, right-click, or
   double-click the canvas to search. The left panel and **Properties** collapse
   independently. Use **Settings** to control the grid, optional **Snap to grid**,

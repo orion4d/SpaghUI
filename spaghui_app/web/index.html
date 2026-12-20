@@ -10,6 +10,11 @@
   <script src="/groups.js" defer></script>
   <script src="/anaglyph-presets.js" defer></script>
   <script src="/updates.js" defer></script>
+  <script src="/mcp-graph.js" defer></script>
+  <script src="/mcp-creaprompt.js" defer></script>
+  <script src="/mcp-modes.js" defer></script>
+  <script src="/mcp-extender.js" defer></script>
+  <script src="/mcp-live.js" defer></script>
   <script src="/app.js" defer></script>
   <script src="/custom-nodes-manager.js" defer></script>
   <script src="/model-paths.js" defer></script>
@@ -49,7 +54,10 @@
   </div>
   <section id="mcp-settings" popover role="dialog" aria-labelledby="mcp-heading">
     <h2 id="mcp-heading">MCP settings</h2>
-    <label class="mcp-access"><input id="mcp-enabled" type="checkbox" role="switch" disabled>Enable MCP access</label>
+    <label class="mcp-access"><input id="mcp-enabled" type="checkbox" role="switch" aria-describedby="mcp-live-help" disabled>Enable MCP access</label>
+    <p id="mcp-live-help">Allows local MCP clients to read unsaved tabs, switch workflows, edit nodes and run jobs. This setting stays on after reload.</p>
+    <p id="mcp-live-action" role="status"></p>
+    <button id="mcp-live-undo" type="button" hidden>Undo last MCP edit</button>
     <button id="mcp-copy-config" type="button" disabled>Copy client config</button>
     <textarea id="mcp-client-config" aria-label="MCP client configuration" rows="8" readonly hidden></textarea>
     <p id="mcp-status" role="status" aria-live="polite"></p>
@@ -73,6 +81,7 @@
   <nav class="workflows" aria-label="Open workflows">
     <div id="workflow-tabs" role="tablist" aria-label="Workflows"></div>
     <button id="new-workflow" type="button" title="New workflow" aria-label="New workflow" disabled>＋</button>
+    <span id="mcp-live-event" hidden></span>
   </nav>
   <main style="visibility: hidden">
     <nav id="panel-rail" class="panel-rail" aria-label="SpaghUI panels"></nav>
