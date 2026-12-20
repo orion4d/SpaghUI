@@ -208,6 +208,7 @@ function initializeMcpMenu() {
       toggle.checked = settings?.enabled === true;
       indicator.textContent = settings ? (settings.enabled ? "On" : "Off") : "–";
       button.dataset.enabled = String(toggle.checked);
+      mcpLive.sync(toggle.checked, sync);
       if (settings) configField.value = JSON.stringify(settings.clientConfig, null, 2);
     }
   }
@@ -226,7 +227,11 @@ function initializeMcpMenu() {
   });
   window.addEventListener("resize", () => { if (menu.matches(":popover-open")) place(); });
   window.addEventListener("focus", () => sync());
-  toggle.addEventListener("change", () => sync(toggle.checked));
+  window.addEventListener("pageshow", event => { if (event.persisted) sync(); });
+  toggle.addEventListener("change", () => {
+    if (!toggle.checked) mcpLive.sync(false);
+    sync(toggle.checked);
+  });
   copy.addEventListener("click", async () => {
     try {
       await navigator.clipboard.writeText(configField.value);
@@ -518,14 +523,29 @@ function recordChange(before, tab = activeTab) {
   else tab.revision++;
 }
 
-function applyHistory(undo) {
+async function applyHistory(undo, guard = () => {}) {
   if (drag || wireDrag) return;
-  const from = undo ? activeTab.undo : activeTab.redo;
-  if (!from.length) return;
+  const tab = activeTab;
+  const from = undo ? tab.undo : tab.redo;
+  const state = from.at(-1);
+  if (!state) return;
+  const inverse = snapshot();
+  if (state.fl2va?.length) {
+    const start = revision;
+    const check = () => {
+      guard();
+      if (tab !== activeTab || start !== revision || drag || wireDrag || state !== from.at(-1) ||
+          inverse.graph !== JSON.stringify(workflow(tab)) ||
+          [...queuedJobs.values()].some(job => job.tab === tab)) {
+        throw new Error("The workflow changed or is busy. Inspect the tab before retrying.");
+      }
+    };
+    inverse.fl2va = await mcpExtender.applyValidations(state.fl2va, check);
+  }
   setEyedropper(null);
   closeClusterPortMenu();
-  (undo ? activeTab.redo : activeTab.undo).push(snapshot());
-  const state = from.pop();
+  (undo ? tab.redo : tab.undo).push(inverse);
+  from.pop();
   activeTab.views.set(activeTab.path.join("/"), view);
   activeTab.root = JSON.parse(state.graph);
   activeTab.path = state.path;
@@ -3650,7 +3670,8 @@ function updateTransport() {
   byId("pause").disabled = run?.state !== "running" || Boolean(run.command);
   byId("stop").disabled = !run?.id || !["running", "paused", "pausing"].includes(run.state) || Boolean(run.command);
   for (const card of nodesLayer.querySelectorAll("[data-id]")) {
-    card.classList.toggle("executing", run?.tab === activeTab && run.node === qualifyNode(card.dataset.id));
+    const id = qualifyNode(card.dataset.id);
+    card.classList.toggle("executing", run?.tab === activeTab && (run.node === id || run.node?.startsWith(id + "/")));
     const action = card.querySelector(".node-export");
     if (action) action.disabled = !activeTab.previews.get(qualifyNode(card.dataset.id))?.url;
   }
@@ -3660,6 +3681,7 @@ function updateRun(run, status) {
   Object.assign(run, { id: status.id, state: status.state, node: status.node });
   updateTransport();
   const step = run.names?.get(run.node);
+  if (run.live) mcpLive.job(run, run.state, step);
   const messages = {
     running: step ? `Running · ${step}` : "Running…",
     pausing: "Pausing after the current node…",
@@ -3850,7 +3872,7 @@ async function pollQueue() {
     drawQueue(queue);
     const status = queue.active;
     if (status) {
-      const run = activeRun?.id === status.id ? activeRun : queuedJobs.get(status.id) ?? { id: status.id };
+      const run = queuedJobs.get(status.id) ?? (activeRun?.id === status.id ? activeRun : { id: status.id });
       const changed = activeRun !== run || run.state !== status.state || run.node !== status.node;
       activeRun = run;
       if (changed && !run.command) updateRun(run, status);
@@ -3879,14 +3901,15 @@ function runEffects(status) {
   return messages.join(" · ");
 }
 
-async function render(target = null, save = false, output = undefined, batch = {}) {
+async function render(target = null, save = false, output = undefined, batch = {}, live = null) {
   const unavailable = [...graphNodes(workflow())].find(({ node }) => missingNode(node));
   if (unavailable) {
+    if (live) throw new Error(unavailable.node.type + ": " + missingMessage);
     notice(`${unavailable.node.type}: ${missingMessage}`, true);
     return;
   }
   const previewNode = target && nodeById(target);
-  if (previewNode && nodeDefinition(previewNode).editor === "preview") {
+  if (!live && previewNode && nodeDefinition(previewNode).editor === "preview") {
     const tab = activeTab;
     try {
       await readCachedPreview(tab, qualifyNode(target), { save, view: !save, port: output });
@@ -3897,7 +3920,14 @@ async function render(target = null, save = false, output = undefined, batch = {
   const manifest = new Map([...graphNodes(workflow())].map(item => [item.id, {
     ...item, definition: nodeDefinition(item.node), mode: nodeMode(item.node, item.frames),
   }]));
-  const path = activeTab.path;
+  if (live && target !== null) {
+    const item = manifest.get(target);
+    if (!item) throw new Error("Target node not found. Inspect the tab again.");
+    if (output !== undefined && !outputPorts(item.definition).some(([key]) => key === output)) {
+      throw new Error("Unknown output port.");
+    }
+  }
+  const path = live ? [] : activeTab.path;
   const scope = path.join("/");
   const terminals = [...manifest.values()].filter(({ id, node, definition, mode, path }) => {
     if (mode || (scope && !id.startsWith(scope + "/"))) return false;
@@ -3913,20 +3943,21 @@ async function render(target = null, save = false, output = undefined, batch = {
   const selectedTarget = candidate && nodeMode(candidate) !== "mute" && Object.keys(nodeDefinition(candidate).outputTypes).length
     ? qualifyNode(candidate.id) : null;
   const internal = path.length && nodes.find(node => node.type === "cluster_output" && node.inputs.value);
-  const id = (target && qualifyNode(target)) ?? terminals.find(item => item.node.type === "output")?.id ??
+  const id = (live ? target : target && qualifyNode(target)) ?? terminals.find(item => item.node.type === "output")?.id ??
     terminals[0]?.id ?? selectedTarget ?? (internal && qualifyNode(internal.id));
   if (!id) {
+    if (live) throw new Error("Connect an output or specify a target node.");
     notice("Connect an output or select a node to run.", true);
     return;
   }
-  const template = { tab: activeTab, revision, cacheId: activeTab.root.cacheId, state: "starting",
+  const template = { tab: activeTab, revision, live, cacheId: activeTab.root.cacheId, state: "starting",
     names: new Map([...manifest].map(([id, item]) => [id, item.definition.name])),
     previewTypes: new Map([...manifest].filter(([, item]) => ["preview", "image-compare", "display"].includes(item.definition.editor))
       .map(([id, item]) => [id, item.node.type])) };
   try {
-    const response = await request("/api/runs", {
+    const response = await request(live ? "/api/mcp/runs" : "/api/runs", {
       method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ workflow: workflow(), label: activeTab.label, scope, target: id, output,
+      body: JSON.stringify({ workflow: workflow(), label: activeTab.label + (live ? " · MCP" : ""), scope, target: id, output,
         preview: !save, all: target === null && !save, ...batch })
     });
     const submitted = await response.json();
@@ -3947,8 +3978,13 @@ async function render(target = null, save = false, output = undefined, batch = {
       Object.keys(job.queuedSeeds ?? {}).length || Object.keys(job.queuedParams ?? {}).length)) redraw();
     notice(jobs.length === 1 ? "Workflow added to the queue." : `${jobs.length} workflows added to the queue.`);
     pollQueue().catch(error => notice(error.message, true));
+    if (live) {
+      Promise.all(watching).catch(error => notice(error.message, true));
+      return { id: jobs[0].id, state: jobs[0].state ?? "queued" };
+    }
     await Promise.all(watching);
   } catch (error) {
+    if (live) throw error;
     notice(error.message, true);
   }
 }
@@ -4044,6 +4080,11 @@ async function receiveRun(run, finished, manifest, id, save, output) {
   } catch (error) {
     notice(error.message, true);
   } finally {
+    if (run.live) {
+      const reminder = status?.clipValidation?.map(item =>
+        `Clip ${item.clip}/${item.total} · Check Validated before clip ${item.next}`).join(" / ");
+      mcpLive.job(run, status?.state ?? "unavailable", reminder);
+    }
     // Cached previews show the last generated image, even after edits to the graph.
     if (!received && !save && status?.previews && sameWorkflow()) {
       await refreshRunPreviews(run, status);
@@ -4541,8 +4582,8 @@ document.addEventListener("keydown", event => {
     b: () => toggleNodeMode("bypass"),
     g: groupSelection,
     m: () => toggleNodeMode("mute"),
-    y: () => applyHistory(false),
-    z: () => applyHistory(true),
+    y: () => applyHistory(false).catch(error => notice(error.message, true)),
+    z: () => applyHistory(true).catch(error => notice(error.message, true)),
   };
   if (event.ctrlKey && !event.altKey && !event.shiftKey && Object.hasOwn(actions, key)) {
     event.preventDefault();
@@ -5075,7 +5116,7 @@ async function manageSavedWorkflow(action, name = "", { folder = workflowFolder,
   } catch (error) { notice(error.message, true); }
 }
 
-async function openSavedWorkflow(name, folder, dropped = false) {
+async function openSavedWorkflow(name, folder, dropped = false, guard = null) {
   const existing = tabs.find(tab => tab.saved?.name === name && tab.saved.folder === folder);
   if (existing) {
     switchTab(existing);
@@ -5086,6 +5127,7 @@ async function openSavedWorkflow(name, folder, dropped = false) {
   try {
     const response = await request(`/api/workflows?${new URLSearchParams({ name, folder })}`);
     const entry = await response.json();
+    if (guard) guard();
     const opened = tabs.find(tab => tab.saved?.name === entry.name && tab.saved.folder === entry.folder);
     if (opened) {
       switchTab(opened);
@@ -5093,7 +5135,10 @@ async function openSavedWorkflow(name, folder, dropped = false) {
       else window.dispatchEvent(new Event("spaghui:workflow-opened"));
     }
     else showWorkflow(entry.workflow, entry.name, entry.version, entry.folder, dropped);
-  } catch (error) { notice(error.message, true); }
+  } catch (error) {
+    if (guard) throw error;
+    notice(error.message, true);
+  }
 }
 
 async function refreshConsole() {
@@ -5551,7 +5596,6 @@ byId("stop").onclick = () => controlRun("stop");
 byId("save").onclick = openSaveDialog;
 byId("export-workflow-json").onclick = () => exportWorkflow(false);
 byId("export-workflow-png").onclick = () => exportWorkflow(true);
-initializeMcpMenu();
 byId("open").onclick = () => byId("open-file").click();
 byId("open-file").onchange = async event => {
   try {
@@ -5581,6 +5625,7 @@ async function initialize() {
     first.category.localeCompare(second.category, "en") ||
     groupOrder(first, second) || first.name.localeCompare(second.name, "en"));
   await loadNodeWeb();
+  await mcpModes.install();
   const rail = byId("panel-rail");
   for (const [key, [title, content, icon]] of Object.entries(dockPanels)) {
     const control = iconButton(title, icon, () => setDockPanel(dockPanel === key ? null : key), "panel-toggle");
@@ -5600,6 +5645,7 @@ async function initialize() {
   updatePalette();
   refreshDockPanel();
   initializeSessionPersistence();
+  initializeMcpMenu();
   for (const id of ["open", "save", "export-workflow", "run", "library-search", "new-workflow", "add-node"]) {
     byId(id).disabled = false;
   }
