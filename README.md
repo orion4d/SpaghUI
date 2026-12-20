@@ -11,6 +11,7 @@ workflows locally. TensorRT is optional.
 
 Krea 2 – Inference Acceleration INT8 et INT4 ConvRot **[By @tritant](https://github.com/tritant)**
 The MCP server expands from 8 to 28 commands, while retaining the existing commands. **[By @tritant](https://github.com/tritant)**
+
 ## New in 0.1.6
 
 **Thank you to [@tritant](https://github.com/tritant)** for the native Model Manager
