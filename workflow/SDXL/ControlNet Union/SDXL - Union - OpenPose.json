@@ -1,0 +1,235 @@
+{
+  "version": 1,
+  "nodes": [
+    {
+      "id": "model",
+      "type": "load_checkpoint",
+      "x": 40,
+      "y": 40,
+      "width": 330,
+      "params": {
+        "path": "sd_xl_base_1.0.safetensors",
+        "vram_budget": 0,
+        "ram_budget": 0,
+        "memory_mode": "dynamic"
+      },
+      "inputs": {}
+    },
+    {
+      "id": "control",
+      "type": "load_controlnet",
+      "params": {
+        "path": "controlnet/controlnet-union-sdxl-1.0.safetensors"
+      },
+      "inputs": {},
+      "x": 40,
+      "y": 425,
+      "width": 330
+    },
+    {
+      "id": "source",
+      "type": "source",
+      "params": {
+        "asset": null
+      },
+      "inputs": {},
+      "x": 40,
+      "y": 630,
+      "width": 330
+    },
+    {
+      "id": "resize",
+      "type": "scale_image_to_total_pixels",
+      "params": {
+        "upscale_method": "lanczos",
+        "megapixels": 1.0,
+        "divisible_by": 8
+      },
+      "inputs": {
+        "image": "source"
+      },
+      "x": 40,
+      "y": 1080,
+      "width": 330
+    },
+    {
+      "id": "positive",
+      "type": "sdxl_text_encode",
+      "x": 435,
+      "y": 40,
+      "width": 360,
+      "params": {
+        "prompt": "Full length editorial photograph of an adult dancer wearing an ochre jacket and flowing black trousers, natural gesture, neutral grey studio, soft side lighting."
+      },
+      "inputs": {
+        "clip": {
+          "node": "model",
+          "port": "clip"
+        }
+      },
+      "height": 250
+    },
+    {
+      "id": "negative",
+      "type": "sdxl_text_encode",
+      "x": 435,
+      "y": 345,
+      "width": 360,
+      "params": {
+        "prompt": "blurry, distorted, watermark, text, compression artifacts"
+      },
+      "inputs": {
+        "clip": {
+          "node": "model",
+          "port": "clip"
+        }
+      },
+      "height": 190
+    },
+    {
+      "id": "pre",
+      "type": "controlnet_openpose",
+      "params": {
+        "path": "controlnet_aux/vitpose-base-simple.safetensors"
+      },
+      "inputs": {
+        "image": "resize"
+      },
+      "x": 435,
+      "y": 670,
+      "width": 360
+    },
+    {
+      "id": "guide_preview",
+      "type": "output",
+      "params": {},
+      "inputs": {
+        "image": "pre"
+      },
+      "x": 435,
+      "y": 1020,
+      "width": 360,
+      "previewHeight": 225
+    },
+    {
+      "id": "apply",
+      "type": "apply_controlnet",
+      "params": {
+        "mode": "auto",
+        "strength": 0.9,
+        "start": 0,
+        "end": 1
+      },
+      "inputs": {
+        "model": "model",
+        "controlnet": "control",
+        "image": "pre"
+      },
+      "x": 870,
+      "y": 40,
+      "width": 317
+    },
+    {
+      "id": "seed",
+      "type": "seed",
+      "x": 870,
+      "y": 545,
+      "width": 317,
+      "params": {
+        "seed": 415620,
+        "seed_mode": "fixed"
+      },
+      "inputs": {}
+    },
+    {
+      "id": "latent",
+      "type": "sdxl_empty_latent",
+      "x": 870,
+      "y": 820,
+      "width": 317,
+      "params": {
+        "width": 1024,
+        "height": 1024
+      },
+      "inputs": {
+        "width": {
+          "node": "pre",
+          "port": "width"
+        },
+        "height": {
+          "node": "pre",
+          "port": "height"
+        }
+      }
+    },
+    {
+      "id": "sampler",
+      "type": "ksampler",
+      "x": 1260,
+      "y": 40,
+      "width": 270,
+      "params": {
+        "seed": 415620,
+        "steps": 25,
+        "cfg": 6.5,
+        "sampler_name": "euler",
+        "scheduler": "karras",
+        "denoise": 1
+      },
+      "inputs": {
+        "model": "apply",
+        "positive": "positive",
+        "negative": "negative",
+        "seed": "seed",
+        "latent": "latent"
+      },
+      "height": 395
+    },
+    {
+      "id": "decode",
+      "type": "sdxl_vae_decode",
+      "x": 1610,
+      "y": 40,
+      "width": 295,
+      "params": {},
+      "inputs": {
+        "vae": {
+          "node": "model",
+          "port": "vae"
+        },
+        "latent": "sampler"
+      }
+    },
+    {
+      "id": "save",
+      "type": "save_image",
+      "x": 1610,
+      "y": 270,
+      "width": 295,
+      "params": {
+        "prefix": "",
+        "filename": "sdxl_openpose",
+        "subfolder": "",
+        "naming": "increment",
+        "format": "PNG",
+        "quality": 92
+      },
+      "inputs": {
+        "image": "decode"
+      }
+    },
+    {
+      "id": "preview",
+      "type": "output",
+      "x": 1260,
+      "y": 650,
+      "width": 645,
+      "params": {},
+      "inputs": {
+        "image": "decode"
+      },
+      "previewHeight": 525
+    }
+  ],
+  "groups": []
+}
