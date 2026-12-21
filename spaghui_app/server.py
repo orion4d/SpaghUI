@@ -861,7 +861,9 @@ def evaluate(workflow, target, output=None, *, checkpoint=None, execution_number
             key_data = (kind, params, [(port, item[0]) for port, item in inputs.items()], identity,
                         model_args.get("execution_number"),
                         (cache_namespace(), node_id) if definition.uses_node_context else None,
-                        scope if dynamic else None,
+                        # Lazy inputs may still be unresolved. Downstream cache keys must
+                        # distinguish dynamic nodes even within a single run.
+                        (scope, node_id) if dynamic else None,
                         parameter_signature() if definition.reads_parameters else None)
             key = hashlib.sha256(json.dumps(key_data, sort_keys=True).encode()).hexdigest()
         except (ValueError, RuntimeError, OSError, OverflowError) as exc:

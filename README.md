@@ -13,6 +13,18 @@ workflows locally. TensorRT is optional.
 This is the development version. Clone the repository to try the changes below.
 The [0.1.6 Windows ZIP](https://github.com/orion4d/SpaghUI/releases) contains the previous release.
 
+- **[SDXL and ControlNet Union](#sdxl-and-controlnet-union)** add text-to-image,
+  image-to-image and guided generation with KSampler. Seven examples show how
+  to connect the nodes. Contributed by [@tritant](https://github.com/tritant)
+  in [#28](https://github.com/orion4d/SpaghUI/pull/28).
+- **[Depth Anything](#depth-anything)** turns images and videos into depth maps
+  and masks. Three examples cover V2, DA3 and Video Depth Anything.
+  Contributed by [@tritant](https://github.com/tritant)
+  in [#30](https://github.com/orion4d/SpaghUI/pull/30).
+- **Workflow cache fix** prevents independent Boolean Switch branches from
+  reusing each other's results during a full run. Thanks to
+  [@tritant](https://github.com/tritant) for the reproduction in
+  [#29](https://github.com/orion4d/SpaghUI/issues/29).
 - **[PyTorch upscaling](#using-pytorch-upscale-models)** now has a shared model
   loader. Choose a model folder once, then use the same model for native-scale
   restoration, tiled resizing or [Pixel Shift](#pixel-shift-upscale).
@@ -36,8 +48,8 @@ The [0.1.6 Windows ZIP](https://github.com/orion4d/SpaghUI/releases) contains th
 
 ### Model Manager
 
-Open **Models** next to **Manager** in the toolbar. The built-in catalogue lists
-135 files across 12 families, including 64 bundles of matching components.
+Open **Models** next to **Manager** in the toolbar. The built-in catalogue groups
+individual model files and bundles of matching components by family.
 Browse it offline, then choose which files to download from Hugging Face.
 Model weights are separate from the [Windows release ZIP](https://github.com/orion4d/SpaghUI/releases).
 
@@ -606,6 +618,53 @@ TensorRT timings include preprocessing and transfers. The first run also
 includes engine loading. Pillow uses 8-bit RGBA images on the CPU.
 Preview images are limited to 1,000 pixels on the longest side. Exports use the
 processed resolution.
+
+## SDXL and ControlNet Union
+
+Open [Text to Image](workflow/SDXL/SDXL%20-%20Text%20to%20Image.json) or
+[Image to Image](workflow/SDXL/SDXL%20-%20Image%20to%20Image.json) in SpaghUI.
+Use **Models → Current workflow** to check for missing weights. The examples
+use `sd_xl_base_1.0.safetensors` in `models/diffusion_models/`.
+
+1. Select a complete SDXL Base checkpoint in **Load Checkpoint (All-in-One)**.
+   Connect **Model** to **KSampler** and **CLIP** to both **SDXL Text Encode**
+   nodes for the positive and negative prompts.
+2. Start with **SDXL Empty Latent** for a new image. To edit an existing image,
+   use **SDXL VAE Encode** with the loader's **VAE** and lower **Denoise**
+   below 1. The image-to-image example uses 0.55.
+3. Choose Euler, Euler Ancestral or Heun in **KSampler**. Connect its latent
+   output and the loader's **VAE** to **SDXL VAE Decode**. Compatible LoRAs
+   can adjust the linear projections of the SDXL UNet.
+
+For guided generation, open a [ControlNet Union example](workflow/SDXL/ControlNet%20Union).
+The five workflows cover Canny, Lineart, Depth Anything V2, OpenPose and
+ADE20K segmentation. Select Xinsir Union or Union ProMax in **Load ControlNet**.
+Insert **Apply ControlNet** between the checkpoint loader and KSampler, then
+connect the ControlNet and the preprocessor output. **Auto** reads the guide
+type from the preprocessor. Choose the mode manually for an external map.
+
+Adjust **Strength**, **Start** and **End** to control how strongly the guide
+applies and during which fraction of sampling. Chain guides from the same
+Union file to combine them. **SDXL · ControlNet Upscale** adapts the guides
+to each tile and seam during tiled upscaling.
+
+## Depth Anything
+
+Use **Models** to install the Small weights for the selected workflow.
+
+- [Depth Anything V2](workflow/Depth%20Anything/Depth%20Anything%20V2.json)
+  and [Depth Anything 3](workflow/Depth%20Anything/Depth%20Anything%203.json)
+  return **Depth**, **Mask** and **Cutout** at the original image size, plus
+  **Width** and **Height**. Choose **Auto foreground** or set **Depth range**
+  from far (0%) to near (100%). Adjusting the mask reuses the prediction
+  while it is cached. Black, white, gamma, edge refinement and depth inversion
+  affect only the depth map. DA3 also offers exposure correction, long or
+  short side resizing and three depth scales.
+- [Video Depth Anything](workflow/Depth%20Anything/Video%20Depth%20Anything.json)
+  accepts a video file or a sequence of frames. It uses one depth range
+  across the clip and returns depth frames, mask frames, FPS and frame count.
+  Choose a video in the example, then use **Build Video** to preview or export
+  the depth sequence at the source frame rate.
 
 ## Qwen Image 2.1 Turbo
 
