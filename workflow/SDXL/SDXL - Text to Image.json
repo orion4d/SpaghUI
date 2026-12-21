@@ -1,0 +1,149 @@
+{
+  "version": 1,
+  "nodes": [
+    {
+      "id": "model",
+      "type": "load_checkpoint",
+      "x": 40,
+      "y": 40,
+      "width": 343,
+      "params": {
+        "path": "sd_xl_base_1.0.safetensors",
+        "vram_budget": 0,
+        "ram_budget": 0,
+        "memory_mode": "dynamic"
+      },
+      "inputs": {}
+    },
+    {
+      "id": "positive",
+      "type": "sdxl_text_encode",
+      "x": 440,
+      "y": 40,
+      "width": 372,
+      "params": {
+        "prompt": "Portrait photograph of a woman in a grey wool sweater, soft window light, natural skin texture, catchlights in her eyes, subtle film grain, 85mm lens."
+      },
+      "inputs": {
+        "clip": {
+          "node": "model",
+          "port": "clip"
+        }
+      },
+      "height": 250
+    },
+    {
+      "id": "negative",
+      "type": "sdxl_text_encode",
+      "x": 440,
+      "y": 345,
+      "width": 372,
+      "params": {
+        "prompt": "blurry, overexposed, plastic skin, watermark, text"
+      },
+      "inputs": {
+        "clip": {
+          "node": "model",
+          "port": "clip"
+        }
+      },
+      "height": 190
+    },
+    {
+      "id": "seed",
+      "type": "seed",
+      "x": 440,
+      "y": 595,
+      "width": 372,
+      "params": {
+        "seed": 415620,
+        "seed_mode": "fixed"
+      },
+      "inputs": {}
+    },
+    {
+      "id": "latent",
+      "type": "sdxl_empty_latent",
+      "x": 440,
+      "y": 785,
+      "width": 372,
+      "params": {
+        "width": 1024,
+        "height": 1024
+      },
+      "inputs": {}
+    },
+    {
+      "id": "sampler",
+      "type": "ksampler",
+      "x": 875,
+      "y": 40,
+      "width": 265,
+      "params": {
+        "seed": 415620,
+        "steps": 25,
+        "cfg": 6.5,
+        "sampler_name": "euler",
+        "scheduler": "karras",
+        "denoise": 1
+      },
+      "inputs": {
+        "model": {
+          "node": "model",
+          "port": "out"
+        },
+        "positive": "positive",
+        "negative": "negative",
+        "seed": "seed",
+        "latent": "latent"
+      },
+      "height": 395
+    },
+    {
+      "id": "decode",
+      "type": "sdxl_vae_decode",
+      "x": 1200,
+      "y": 40,
+      "width": 255,
+      "params": {},
+      "inputs": {
+        "vae": {
+          "node": "model",
+          "port": "vae"
+        },
+        "latent": "sampler"
+      }
+    },
+    {
+      "id": "preview",
+      "type": "output",
+      "x": 1515,
+      "y": 40,
+      "width": 445,
+      "params": {},
+      "inputs": {
+        "image": "decode"
+      },
+      "previewHeight": 440
+    },
+    {
+      "id": "save",
+      "type": "save_image",
+      "x": 1200,
+      "y": 265,
+      "width": 265,
+      "params": {
+        "prefix": "",
+        "filename": "orion4d",
+        "subfolder": "",
+        "naming": "increment",
+        "format": "PNG",
+        "quality": 92
+      },
+      "inputs": {
+        "image": "decode"
+      }
+    }
+  ],
+  "groups": []
+}

@@ -1,0 +1,36 @@
+{
+  "id": "sdxl",
+  "title": "Stable Diffusion XL",
+  "category": "Image",
+  "assets": [
+    {
+      "id": "sdxl_base_1_0",
+      "folder": "diffusion_models",
+      "file": "sd_xl_base_1.0.safetensors",
+      "format": "FP16 · All-in-One",
+      "source": "https://huggingface.co/stabilityai/stable-diffusion-xl-base-1.0",
+      "url": "https://huggingface.co/stabilityai/stable-diffusion-xl-base-1.0/resolve/462165984030d82259a11f4367a4eed129e94a7b/sd_xl_base_1.0.safetensors",
+      "license": "Open RAIL++",
+      "bytes": 6938078334,
+      "sha256": "31e35c80fc4829d14f90153f4c74cd59c90b779f6afe05a74cd6120b893f7e5b",
+      "publisher": "stabilityai",
+      "note": "Base 1.0 with UNet, CLIP-L, OpenCLIP bigG and VAE. Use Load Checkpoint (All-in-One)."
+    },
+    {
+      "id": "sdxl_offset_example",
+      "folder": "loras",
+      "file": "sd_xl_offset_example-lora_1.0.safetensors",
+      "source": "https://huggingface.co/stabilityai/stable-diffusion-xl-base-1.0",
+      "url": "https://huggingface.co/stabilityai/stable-diffusion-xl-base-1.0/resolve/462165984030d82259a11f4367a4eed129e94a7b/sd_xl_offset_example-lora_1.0.safetensors",
+      "license": "Open RAIL++",
+      "bytes": 49553604,
+      "sha256": "4852686128f953d0277d0793e2f0335352f96a919c9c16a09787d77f55cbdf6f",
+      "publisher": "stabilityai",
+      "note": "Optional SDXL offset adapter. The Model Only LoRA Stack applies compatible UNet linear projections only."
+    }
+  ],
+  "bundles": [
+    {"id": "sdxl_base", "title": "SDXL Base 1.0 · All-in-One", "assets": ["sdxl_base_1_0"]}
+  ],
+  "workflow_fields": {"load_checkpoint": {"path": "diffusion_models"}}
+}

@@ -1,0 +1,128 @@
+{
+  "id": "controlnet",
+  "title": "ControlNet · SDXL Union",
+  "category": "Image",
+  "assets": [
+    {
+      "id": "sdxl_union",
+      "folder": "diffusion_models",
+      "file": "controlnet/controlnet-union-sdxl-1.0.safetensors",
+      "format": "FP16 · Union 1.0",
+      "source": "https://huggingface.co/xinsir/controlnet-union-sdxl-1.0",
+      "url": "https://huggingface.co/xinsir/controlnet-union-sdxl-1.0/resolve/801a4a3fa3d4c936f4feea95b98607bc6726f80c/diffusion_pytorch_model.safetensors",
+      "publisher": "xinsir",
+      "license": "Apache-2.0",
+      "bytes": 2512030408,
+      "sha256": "a9e13fd61f3193887791c8a0dd07a07202174dc47d5ddaea94ea1344f07c7467",
+      "note": "Default for the SDXL Union workflows. All five preprocessors share this file.",
+      "workflow_group": "SDXL · ControlNet Union"
+    },
+    {
+      "id": "sdxl_union_promax",
+      "folder": "diffusion_models",
+      "file": "controlnet/controlnet-union-sdxl-promax.safetensors",
+      "format": "FP16 · Union ProMax",
+      "source": "https://huggingface.co/xinsir/controlnet-union-sdxl-1.0",
+      "url": "https://huggingface.co/xinsir/controlnet-union-sdxl-1.0/resolve/801a4a3fa3d4c936f4feea95b98607bc6726f80c/diffusion_pytorch_model_promax.safetensors",
+      "publisher": "xinsir",
+      "license": "Apache-2.0",
+      "bytes": 2513342408,
+      "sha256": "9fae2e50cb431bfcbe05822b59ec2228df545ef27f711dea8949e9f4ed9f7cdc",
+      "note": "Optional alternative for the same six Union modes. Tile and repaint are not exposed.",
+      "workflow_group": "SDXL · ControlNet Union"
+    },
+    {
+      "id": "controlnet_depth_v2",
+      "folder": "diffusion_models",
+      "file": "controlnet_aux/depth_anything_v2_small.safetensors",
+      "format": "Depth Anything V2 Small",
+      "source": "https://huggingface.co/depth-anything/Depth-Anything-V2-Small-hf",
+      "url": "https://huggingface.co/depth-anything/Depth-Anything-V2-Small-hf/resolve/32d03942121d29edb49de4e2cc15831558af3f36/model.safetensors",
+      "publisher": "depth-anything",
+      "license": "Apache-2.0",
+      "bytes": 99173660,
+      "sha256": "3152477ce0d8d6978d76b995120de97cb5b928701fd0f817769f59e249a16b70",
+      "note": "For the Depth preprocessor. Bright values are close to the camera."
+    },
+    {
+      "id": "controlnet_vitpose",
+      "folder": "diffusion_models",
+      "file": "controlnet_aux/vitpose-base-simple.safetensors",
+      "format": "ViTPose Base Simple · OpenPose body",
+      "source": "https://huggingface.co/usyd-community/vitpose-base-simple",
+      "url": "https://huggingface.co/usyd-community/vitpose-base-simple/resolve/f6e1613793fc8a9220d857bdc4b9fc23f79eafe9/model.safetensors",
+      "publisher": "usyd-community",
+      "license": "Apache-2.0",
+      "bytes": 343673076,
+      "sha256": "85375373893ddd3641f3912821073e53f5435f9e966e1dca59d004454bfe4fdf",
+      "note": "For the OpenPose preprocessor. Crop the image around one person."
+    },
+    {
+      "id": "controlnet_upernet",
+      "folder": "diffusion_models",
+      "file": "controlnet_aux/upernet_convnext_base.safetensors",
+      "format": "UPerNet ConvNeXt Base · ADE20K",
+      "source": "https://huggingface.co/openmmlab/upernet-convnext-base",
+      "url": "https://huggingface.co/openmmlab/upernet-convnext-base/resolve/13a9c410ff779f25236a8d24802d2742e4694e9c/model.safetensors",
+      "publisher": "openmmlab",
+      "license": "MIT",
+      "bytes": 488514240,
+      "sha256": "f6df328bee3434ec3ed0ea14dc2288290e641173423c05682f2b923f9f2bb8cb",
+      "note": "For the Segmentation preprocessor. Predicts a map of 150 scene classes."
+    }
+  ],
+  "bundles": [
+    {
+      "id": "sdxl_union",
+      "title": "SDXL Union 1.0",
+      "assets": [
+        "sdxl_union"
+      ]
+    },
+    {
+      "id": "sdxl_union_promax",
+      "title": "SDXL Union ProMax",
+      "assets": [
+        "sdxl_union_promax"
+      ]
+    },
+    {
+      "id": "controlnet_depth_v2_with_union",
+      "title": "SDXL Union · Depth",
+      "assets": [
+        "sdxl_union",
+        "controlnet_depth_v2"
+      ]
+    },
+    {
+      "id": "controlnet_upernet_with_union",
+      "title": "SDXL Union · Segmentation",
+      "assets": [
+        "sdxl_union",
+        "controlnet_upernet"
+      ]
+    },
+    {
+      "id": "controlnet_vitpose_with_union",
+      "title": "SDXL Union · OpenPose",
+      "assets": [
+        "sdxl_union",
+        "controlnet_vitpose"
+      ]
+    }
+  ],
+  "workflow_fields": {
+    "load_controlnet": {
+      "path": "diffusion_models"
+    },
+    "controlnet_depth": {
+      "path": "diffusion_models"
+    },
+    "controlnet_segmentation": {
+      "path": "diffusion_models"
+    },
+    "controlnet_openpose": {
+      "path": "diffusion_models"
+    }
+  }
+}
