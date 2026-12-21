@@ -1,0 +1,90 @@
+{
+  "version": 1,
+  "nodes": [
+    {
+      "id": "source",
+      "type": "source",
+      "x": 20,
+      "y": 244,
+      "width": 360,
+      "params": {
+        "asset": "demo"
+      },
+      "inputs": {}
+    },
+    {
+      "id": "depth",
+      "type": "depth_anything_3",
+      "x": 450,
+      "y": 100,
+      "width": 510,
+      "params": {
+        "path": "depth_anything/da3-small.safetensors",
+        "resolution": "504",
+        "device": "auto",
+        "invert_depth": false,
+        "mask_min": 15,
+        "mask_max": 100,
+        "softness": 5,
+        "invert_mask": false,
+        "mask_mode": "auto",
+        "resize_by": "long",
+        "exposure": "auto",
+        "depth_scale": "percentile",
+        "depth_black": 0,
+        "depth_white": 100,
+        "depth_gamma": 1,
+        "depth_edges": 0
+      },
+      "inputs": {
+        "image": "source"
+      }
+    },
+    {
+      "id": "depthpreview",
+      "type": "output",
+      "x": 1100,
+      "y": 0,
+      "width": 440,
+      "params": {},
+      "inputs": {
+        "image": "depth"
+      },
+      "height": 306,
+      "title": "Relative depth"
+    },
+    {
+      "id": "maskpreview",
+      "type": "output",
+      "x": 1100,
+      "y": 343,
+      "width": 440,
+      "params": {},
+      "inputs": {
+        "image": {
+          "node": "depth",
+          "port": "mask"
+        }
+      },
+      "height": 306,
+      "title": "Depth mask"
+    },
+    {
+      "id": "cutoutpreview",
+      "type": "output",
+      "x": 1100,
+      "y": 686,
+      "width": 440,
+      "params": {},
+      "inputs": {
+        "image": {
+          "node": "depth",
+          "port": "cutout"
+        }
+      },
+      "height": 306,
+      "title": "Transparent cutout"
+    }
+  ],
+  "groups": []
+}

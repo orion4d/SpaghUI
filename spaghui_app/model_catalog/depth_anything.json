@@ -1,0 +1,57 @@
+{
+  "id": "depth_anything",
+  "title": "Depth Anything",
+  "category": "Image",
+  "assets": [
+    {
+      "id": "controlnet_depth_v2",
+      "folder": "diffusion_models",
+      "file": "controlnet_aux/depth_anything_v2_small.safetensors",
+      "format": "Depth Anything V2 Small",
+      "source": "https://huggingface.co/depth-anything/Depth-Anything-V2-Small-hf",
+      "url": "https://huggingface.co/depth-anything/Depth-Anything-V2-Small-hf/resolve/32d03942121d29edb49de4e2cc15831558af3f36/model.safetensors",
+      "publisher": "depth-anything",
+      "license": "Apache-2.0",
+      "bytes": 99173660,
+      "sha256": "3152477ce0d8d6978d76b995120de97cb5b928701fd0f817769f59e249a16b70",
+      "note": "For the Depth preprocessor. Bright values are close to the camera."
+    },
+    {
+      "id": "depth_anything_3_small",
+      "folder": "diffusion_models",
+      "file": "depth_anything/da3-small.safetensors",
+      "format": "Depth Anything 3 · DA3-SMALL",
+      "source": "https://huggingface.co/depth-anything/DA3-SMALL",
+      "url": "https://huggingface.co/depth-anything/DA3-SMALL/resolve/e08cab65ca0ec38e7826075418411ab90cab4da3/model.safetensors",
+      "publisher": "depth-anything",
+      "license": "Apache-2.0",
+      "bytes": 137248940,
+      "sha256": "364492e38a3a06d221ac75da7f6621ada3f2361cd24fde11ba79091e9f40efcf",
+      "note": "Single-image relative depth. The mask selects a range from far to near."
+    }
+  ],
+  "bundles": [
+    {
+      "id": "depth_anything_v2_small_bundle",
+      "title": "Depth Anything V2 Small",
+      "assets": [
+        "controlnet_depth_v2"
+      ]
+    },
+    {
+      "id": "depth_anything_3_small_bundle",
+      "title": "Depth Anything 3 Small",
+      "assets": [
+        "depth_anything_3_small"
+      ]
+    }
+  ],
+  "workflow_fields": {
+    "depth_anything_v2": {
+      "path": "diffusion_models"
+    },
+    "depth_anything_3": {
+      "path": "diffusion_models"
+    }
+  }
+}
