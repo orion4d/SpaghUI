@@ -1,0 +1,37 @@
+{
+  "id": "video_depth_anything",
+  "title": "Video Depth Anything",
+  "category": "Video",
+  "assets": [
+    {
+      "id": "video_depth_anything_small",
+      "folder": "diffusion_models",
+      "file": "depth_anything/video_depth_anything_vits.safetensors",
+      "format": "Video Depth Anything Small · ViT-S",
+      "source": "https://huggingface.co/AEmotionStudio/Video-Depth-Anything-Small",
+      "url": "https://huggingface.co/AEmotionStudio/Video-Depth-Anything-Small/resolve/50aafe6478a8932fd1380df4847feb009962afad/video_depth_anything_vits.safetensors",
+      "publisher": "AEmotionStudio",
+      "license": "Apache-2.0",
+      "bytes": 116362340,
+      "sha256": "85c583474dcafda4d417776431343afcdfdfc97952d8ec00029d3452c55a05a2",
+      "note": "Temporal relative depth. SafeTensors conversion of depth-anything/Video-Depth-Anything-Small, with identical weights.",
+      "suggest_for": [
+        "depth_anything/video_depth_anything_vits.pth"
+      ]
+    }
+  ],
+  "bundles": [
+    {
+      "id": "video_depth_anything_small_bundle",
+      "title": "Video Depth Anything Small",
+      "assets": [
+        "video_depth_anything_small"
+      ]
+    }
+  ],
+  "workflow_fields": {
+    "video_depth_anything": {
+      "path": "diffusion_models"
+    }
+  }
+}
