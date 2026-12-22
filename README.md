@@ -13,6 +13,14 @@ workflows locally. TensorRT is optional.
 This is the development version. Clone the repository to try the changes below.
 The [0.1.6 Windows ZIP](https://github.com/orion4d/SpaghUI/releases) contains the previous release.
 
+- **[FIBO 2.0](#fibo-20)** adds native Dev and Edit Turbo nodes for image
+  generation and editing. Four workflows cover text prompts, structured VGL
+  prompts and reference images. Contributed by [@tritant](https://github.com/tritant)
+  in [#36](https://github.com/orion4d/SpaghUI/pull/36).
+- **MiniMax H3** now releases the input tensor after the first diffusion
+  transformer block. PyTorch can reuse that GPU memory for the remaining
+  blocks without changing the VRAM budget or existing workflows. Thanks to
+  [@tritant](https://github.com/tritant) for [#35](https://github.com/orion4d/SpaghUI/pull/35).
 - **[MaskPro](#maskpro)** now includes **SAM 3.1 Image** and **SAM 3.1 Interactive**
   alongside BiRefNet. Select objects by text or mark them directly on the image.
 - **[SAM 3.1 and SegFormer](#segmentation)** add text and interactive image
@@ -483,6 +491,8 @@ the published app version; Git installations also show their current commit.
   Qwen Image 2.1, Z-Image, and MOSS-Image. Klein and Qwen support reference-image
   editing. They all use separate loaders, text/VAE nodes and KSampler,
   including img2img, with the loader memory controls. No ComfyUI server is required.
+- [FIBO 2.0](#fibo-20) generates or edits images with Dev or Edit Turbo.
+  Both nodes handle sampling internally and output an image directly.
 - [Ollama](nodes/ollama_models/README.md): installed/running models, model
   details, load/unload, pull, copy, delete, and text or vision generation.
 
@@ -723,6 +733,32 @@ RIFE runs on CPU or CUDA. **GPU batch → Auto** adapts to available VRAM.
 Enable **Keep audio** to use the original track or a connected replacement.
 The example sends **Frames**, **Audio** and **FPS** to **Build Video**
 for preview and export.
+
+## FIBO 2.0
+
+Open **Diffusion → FIBO 2.0** or start with one of the four example workflows.
+
+| Node | Text to image | Edit with references | Sampling |
+| --- | --- | --- | --- |
+| FIBO 2.0 Dev | [Dev generation](workflow/FIBO2/FIBO%202.0%20-%20Dev%20-%20Text%20to%20Image.json) | [Dev edit](workflow/FIBO2/FIBO%202.0%20-%20Dev%20-%20Edit.json) | 50 steps and CFG 5 by default, both adjustable |
+| FIBO 2.0 Edit Turbo | [Turbo generation](workflow/FIBO2/FIBO%202.0%20-%20Turbo%20-%20Text%20to%20Image.json) (experimental) | [Turbo edit](workflow/FIBO2/FIBO%202.0%20-%20Edit%20Turbo.json) | Fixed at 4 steps and CFG 1 |
+
+**Requirements.** Both variants require a CUDA GPU with BF16 support, including
+when using INT8 ConvRot. The examples use INT8 ConvRot and Dynamic VRAM.
+In **Models → Catalogue**, search for **FIBO 2.0** and choose the matching
+Dev or Edit Turbo bundle. Each bundle includes the diffusion model, the
+Qwen3-VL 4B encoder also used by Krea 2, and the FLUX.2 VAE. To use BF16,
+select the corresponding weights in the loaders of the same workflow.
+
+- **Generate** from a plain prompt or structured VGL JSON. With no reference
+  connected, **Width** and **Height** set the output size in multiples of 16.
+- **Edit** by connecting up to 16 reference images. Refer to them in the
+  instruction with `<image_1>`, `<image_2>` and so on. For JSON edits, include
+  an `edit_instruction` field. **Auto** follows the first reference's aspect
+  ratio at about one megapixel. Select **Manual** to set the dimensions.
+- **Mask an edit** by connecting exactly one reference and a mask of the same
+  dimensions to **Edit mask (white)**. White regions are filled with gray
+  before generation. The model can also change pixels outside those regions.
 
 ## SDXL and ControlNet Union
 
