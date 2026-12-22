@@ -136,6 +136,133 @@ async def cutout(request):
     return web.Response(body=png(ImageOps.invert(keep.convert("L"))), content_type="image/png")
 
 
+def is_sam31(file):
+    """Check the Multiplex and interactive heads without loading the tensors."""
+    from safetensors import SafetensorError, safe_open
+
+    if file.suffix.lower() != ".safetensors" or not file.is_file():
+        return False
+    try:
+        with safe_open(str(file), framework="np") as handle:
+            keys = handle.keys()
+            return ("tracker.model.output_valid_embed" in keys and
+                    any(".interactive_convs." in key for key in keys))
+    except (OSError, SafetensorError):
+        return False
+
+
+def saved_sam31():
+    try:
+        file = Path(json.loads((ROOT / "sam31.json").read_text(encoding="utf-8"))["path"])
+        if file.is_absolute() and is_sam31(file):
+            return file
+    except (OSError, ValueError, KeyError, TypeError):
+        pass
+    return None
+
+
+def remember_sam31(file):
+    file = Path(file).resolve()
+    if not is_sam31(file):
+        raise ValueError("Choose a SAM 3.1 Multiplex .safetensors file.")
+    ROOT.mkdir(parents=True, exist_ok=True)
+    with TemporaryDirectory(dir=ROOT) as folder:
+        tmp = Path(folder) / "sam31.json"
+        tmp.write_text(json.dumps({"path": str(file)}), encoding="utf-8")
+        tmp.replace(ROOT / tmp.name)
+
+
+def sam31_models():
+    from model_paths import list_models, resolve_model
+    from nodes.sam31 import WEIGHTS
+
+    models = {}
+    saved = saved_sam31()
+    if saved:
+        models[saved] = str(saved)
+    # Try the catalogue path directly even when a nested junction is skipped
+    # by the general model scanner. Keep relative paths for the standard library.
+    for folder in ("diffusion_models", "sam3", "sam31", "sam", "sams", "segmentation"):
+        paths = list_models(folder)
+        if folder == "diffusion_models":
+            paths = [WEIGHTS, *paths]
+        for path in paths:
+            if folder == "diffusion_models" and not re.search(r"sam[_ .-]*3[._-]?1|multiplex", path, re.I):
+                continue
+            try:
+                file = resolve_model(folder, path)
+            except (OSError, ValueError, RuntimeError):
+                continue
+            if file not in models and is_sam31(file):
+                models[file] = path if folder == "diffusion_models" else str(file)
+    return [{"path": key, "name": file.name, "location": str(file)} for file, key in models.items()]
+
+
+@ROUTES.post("/api/maskpro/sam31/pick")
+async def sam31_pick(request):
+    from model_paths import preferred_directory
+    from spaghui_app.server import pick_directory
+
+    if await request.json() != {}:
+        raise ValueError("Choose a model using the native picker.")
+    saved = saved_sam31()
+    initial = saved.parent if saved else preferred_directory("diffusion_models")
+    if not saved and (initial / "segmentation").is_dir():
+        initial /= "segmentation"
+    selected = pick_directory(initial, "SAM 3.1 Multiplex", "checkpoint")
+    if not selected:
+        return web.json_response({})
+    remember_sam31(selected)
+    return web.json_response({"models": sam31_models()})
+
+
+@ROUTES.get("/api/maskpro/sam31")
+async def sam31_list(request):
+    return web.json_response({"models": sam31_models()})
+
+
+@ROUTES.post("/api/maskpro/sam31/interactive")
+async def sam31_interactive(request):
+    return await sam31_cutout(request, interactive=True)
+
+
+@ROUTES.post("/api/maskpro/sam31")
+async def sam31_cutout(request, *, interactive=False):
+    from urllib.parse import unquote
+    from nodes.sam31 import NODES
+    from spaghui_app.server import RUN_LOCK
+
+    # Keep the original PNG as the request body and the prompt out of the URL.
+    settings = json.loads(unquote(request.headers.get("X-MaskPro-Settings", "{}")))
+    node = NODES["sam31_interactive" if interactive else "sam31_image"]
+    if not isinstance(settings, dict) or set(settings).difference(node.fields):
+        raise ValueError("Invalid SAM 3.1 settings.")
+    if interactive:
+        if not isinstance(settings.get("selection"), str) or not settings["selection"]:
+            raise ValueError("Add a positive point or a rectangle.")
+    elif not isinstance(settings.get("prompt"), str) or not settings["prompt"].strip():
+        raise ValueError("Enter a short English description.")
+    if settings.get("path") not in [entry["path"] for entry in sam31_models()]:
+        raise ValueError("Install SAM 3.1 Multiplex in Models → Segmentation.")
+    image = read_png(await request.read())
+    if not RUN_LOCK.acquire(blocking=False):
+        return web.json_response({"error": "SpaghUI is busy. Try again after the current run."}, status=409)
+    try:
+        # Use the graph node's field validation, device selection and detection cache.
+        inputs = [image if port == "image" else None for port, _ in node.ports]
+        result = node.process(settings, *inputs, checkpoint=lambda: None)
+    finally:
+        RUN_LOCK.release()
+    keep = result["out"].convert("L")
+    if not result["count"] or not keep.getbbox():
+        error = ("No match. Adjust the points or rectangles." if interactive else
+                 "No match. Try a different prompt or lower the confidence.")
+        return web.json_response({"error": error}, status=422)
+    # MaskPro stores removed pixels as white. The graph's mask keeps white pixels.
+    return web.Response(body=png(ImageOps.invert(keep)), content_type="image/png",
+                        headers={"X-SAM-Count": str(result["count"])})
+
+
 def editor_inputs(images):
     if images.get("mask") is not None:
         images["mask"] = images["mask"].convert("L")
@@ -186,5 +313,5 @@ NODE = Node(
         "preview_mode": {"kind": "select", "label": "Preview", "default": "image",
                          "options": [("image", "Image"), ("mask", "Mask"), ("rgba", "RGBA")]},
     },
-    description="Paint and refine masks with pixel and path layers, selections and optional local BiRefNet cutout.",
+    description="Paint and refine masks with pixel and path layers, selections and local BiRefNet or SAM 3.1 cutout.",
 )

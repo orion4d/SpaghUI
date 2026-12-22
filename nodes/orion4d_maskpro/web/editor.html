@@ -54,6 +54,32 @@
     .setting-group input[type=number]:focus { outline: 1px solid var(--blue); }
     .setting-group select{width:100%;background:#0f1216;border:1px solid var(--line);color:var(--txt);border-radius:8px;padding:.42rem .5rem}
     .setting-group select:focus{outline:1px solid var(--blue)}
+    #aiControls{border:0;padding:.5rem .75rem .75rem;margin:0;min-width:0}
+    #globalSettings #aiControls .row{flex-wrap:nowrap}
+    #aiModelFile{flex:1}
+    #samSettings select{min-width:0;text-overflow:ellipsis}
+    #aiControls .setting-group{margin-bottom:10px}
+    #aiControls .row>*{min-width:0}
+    #aiControls .muted{font-size:12px;line-height:1.4;margin-top:4px;overflow-wrap:anywhere}
+    #aiControls #aiReload{flex:none;width:32px;padding:5px}
+    #samSettings input[type=text],#samSettings input[type=number]{background:#0f1216;color:var(--txt);border:1px solid var(--line);border-radius:7px;padding:7px 8px;box-sizing:border-box;width:100%;min-width:0}
+    #samSettings input:focus{outline:1px solid var(--blue)}
+    #samSettings #samThreshold{width:74px;flex:none}
+    .samGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 10px}
+    .samGrid .setting-group{display:flex;flex-direction:column;justify-content:space-between}
+    .samGrid .chk{align-self:center;white-space:normal}
+    #aiControls:disabled{opacity:.7}
+    #samGuides{position:absolute;left:0;top:0;pointer-events:none;z-index:5;overflow:hidden}
+    #aiControls #samLocation{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
+    #aiControls #samBrowse{flex:none}
+    #aiControls .samModes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+    #samInteractive .btn{font-size:12px;padding:6px 3px;white-space:normal;overflow-wrap:anywhere}
+    #samInteractive .btn[aria-pressed=true]{border-color:#00bcff;background:#10334d;color:#82eaff}
+    #samInteractive .samActions{display:flex;gap:4px;margin:8px 0}
+    #samInteractive .samActions .btn{flex:1}
+    #samInteractive b{display:block;font-size:17px;line-height:18px;color:#67dcff}
+    #samInteractive [data-sam-mode=include] b{color:#39e59d}
+    #samInteractive [data-sam-mode=exclude] b{color:#ff6776}
     #aiTools{display:none}
     #aiTools.open{display:block}
     #aiApply{width:100%;margin-top:.35rem}
@@ -171,22 +197,91 @@
       <button id="aiToggle" class="btn toggle" type="button" aria-expanded="false" title="AI cutout settings">AI</button>
       <details id="aiTools" class="group" open>
         <summary>AI CUTOUT</summary>
-        <div>
+        <fieldset id="aiControls">
           <div class="setting-group">
-            <label for="aiModelDir">Models folder</label>
-            <select id="aiModelDir" disabled><option value="BiRefNet">BiRefNet</option></select>
+            <label for="aiEngine">AI engine</label>
+            <select id="aiEngine">
+              <option value="birefnet">BiRefNet</option>
+              <option value="sam31">SAM 3.1 Image</option>
+              <option value="sam31_interactive">SAM 3.1 Interactive</option>
+            </select>
           </div>
           <div class="setting-group">
             <label for="aiModelFile">Model</label>
-            <select id="aiModelFile"><option value="">Loading…</option></select>
+            <div class="row">
+              <select id="aiModelFile"><option value="">Loading…</option></select>
+              <button id="aiReload" class="btn" type="button" title="Refresh models" aria-label="Refresh models">↻</button>
+            </div>
+          </div>
+          <div id="samSettings" hidden>
+            <div class="row setting-group">
+              <span class="muted" id="samLocation"></span>
+              <button type="button" class="btn" id="samBrowse">Browse…</button>
+            </div>
+            <div id="samInteractive" class="setting-group" hidden>
+              <div class="samModes">
+                <button type="button" class="btn" data-sam-mode="include"><b aria-hidden="true">+</b>Include</button>
+                <button type="button" class="btn" data-sam-mode="exclude"><b aria-hidden="true">−</b>Exclude</button>
+                <button type="button" class="btn" data-sam-mode="box"><b aria-hidden="true">▭</b>Rectangle</button>
+              </div>
+              <div class="muted">Right-click to exclude. Shift-drag for a box.</div>
+              <div class="samActions">
+                <button type="button" class="btn" id="samUndo">Undo last</button>
+                <button type="button" class="btn" id="samClear">Clear guides</button>
+              </div>
+              <label class="chk"><input id="samRefine" type="checkbox"/> Refine selection</label>
+            </div>
+            <div id="samText">
+              <div class="setting-group">
+                <label for="samPrompt">Prompt</label>
+                <input id="samPrompt" type="text" maxlength="512" placeholder="sun, person, -hat" required/>
+                <div class="muted">Use English. Separate objects with commas. Use − to exclude.</div>
+              </div>
+              <div class="setting-group">
+                <label for="samConfidence">Confidence</label>
+                <div class="row">
+                  <input id="samConfidence" type="range" min="0.01" max="0.99" step="0.01" value="0.5"/>
+                  <input id="samThreshold" type="number" aria-label="Confidence" min="0.01" max="0.99" step="0.01" value="0.5" required/>
+                </div>
+              </div>
+              <div class="samGrid">
+                <div class="setting-group">
+                  <label for="samOrder">Order by</label>
+                  <select id="samOrder">
+                    <option value="score">Confidence</option>
+                    <option value="area">Largest first</option>
+                    <option value="x">Left to right</option>
+                  </select>
+                </div>
+                <div class="setting-group">
+                  <label for="samIndex">Object (0 = all)</label>
+                  <input id="samIndex" type="number" min="0" max="200" value="0" required/>
+                </div>
+              </div>
+            </div>
+            <div class="samGrid">
+              <div class="setting-group">
+                <label for="samExpand">Grow / shrink (px)</label>
+                <input id="samExpand" type="number" min="-64" max="64" value="0" required/>
+              </div>
+              <div class="setting-group">
+                <label for="samFeather">Feather (px)</label>
+                <input id="samFeather" type="number" min="0" max="64" step="0.5" value="0" required/>
+              </div>
+              <div class="setting-group">
+                <label for="samDevice">Device</label>
+                <select id="samDevice"><option value="auto">Auto</option><option value="cuda">CUDA</option><option value="cpu">CPU</option></select>
+              </div>
+              <label class="chk" for="samInvert"><input id="samInvert" type="checkbox"/> Invert mask</label>
+            </div>
           </div>
           <div class="setting-group">
             <label class="chk" for="aiKeepCurrentMask"><input id="aiKeepCurrentMask" type="checkbox"/> Keep the current mask</label>
             <div class="muted" style="font-size:12px;margin-top:.25rem">If enabled, the new AI mask is merged with the current one.</div>
           </div>
           <button id="aiApply" class="btn" type="button">Apply</button>
-          <div id="aiStatus" class="muted" style="margin-top:.5rem;font-size:12px"></div>
-        </div>
+          <div id="aiStatus" role="status" class="muted"></div>
+        </fieldset>
       </details>
 
       <details id="globalTools" class="group" open>

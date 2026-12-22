@@ -81,6 +81,37 @@ Click or drag to select regions. Alt removes a region. Enter creates a pixel lay
 AI cutout settings|Réglages du détourage IA|KI-Freistellung einrichten|Ajustes de recorte con IA|Impostazioni scontorno IA
 AI|IA|KI|IA|IA
 AI CUTOUT|DÉTOURAGE IA|KI-FREISTELLUNG|RECORTE CON IA|SCONTORNO IA
+AI engine|Moteur IA|KI-Modelltyp|Motor de IA|Motore IA
+Browse…|Parcourir…|Durchsuchen…|Examinar…|Sfoglia…
+Include|Inclure|Einschließen|Incluir|Includi
+Exclude|Exclure|Ausschließen|Excluir|Escludi
+Undo last|Annuler le dernier|Letzte zurück|Deshacer último|Annulla ultimo
+Clear guides|Effacer les repères|Markierungen löschen|Borrar guías|Cancella guide
+Refine selection|Affiner la sélection|Auswahl verfeinern|Afinar selección|Affina selezione
+Right-click to exclude. Shift-drag for a box.|Clic droit pour exclure. Maj + glisser pour tracer un rectangle.|Rechtsklick zum Ausschließen. Umschalt + Ziehen für ein Rechteck.|Clic derecho para excluir. Mayús + arrastrar para dibujar un rectángulo.|Clic destro per escludere. Maiusc + trascina per un rettangolo.
+Choose a SAM 3.1 Multiplex .safetensors file.|Choisissez un fichier SAM 3.1 Multiplex .safetensors.|SAM 3.1 Multiplex .safetensors auswählen.|Elige un archivo SAM 3.1 Multiplex .safetensors.|Scegli un file SAM 3.1 Multiplex .safetensors.
+Add a positive point or a rectangle.|Ajoutez un point positif ou un rectangle.|Positiven Punkt oder Rechteck hinzufügen.|Añade un punto positivo o un rectángulo.|Aggiungi un punto positivo o un rettangolo.
+No match. Adjust the points or rectangles.|Aucun résultat. Ajustez les points ou les rectangles.|Kein Treffer. Punkte oder Rechtecke anpassen.|Sin resultados. Ajusta los puntos o rectángulos.|Nessun risultato. Regola i punti o i rettangoli.
+Up to 128 points and 128 rectangles.|Maximum de 128 points et 128 rectangles.|Bis zu 128 Punkte und 128 Rechtecke.|Hasta 128 puntos y 128 rectángulos.|Fino a 128 punti e 128 rettangoli.
+Refresh models|Actualiser les modèles|Modelle aktualisieren|Actualizar modelos|Aggiorna modelli
+Prompt|Description|Beschreibung|Descripción|Descrizione
+Use English. Separate objects with commas. Use − to exclude.|En anglais, séparez les objets par des virgules. Utilisez − pour exclure.|Englische Begriffe mit Kommas trennen. Mit − ausschließen.|En inglés, separa los objetos con comas. Usa − para excluir.|In inglese, separa gli oggetti con virgole. Usa − per escludere.
+Confidence|Confiance|Konfidenz|Confianza|Confidenza
+Order by|Trier par|Sortieren nach|Ordenar por|Ordina per
+Largest first|Taille décroissante|Größte zuerst|Mayor primero|Più grandi prima
+Left to right|De gauche à droite|Von links nach rechts|De izquierda a derecha|Da sinistra a destra
+Object (0 = all)|Objet (0 = tous)|Objekt (0 = alle)|Objeto (0 = todos)|Oggetto (0 = tutti)
+Grow / shrink (px)|Dilatation ± (px)|Erweitern ± (px)|Dilatar ± (px)|Espandi ± (px)
+Feather (px)|Contour doux (px)|Weiche Kante (px)|Suavizado (px)|Sfumatura (px)
+Device|Processeur|Gerät|Dispositivo|Dispositivo
+Invert mask|Inverser le masque|Maske umkehren|Invertir máscara|Inverti maschera
+Install SAM 3.1 Multiplex in Models → Segmentation.|Installez SAM 3.1 Multiplex dans Models → Segmentation.|SAM 3.1 Multiplex unter Models → Segmentation installieren.|Instala SAM 3.1 Multiplex en Models → Segmentation.|Installa SAM 3.1 Multiplex in Models → Segmentation.
+Connect an image to use AI cutout.|Connectez une image pour le détourage IA.|Bild für KI-Freistellung verbinden.|Conecta una imagen para el recorte con IA.|Collega un’immagine per lo scontorno IA.
+Enter a short English description.|Saisissez une courte description en anglais.|Kurze englische Beschreibung eingeben.|Escribe una descripción breve en inglés.|Inserisci una breve descrizione in inglese.
+No match. Try a different prompt or lower the confidence.|Aucun résultat. Changez la description ou baissez le seuil de confiance.|Kein Treffer. Beschreibung ändern oder Konfidenz senken.|Sin resultados. Cambia la descripción o reduce la confianza.|Nessun risultato. Cambia descrizione o riduci la confidenza.
+SAM 3.1 · Objects found · {0}|SAM 3.1 · Objets détectés · {0}|SAM 3.1 · Objekte gefunden · {0}|SAM 3.1 · Objetos detectados · {0}|SAM 3.1 · Oggetti trovati · {0}
+SpaghUI is busy. Try again after the current run.|SpaghUI est occupé. Réessayez après le calcul en cours.|SpaghUI ist beschäftigt. Nach dem aktuellen Lauf erneut versuchen.|SpaghUI está ocupado. Espera al final de la ejecución.|SpaghUI è occupato. Riprova alla fine del calcolo.
+Model list error|Erreur de chargement des modèles|Fehler beim Laden der Modelle|Error al cargar modelos|Errore nel caricamento dei modelli
 Models folder|Dossier des modèles|Modellordner|Carpeta de modelos|Cartella modelli
 Model|Modèle|Modell|Modelo|Modello
 Loading…|Chargement…|Wird geladen…|Cargando…|Caricamento…

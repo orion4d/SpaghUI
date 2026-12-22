@@ -40,6 +40,7 @@
   const labels={brush:'Pinceau / Gomme',pen:'Plume',hand:'Main',lasso:'Lasso',ellipse:'Ellipse',rect:'Rectangle',grad:'Dégradé',wand:'Baguette magique'};
   const family=tool=>tool==='pathSelect'?'pathSelect':vectorTools.has(tool)?'pen':tool==='poly'?'lasso':tool;
   const shortcuts={
+    sam:['Clic Include','Maj Rectangle','Entrée Apply','Échap Brush'],
     brush:['B Pinceau','X Gomme','R Transformer'],
     hand:['H Main','Glisser Déplacer la vue','Molette Zoom'],
     pen:['P Plume','Ctrl Direct','Alt Convertir','Ctrl+Alt Segment','Entrée Terminer','F Shape Builder'],

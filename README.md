@@ -13,6 +13,8 @@ workflows locally. TensorRT is optional.
 This is the development version. Clone the repository to try the changes below.
 The [0.1.6 Windows ZIP](https://github.com/orion4d/SpaghUI/releases) contains the previous release.
 
+- **[MaskPro](#maskpro)** now includes **SAM 3.1 Image** and **SAM 3.1 Interactive**
+  alongside BiRefNet. Select objects by text or mark them directly on the image.
 - **[SAM 3.1 and SegFormer](#segmentation)** add text and interactive image
   selection, video tracking and facial masks. Four example workflows are
   included. Thanks to [@tritant](https://github.com/tritant) for
@@ -102,8 +104,26 @@ channel. Existing connections stay intact. If several MaskPro nodes share the im
 choose the one you want from the menu.
 
 The editor supports brushes, lasso and magic wand selections, Bézier paths, Shape Builder,
-pixel layers, mask transforms and undo. For AI cutout, choose an installed BiRefNet
-model in **Global Tools & AI**. Manual editing works without model weights.
+pixel layers, mask transforms and undo. Manual editing works without model weights.
+
+For automatic cutout, select a visible pixel layer and open **Global Tools & AI → AI**.
+Choose **BiRefNet** for background removal or one of the two [SAM 3.1 modes](#segmentation).
+Both use the same **SAM 3.1 Multiplex** weights. Install them from **Models → Segmentation**
+and refresh the list, or click **Browse…** to select an existing Multiplex
+`.safetensors` file. MaskPro remembers its location locally without copying the file.
+
+- **SAM 3.1 Image** accepts a short English prompt such as `sun` or `person, -hat`.
+  Adjust **Confidence** and choose **Object** 0 for all matches or a number after sorting.
+- **SAM 3.1 Interactive** starts in **Include** mode. Click an object to add a positive
+  point. Right-click to exclude an area. Shift-drag or use **Rectangle** to frame an
+  object. Draw a box per object and place points inside to refine the selection.
+  **Undo last** and **Clear guides** affect only the temporary marks. Press **Esc**
+  to return to the brush. Pick a point or rectangle tool to resume.
+
+For both SAM modes, use a negative grow value to shrink the mask. **Apply** replaces
+the active pixel mask unless **Keep the current mask** is checked, which combines
+the painted areas. A failed search leaves the mask unchanged. Use **Ctrl+Z** to undo
+a cutout. The guides are never included in the exported mask.
 
 - **Save & Close** applies visible layers at the original resolution. Painted areas
   become transparent. White on the **Mask** output keeps pixels. **Image** passes
