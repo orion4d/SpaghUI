@@ -676,6 +676,7 @@ import { loadInputs, paintBuffer, loadImage } from "./images.js";
     temporaryHand(false);
   });
   window.addEventListener("keydown",(e)=>{
+    if(tool==="sam" && e.key==="Escape" && samSelection.cancel()){e.preventDefault();return;}
     if(e.target.matches('input[type="number"],input[type="text"],input:not([type]),textarea,[contenteditable="true"]')) return;
     if(aiBusy) return;
     if(e.code==='Space'){

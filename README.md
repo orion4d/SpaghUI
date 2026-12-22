@@ -115,10 +115,15 @@ and refresh the list, or click **Browse…** to select an existing Multiplex
 - **SAM 3.1 Image** accepts a short English prompt such as `sun` or `person, -hat`.
   Adjust **Confidence** and choose **Object** 0 for all matches or a number after sorting.
 - **SAM 3.1 Interactive** starts in **Include** mode. Click an object to add a positive
-  point. Right-click to exclude an area. Shift-drag or use **Rectangle** to frame an
-  object. Draw a box per object and place points inside to refine the selection.
-  **Auto preview** is on by default. Adding or undoing a point or a finished
-  rectangle updates the mask on the canvas. Rapid edits are grouped together.
+  point. Shift-drag to draw a new rectangle, even inside another one.
+  Drag a point or a box to move it. Moving a box leaves the points in place.
+  Drag corner or side handles to resize it.
+  Right-click a point or the outline of a box to delete just that guide.
+  Inside a box, a right-click adds a negative point in **Include** or **Exclude**
+  mode and deletes the box in **Rectangle** mode.
+  **Esc** during a drag cancels the gesture. **Undo last** reverses one whole edit.
+  **Auto preview** is on by default. The mask updates after a brief pause during
+  a drag, when you finish an edit or when you undo it. Rapid edits are grouped together.
   Click **Apply** or press **Enter** to commit the preview before saving or exporting.
   **Clear guides** removes the marks and preview. **Esc** returns to the brush
   without committing. Pick a point or rectangle tool to resume.
