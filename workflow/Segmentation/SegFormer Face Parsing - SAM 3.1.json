@@ -1,0 +1,109 @@
+{
+  "version": 1,
+  "nodes": [
+    {
+      "id": "source",
+      "type": "source",
+      "x": 20,
+      "y": 65,
+      "width": 320,
+      "params": {
+        "asset": null
+      },
+      "inputs": {},
+      "title": "Load a portrait"
+    },
+    {
+      "id": "segment",
+      "type": "sam31_image",
+      "x": 415,
+      "y": 330,
+      "width": 448,
+      "params": {
+        "path": "segmentation/sam3.1_multiplex_fp16.safetensors",
+        "device": "auto",
+        "prompt": "face",
+        "threshold": 0.5,
+        "order": "score",
+        "index": 1,
+        "expand": 0,
+        "feather": 0,
+        "invert": false
+      },
+      "inputs": {
+        "image": "source"
+      }
+    },
+    {
+      "id": "face",
+      "type": "segformer_face_parsing",
+      "x": 967,
+      "y": 118,
+      "width": 505,
+      "params": {
+        "path": "segmentation/segformer_face_parsing.safetensors",
+        "device": "auto",
+        "parts": "skin, nose",
+        "grow": 0,
+        "feather": 1,
+        "invert_mask": false
+      },
+      "inputs": {
+        "image": "source",
+        "region": {
+          "node": "segment",
+          "port": "out"
+        }
+      }
+    },
+    {
+      "id": "maskpreview",
+      "type": "output",
+      "x": 1580,
+      "y": 0,
+      "width": 440,
+      "params": {},
+      "inputs": {
+        "image": {
+          "node": "face",
+          "port": "out"
+        }
+      },
+      "height": 306,
+      "title": "Face mask"
+    },
+    {
+      "id": "cutoutpreview",
+      "type": "output",
+      "x": 1580,
+      "y": 343,
+      "width": 440,
+      "params": {},
+      "inputs": {
+        "image": {
+          "node": "face",
+          "port": "cutout"
+        }
+      },
+      "height": 306,
+      "title": "Transparent cutout"
+    },
+    {
+      "id": "overlaypreview",
+      "type": "output",
+      "x": 1580,
+      "y": 686,
+      "width": 440,
+      "params": {},
+      "inputs": {
+        "image": {
+          "node": "face",
+          "port": "preview"
+        }
+      },
+      "height": 306,
+      "title": "Selection preview"
+    }
+  ],
+  "groups": []
+}

@@ -1,0 +1,32 @@
+{
+  "id": "face_parsing",
+  "title": "SegFormer Face Parsing",
+  "category": "Segmentation",
+  "assets": [
+    {
+      "id": "segformer_face_parsing_b5",
+      "folder": "diffusion_models",
+      "file": "segmentation/segformer_face_parsing.safetensors",
+      "format": "SegFormer B5 · 19 classes",
+      "source": "https://huggingface.co/jonathandinu/face-parsing",
+      "url": "https://huggingface.co/jonathandinu/face-parsing/resolve/a99b26503a09c8cc0de4aad7057d39ac9224979e/model.safetensors",
+      "publisher": "jonathandinu",
+      "license": "Non-commercial research and educational purposes only",
+      "bytes": 338580732,
+      "sha256": "c2bec795a8c243db71bd95be538fd62559003566466c71237e45c99b920f4b62",
+      "note": "Portrait masks for skin, hair, eyes, lips and other regions. Restricted to non-commercial research and education."
+    }
+  ],
+  "bundles": [
+    {
+      "id": "face_parsing_b5_bundle",
+      "title": "SegFormer Face Parsing B5",
+      "assets": ["segformer_face_parsing_b5"]
+    }
+  ],
+  "workflow_fields": {
+    "segformer_face_parsing": {
+      "path": "diffusion_models"
+    }
+  }
+}

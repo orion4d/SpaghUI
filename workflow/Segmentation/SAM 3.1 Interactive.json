@@ -1,0 +1,84 @@
+{
+  "version": 1,
+  "nodes": [
+    {
+      "id": "source",
+      "type": "source",
+      "x": 20,
+      "y": 210,
+      "width": 354,
+      "params": {
+        "asset": "demo"
+      },
+      "inputs": {}
+    },
+    {
+      "id": "segment",
+      "type": "sam31_interactive",
+      "x": 462,
+      "y": 125,
+      "width": 510,
+      "params": {
+        "path": "segmentation/sam3.1_multiplex_fp16.safetensors",
+        "device": "auto",
+        "selection": "{\"points\":[[0.6875,0.265152,1]]}",
+        "refine": false,
+        "expand": 0,
+        "feather": 0,
+        "invert": false
+      },
+      "inputs": {
+        "image": "source"
+      }
+    },
+    {
+      "id": "out",
+      "type": "output",
+      "x": 1110,
+      "y": 0,
+      "width": 440,
+      "params": {},
+      "inputs": {
+        "image": {
+          "node": "segment",
+          "port": "out"
+        }
+      },
+      "height": 304,
+      "title": "Selection mask"
+    },
+    {
+      "id": "cutout",
+      "type": "output",
+      "x": 1110,
+      "y": 345,
+      "width": 440,
+      "params": {},
+      "inputs": {
+        "image": {
+          "node": "segment",
+          "port": "cutout"
+        }
+      },
+      "height": 304,
+      "title": "Transparent cutout"
+    },
+    {
+      "id": "preview",
+      "type": "output",
+      "x": 1110,
+      "y": 690,
+      "width": 440,
+      "params": {},
+      "inputs": {
+        "image": {
+          "node": "segment",
+          "port": "preview"
+        }
+      },
+      "height": 304,
+      "title": "Mask overlay"
+    }
+  ],
+  "groups": []
+}
