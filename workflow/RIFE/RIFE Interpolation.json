@@ -1,0 +1,55 @@
+{
+  "version": 1,
+  "nodes": [
+    {
+      "id": "rife",
+      "type": "rife",
+      "x": 20,
+      "y": 20,
+      "width": 508,
+      "params": {
+        "file": "",
+        "fps": 24,
+        "path": "rife/rife_v4.26.safetensors",
+        "device": "auto",
+        "timing": "multiply",
+        "multiplier": 2,
+        "target": 60,
+        "resolution": "auto",
+        "cut": 35,
+        "keep_audio": true,
+        "batch": "auto"
+      },
+      "inputs": {}
+    },
+    {
+      "id": "render",
+      "type": "build_video",
+      "x": 700,
+      "y": 20,
+      "width": 620,
+      "params": {
+        "fps": 24,
+        "quality": 16,
+        "bitrate": 192,
+        "codec": "libx264",
+        "preset": "fast",
+        "filename": "RIFE",
+        "subfolder": "RIFE",
+        "save_video": false
+      },
+      "inputs": {
+        "frames": "rife",
+        "audio": {
+          "node": "rife",
+          "port": "audio"
+        },
+        "fps": {
+          "node": "rife",
+          "port": "fps"
+        }
+      }
+    }
+  ],
+  "groups": []
+}
