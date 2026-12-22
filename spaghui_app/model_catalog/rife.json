@@ -1,0 +1,119 @@
+{
+  "id": "rife",
+  "title": "RIFE",
+  "category": "Video",
+  "assets": [
+    {
+      "id": "rife_426",
+      "folder": "diffusion_models",
+      "file": "rife/rife_v4.26.safetensors",
+      "format": "RIFE 4.26",
+      "source": "https://huggingface.co/Comfy-Org/Frame-Interpolation",
+      "url": "https://huggingface.co/Comfy-Org/Frame-Interpolation/resolve/aa7009be4d1471ea0bac91d6fe4d7e4b637cbbfc/frame_interpolation/rife_v4.26.safetensors",
+      "publisher": "Comfy-Org",
+      "license": "MIT (Practical-RIFE)",
+      "bytes": 22674688,
+      "sha256": "151874592c877740e5db11522f4514df569eeafb0a0fcb2696f16e9e8d317c94",
+      "note": "Frame interpolation. Choose one RIFE model in the node. Original project https://github.com/hzwer/Practical-RIFE",
+      "workflow_group": "rife"
+    },
+    {
+      "id": "rife_426_heavy",
+      "folder": "diffusion_models",
+      "file": "rife/rife_v4.26_heavy.safetensors",
+      "format": "RIFE 4.26 Heavy",
+      "source": "https://huggingface.co/Comfy-Org/Frame-Interpolation",
+      "url": "https://huggingface.co/Comfy-Org/Frame-Interpolation/resolve/aa7009be4d1471ea0bac91d6fe4d7e4b637cbbfc/frame_interpolation/rife_v4.26_heavy.safetensors",
+      "publisher": "Comfy-Org",
+      "license": "MIT (Practical-RIFE)",
+      "bytes": 22908216,
+      "sha256": "d2448f68503134b8c7c5430ce6032d6c76681a9a72f0ea8e0a56c7bee813482f",
+      "note": "Frame interpolation. Choose one RIFE model in the node. Original project https://github.com/hzwer/Practical-RIFE",
+      "workflow_group": "rife"
+    },
+    {
+      "id": "rife_425",
+      "folder": "diffusion_models",
+      "file": "rife/rife_v4.25.safetensors",
+      "format": "RIFE 4.25",
+      "source": "https://huggingface.co/Comfy-Org/Frame-Interpolation",
+      "url": "https://huggingface.co/Comfy-Org/Frame-Interpolation/resolve/aa7009be4d1471ea0bac91d6fe4d7e4b637cbbfc/frame_interpolation/rife_v4.25.safetensors",
+      "publisher": "Comfy-Org",
+      "license": "MIT (Practical-RIFE)",
+      "bytes": 22674688,
+      "sha256": "1505884b9bdae956795430d2a70f7e2317b2abd8f130f8cfdb35a5759f909481",
+      "note": "Frame interpolation. Choose one RIFE model in the node. Original project https://github.com/hzwer/Practical-RIFE",
+      "workflow_group": "rife"
+    },
+    {
+      "id": "rife_425_lite",
+      "folder": "diffusion_models",
+      "file": "rife/rife_v4.25_lite.safetensors",
+      "format": "RIFE 4.25 Lite",
+      "source": "https://huggingface.co/Comfy-Org/Frame-Interpolation",
+      "url": "https://huggingface.co/Comfy-Org/Frame-Interpolation/resolve/aa7009be4d1471ea0bac91d6fe4d7e4b637cbbfc/frame_interpolation/rife_v4.25_lite.safetensors",
+      "publisher": "Comfy-Org",
+      "license": "MIT (Practical-RIFE)",
+      "bytes": 22506384,
+      "sha256": "e5e5fe0286d30708f4c36aa23639a38d3d7cd0c724922c66e6b04130ae12c6e4",
+      "note": "Frame interpolation. Choose one RIFE model in the node. Original project https://github.com/hzwer/Practical-RIFE",
+      "workflow_group": "rife"
+    },
+    {
+      "id": "rife_425_heavy",
+      "folder": "diffusion_models",
+      "file": "rife/rife_v4.25_heavy.safetensors",
+      "format": "RIFE 4.25 Heavy",
+      "source": "https://huggingface.co/Comfy-Org/Frame-Interpolation",
+      "url": "https://huggingface.co/Comfy-Org/Frame-Interpolation/resolve/aa7009be4d1471ea0bac91d6fe4d7e4b637cbbfc/frame_interpolation/rife_v4.25_heavy.safetensors",
+      "publisher": "Comfy-Org",
+      "license": "MIT (Practical-RIFE)",
+      "bytes": 86669816,
+      "sha256": "40aa1838b91531f829caaac026f40d9d2e2f1eb12b65d1d6029a58ae4c703191",
+      "note": "Frame interpolation. Choose one RIFE model in the node. Original project https://github.com/hzwer/Practical-RIFE",
+      "workflow_group": "rife"
+    }
+  ],
+  "bundles": [
+    {
+      "id": "rife_426_bundle",
+      "title": "RIFE 4.26",
+      "assets": [
+        "rife_426"
+      ]
+    },
+    {
+      "id": "rife_426_heavy_bundle",
+      "title": "RIFE 4.26 Heavy",
+      "assets": [
+        "rife_426_heavy"
+      ]
+    },
+    {
+      "id": "rife_425_bundle",
+      "title": "RIFE 4.25",
+      "assets": [
+        "rife_425"
+      ]
+    },
+    {
+      "id": "rife_425_lite_bundle",
+      "title": "RIFE 4.25 Lite",
+      "assets": [
+        "rife_425_lite"
+      ]
+    },
+    {
+      "id": "rife_425_heavy_bundle",
+      "title": "RIFE 4.25 Heavy",
+      "assets": [
+        "rife_425_heavy"
+      ]
+    }
+  ],
+  "workflow_fields": {
+    "rife": {
+      "path": "diffusion_models"
+    }
+  }
+}
