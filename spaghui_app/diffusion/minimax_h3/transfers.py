@@ -480,6 +480,10 @@ def activate_h3(memory, component, name, model, workspace, check):
                 except torch.cuda.OutOfMemoryError:
                     pass  # Keep the native on-demand path.
             if look.stream is not None:
+                # A native load may need the space held by a previous transfer.
+                # Busy buffers remain fenced and owned by the lookahead.
+                hooks.callback(setattr, memory, "release_idle", memory.release_idle)
+                memory.release_idle = look.idle.clear
                 look.plan(trunk)
                 for block, unit, following in zip(blocks, trunk, trunk[1:] + [None]):
                     def after(module, args, output, nxt=following):

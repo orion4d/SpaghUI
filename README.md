@@ -6,13 +6,28 @@ SpaghUI is a standalone node editor for image, video and audio workflows. The
 JavaScript interface runs in your browser, and the Python server executes
 workflows locally. TensorRT is optional.
 
-[Install on Windows](#install-on-windows) · [Try an upscale workflow](#using-pytorch-upscale-models) · [Set up MCP Live](docs/MCP.md) · [Releases](https://github.com/orion4d/SpaghUI/releases)
+[Install on Windows](#install-on-windows) · [Install on Linux](#install-on-linux) · [Try an upscale workflow](#using-pytorch-upscale-models) · [Set up MCP Live](docs/MCP.md) · [Releases](https://github.com/orion4d/SpaghUI/releases)
 
 ## New in 0.1.7-dev
 
 This is the development version. Clone the repository to try the changes below.
 The [0.1.6 Windows ZIP](https://github.com/orion4d/SpaghUI/releases) contains the previous release.
 
+- **[SAM 3.1 and SegFormer](#segmentation)** add text and interactive image
+  selection, video tracking and facial masks. Four example workflows are
+  included. Thanks to [@tritant](https://github.com/tritant) for
+  [#31](https://github.com/orion4d/SpaghUI/pull/31).
+- **[RIFE Interpolation](#rife-interpolation)** increases video frame rates
+  while preserving playback speed. Thanks to [@tritant](https://github.com/tritant)
+  for [#33](https://github.com/orion4d/SpaghUI/pull/33).
+- **[Linux installation](#install-on-linux)** now has Bash scripts for setup
+  and launch, contributed by [@tritant](https://github.com/tritant) in
+  [#34](https://github.com/orion4d/SpaghUI/pull/34).
+- **Dynamic VRAM** releases temporary layer weights after use when keeping
+  them would crowd out the next layer or its working memory. MiniMax H3 can
+  also release idle transfer buffers under pressure. Thanks to
+  [@tritant](https://github.com/tritant) for reporting
+  [#32](https://github.com/orion4d/SpaghUI/issues/32).
 - **[SDXL and ControlNet Union](#sdxl-and-controlnet-union)** add text-to-image,
   image-to-image and guided generation with KSampler. Seven examples show how
   to connect the nodes. Contributed by [@tritant](https://github.com/tritant)
@@ -316,16 +331,40 @@ a free port automatically and remembers it for this installation. Reopening
 the same installation reuses its own server. Use --port 8190 to request a
 specific port; an occupied explicit port produces a clear error.
 
-The Windows installer is the reference setup for this first Windows release.
-Linux/macOS users can create a virtual environment manually and use the
-appropriate PyTorch build; those platforms are not part of this release's
-installation validation.
+The archived 0.1.6 ZIP targets Windows. The Linux scripts are available
+in the development branch. On macOS, set up a virtual environment and
+a compatible PyTorch build manually.
 
 The repository and ZIP contain no environments, weights, personal lists,
 custom fonts, saved creations, imports, generated images or cached settings.
 The included workflows use neutral example images and prompts.
 
 Licence: [MIT](LICENSE), with [third-party notices](THIRD_PARTY_NOTICES.md).
+
+## Install on Linux
+
+Install Git, Bash and 64-bit Python 3.12 or 3.13 with the `venv` module.
+Run these commands from a writable parent directory.
+
+~~~bash
+git clone https://github.com/orion4d/SpaghUI.git
+cd SpaghUI
+bash scripts/installer_linux.sh
+bash scripts/lancer_linux.sh
+~~~
+
+The installer creates or reuses `.venv`, installs the dependencies from
+`requirements.txt` and checks the environment. It keeps an existing PyTorch
+backend by default and checks for an NVIDIA GPU on a fresh install.
+Use `--mode cpu` or `--mode cuda` to choose explicitly. TensorRT is optional
+with `--mode cuda --tensorrt`. Run `bash scripts/installer_linux.sh --help`
+for all options.
+
+On a graphical desktop the launcher opens the browser. On a headless server
+it prints the local address. To connect from another computer, forward the
+port over SSH. For example, if the server prints port 8189, run
+`ssh -N -L 8189:127.0.0.1:8189 user@server` on your computer and open
+`http://127.0.0.1:8189` there.
 
 ## Updates and version history
 
@@ -618,6 +657,44 @@ TensorRT timings include preprocessing and transfers. The first run also
 includes engine loading. Pillow uses 8-bit RGBA images on the CPU.
 Preview images are limited to 1,000 pixels on the longest side. Exports use the
 processed resolution.
+
+## Segmentation
+
+Open an example, load your own image or video, then check **Models → Current
+workflow** for the required weights. The three SAM nodes share the SAM 3.1
+Multiplex checkpoint. SegFormer uses a separate face parsing model.
+
+- [SAM 3.1 Image](workflow/Segmentation/SAM%203.1%20Image.json) selects objects
+  from short English descriptions. Try `person, -hat` to exclude a hat.
+  Set **Object** to 0 for all matches or choose one by confidence, size or
+  position. Outputs include a mask, cutout, preview and bounding box.
+- [SAM 3.1 Interactive](workflow/Segmentation/SAM%203.1%20Interactive.json)
+  lets you draw rectangles and add inclusion or exclusion points on the image.
+- [SAM 3.1 Video](workflow/Segmentation/SAM%203.1%20Video.json) tracks subjects
+  from a prompt or a first-frame mask. A connected mask takes priority.
+  The example sends preview frames and FPS to **Build Video**. Connect
+  **Mask frames** or **Cutout frames** instead to use those results.
+- [SegFormer Face Parsing with SAM 3.1](workflow/Segmentation/SegFormer%20Face%20Parsing%20-%20SAM%203.1.json)
+  uses a SAM mask to focus **Face region** on a portrait. This experimental
+  node offers 19 classes and three presets, **Retouch**, **Face** and **Head**.
+  The mask and cutout retain the original dimensions.
+
+## RIFE Interpolation
+
+Open [RIFE Interpolation](workflow/RIFE/RIFE%20Interpolation.json) and select
+one of the five models in **Models → Video → RIFE**. Versions 4.25 and 4.26
+come in standard and Heavy variants. Version 4.25 also has a Lite variant.
+
+Browse for a constant-frame-rate video or connect a sequence and set
+**Sequence FPS**. Choose **Multiply FPS** with a factor of 2 to turn 24 FPS
+into 48 FPS, or choose **Target FPS** for a specific rate such as 60 FPS.
+Output is limited to 120 FPS and 10,000 frames. **Scene cut** avoids blending
+unrelated shots. Set it to 0 to disable detection.
+
+RIFE runs on CPU or CUDA. **GPU batch → Auto** adapts to available VRAM.
+Enable **Keep audio** to use the original track or a connected replacement.
+The example sends **Frames**, **Audio** and **FPS** to **Build Video**
+for preview and export.
 
 ## SDXL and ControlNet Union
 

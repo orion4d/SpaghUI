@@ -93,6 +93,8 @@ class DynamicVRAM:
         self.current = None
         self.check = lambda: None
         self.last_pressure_check = 0
+        self._cache_limit = None
+        self.release_idle = None
 
     def add(self, name, model):
         self.remove(name)
@@ -146,6 +148,12 @@ class DynamicVRAM:
         free = self.available()
         if needed <= free:
             return
+        # A transfer backend can hold reusable storage outside the weight cache.
+        if self.release_idle is not None:
+            self.release_idle()
+            free = self.available()
+            if needed <= free:
+                return
         ordered = sorted(self.cache, key=lambda unit: unit in self.preferred)
         for unit in ordered:
             if unit.active:
@@ -186,8 +194,11 @@ class DynamicVRAM:
         self.preferred = {base}
         largest = max((unit.size for unit in groups), default=0)
         # Keep shared tensors and one complete layer executable alongside activation memory.
-        self.trim(workspace + largest + (0 if base.loaded else base.size))
-        self.ensure(base, workspace + largest)
+        # On a warm start the largest layer may already be resident.
+        pending = sum(unit.size for unit in groups if not unit.loaded)
+        slot = pending if pending + workspace + (0 if base.loaded else base.size) <= self.available() else largest
+        self.trim(workspace + slot + (0 if base.loaded else base.size))
+        self.ensure(base, workspace + slot)
         pending = sum(unit.size for unit in groups if not unit.loaded)
         if pending + workspace <= self.available():
             for unit in groups:
@@ -195,7 +206,11 @@ class DynamicVRAM:
                 self.ensure(unit, workspace)
                 self.preferred.add(unit)
         else:
-            # Reserve one transfer slot. Frequently reused layers can then stay resident across steps.
+            # Limit cached *weights* between layers. Live activations already consume
+            # part of workspace in available(), so demanding that much free memory
+            # again on every entry would double-count them. Budget for the next
+            # (possibly larger) transfer before allowing temporary weights to stay.
+            self._cache_limit = sum(u.size for u in self.cache) + self.available() - workspace - largest
             for unit in groups:
                 check()
                 incoming = 0 if unit.loaded else unit.size
@@ -221,8 +236,16 @@ class DynamicVRAM:
 
     def leave(self, unit):
         unit.active = max(0, unit.active - 1)
+        if (self._cache_limit is not None and not unit.active and unit.loaded
+                and unit not in self.preferred and sum(u.size for u in self.cache) > self._cache_limit):
+            # Only retire the completed layer. Another stream may have staged
+            # its successor already, even though its forward has not started.
+            unit.offload()
+            self.cache.pop(unit, None)
 
     def end(self):
+        self._cache_limit = None
+        self.release_idle = None
         if self.current in self.models:
             base, groups = self.models[self.current]
             for unit in (base, *groups):
