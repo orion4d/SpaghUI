@@ -12,6 +12,16 @@ SCRIPT_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SCRIPT_ROOT))
 from spaghui_app.update_archive import managed_name, read_archive
 
+# Only these bundled tokenizer tables and font may bypass text decoding.
+BINARY_ASSETS = {
+    "nodes/sam31/clip.bpe.gz":
+        "f1beb48fc78c990df6e28cb11b56e8d71ec792d8217cd916ab68e0d95768961b",
+    "nodes/sdxl/assets/bpe_simple_vocab_16e6.txt.gz":
+        "924691ac288e54409236115652ad4aa250f48203de50a9e4722a6ecd48d6804a",
+    "spaghui_app/diffusion/fibo2/fonts/DejaVuSans-subset.ttf":
+        "9588b91d23d79f29cbc144a186f43c6adbe78e565afef770698f4fdbc98e4dd8",
+}
+
 def git(root, *args):
     return subprocess.check_output(["git", "-C", str(root), *args], stderr=subprocess.STDOUT)
 
@@ -42,7 +52,10 @@ def build(root, output=None):
         if not file.resolve().is_relative_to(root) or file.is_symlink() or file.is_junction():
             raise ValueError("Linked source files cannot be included.")
         raw = file.read_bytes()
-        if file.name != "tokenizer.json":
+        if name in BINARY_ASSETS:
+            if hashlib.sha256(raw).hexdigest() != BINARY_ASSETS[name]:
+                raise ValueError(f"Bundled asset checksum mismatch: {name}")
+        elif file.name != "tokenizer.json":
             try:
                 text = raw.decode("utf-8-sig")
             except UnicodeDecodeError:
@@ -61,7 +74,7 @@ def build(root, output=None):
                             scan(child)
                 scan(json.loads(text))
         files[name] = raw
-    for required in ("app.py", "VERSION", "requirements.txt", "spaghui_app/launcher.py", "spaghui_app/server.py"):
+    for required in (*BINARY_ASSETS, "app.py", "VERSION", "requirements.txt", "spaghui_app/launcher.py", "spaghui_app/server.py"):
         if required not in files:
             raise ValueError("Required source file is not tracked: " + required)
     files["MANIFEST.sha256"] = "".join(hashlib.sha256(raw).hexdigest() + "  " + name + "\n"

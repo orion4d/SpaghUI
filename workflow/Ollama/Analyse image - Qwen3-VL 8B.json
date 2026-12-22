@@ -7,8 +7,7 @@
       "x": 0,
       "y": 0,
       "params": {
-        "asset": "7b4b1319f050ac3acf4d76922ddcffcba82d2fd68a34572871719908c1d40ce8",
-        "label": "minimax_h3_image_t2i_00005_.png"
+        "asset": "demo"
       },
       "inputs": {},
       "width": 350,
@@ -123,6 +122,5 @@
       "mode": "bypass"
     }
   ],
-  "groups": [],
-  "cacheId": "5cc76573f3a58c8e16a470db03f436d9a0cd9c489b0bddae26d970a9609fe198"
+  "groups": []
 }

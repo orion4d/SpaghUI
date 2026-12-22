@@ -1,4 +1,4 @@
-# SpaghUI · 0.1.7-dev
+# SpaghUI · 0.1.7
 
 <img width="2536" height="1300" alt="image" src="https://github.com/user-attachments/assets/e92cda1c-8145-4840-b02e-17090445ad7e" />
 
@@ -8,10 +8,12 @@ workflows locally. TensorRT is optional.
 
 [Install on Windows](#install-on-windows) · [Install on Linux](#install-on-linux) · [Try an upscale workflow](#using-pytorch-upscale-models) · [Set up MCP Live](docs/MCP.md) · [Releases](https://github.com/orion4d/SpaghUI/releases)
 
-## New in 0.1.7-dev
+## New in 0.1.7
 
-This is the development version. Clone the repository to try the changes below.
-The [0.1.6 Windows ZIP](https://github.com/orion4d/SpaghUI/releases) contains the previous release.
+[Release notes](docs/RELEASE_NOTES_0.1.7.md) · [Windows x64 ZIP and SHA-256 checksum](https://github.com/orion4d/SpaghUI/releases/tag/v0.1.7)
+
+For Git updates, follow the [Windows](#install-on-windows) or [Linux](#install-on-linux)
+installation guide. To keep a copy of this version, download **SpaghUI-0.1.7-Windows-x64.zip**.
 
 - **[FIBO 2.0](#fibo-20)** adds native Dev and Edit Turbo nodes for image
   generation and editing. Four workflows cover text prompts, structured VGL
@@ -23,6 +25,7 @@ The [0.1.6 Windows ZIP](https://github.com/orion4d/SpaghUI/releases) contains th
   [@tritant](https://github.com/tritant) for [#35](https://github.com/orion4d/SpaghUI/pull/35).
 - **[MaskPro](#maskpro)** now includes **SAM 3.1 Image** and **SAM 3.1 Interactive**
   alongside BiRefNet. Select objects by text or mark them directly on the image.
+  Move points, resize or drag rectangles, and preview the mask before applying it.
 - **[SAM 3.1 and SegFormer](#segmentation)** add text and interactive image
   selection, video tracking and facial masks. Four example workflows are
   included. Thanks to [@tritant](https://github.com/tritant) for
@@ -349,10 +352,10 @@ from **requirements.txt**, and checks the installation. After it succeeds, run:
 The browser opens at the address printed in the console, normally
 http://127.0.0.1:8189. Keep the cloned folder for future updates.
 
-**Windows ZIP.** Download **SpaghUI-0.1.6-Windows-x64.zip** from
+**Windows ZIP.** Download **SpaghUI-0.1.7-Windows-x64.zip** from
 [Releases](https://github.com/orion4d/SpaghUI/releases), extract it completely into
 a writable folder, then run **installer_windows.bat** and **lancer_windows.bat**.
-The ZIP provides an archived version; the Git clone follows the repository.
+The ZIP contains version 0.1.7. A Git clone follows the repository.
 
 See [INSTALLATION.md](INSTALLATION.md) for manual commands, CPU/CUDA choices,
 optional TensorRT, and external applications. Model weights are separate;
@@ -367,12 +370,11 @@ a free port automatically and remembers it for this installation. Reopening
 the same installation reuses its own server. Use --port 8190 to request a
 specific port; an occupied explicit port produces a clear error.
 
-The archived 0.1.6 ZIP targets Windows. The Linux scripts are available
-in the development branch. On macOS, set up a virtual environment and
-a compatible PyTorch build manually.
+The versioned ZIP targets Windows x64. For Linux, use the [Bash scripts](#install-on-linux).
+On macOS, set up a virtual environment and a compatible PyTorch build manually.
 
 The repository and ZIP contain no environments, weights, personal lists,
-custom fonts, saved creations, imports, generated images or cached settings.
+user-installed fonts, saved creations, imports, generated images or cached settings.
 The included workflows use neutral example images and prompts.
 
 Licence: [MIT](LICENSE), with [third-party notices](THIRD_PARTY_NOTICES.md).

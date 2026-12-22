@@ -8,6 +8,8 @@ licences in bundled third-party files continue to apply to those files.
   See nodes/orion4d_maskpro/LICENSE.
 - Paper.js core by Jürg Lehni and Jonathan Puckey (MIT).
   See nodes/orion4d_maskpro/web/vendor/paper/LICENSE.txt.
+- FIBO 2.0 uses a subset of DejaVu Sans for text layout.
+  See [the bundled font licence](spaghui_app/diffusion/fibo2/fonts/LICENSE-DejaVu.txt).
 - Secret Agent nodes: nodes/SECRET_AGENT_LICENSE.txt (MIT).
 - BiRefNet offline implementation: ZhengPeng and contributors, MIT.
   Source: https://github.com/ZhengPeng7/BiRefNet
@@ -28,6 +30,6 @@ licences in bundled third-party files continue to apply to those files.
   No upstream implementation is bundled.
 
 Python packages are installed separately by pip and retain their own licences.
-No Python interpreter, Python package wheels, model weights, custom fonts,
+No Python interpreter, Python package wheels, model weights, user-installed fonts,
 FFmpeg, Tesseract or Ollama binaries are redistributed in the ZIP.
 The root MIT licence does not relicense third-party model weights.
