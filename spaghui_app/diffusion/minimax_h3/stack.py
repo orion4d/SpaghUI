@@ -12,6 +12,19 @@ from .checkpoint import inspect_dit
 from .layers import load_block, interpolate_curve, row_spans, PreparedRotary
 
 
+class StackInput:
+    """Hand off the packed stream without keeping it alive in nn.Module's call arguments."""
+    __slots__ = ("_rows",)
+
+    def __init__(self, rows):
+        self._rows = rows
+
+    def take(self):
+        rows = self._rows
+        del self._rows
+        return rows
+
+
 class H3BlockStack(nn.Module):
     def __init__(self, config, blocks, time_table):
         super().__init__()
@@ -24,6 +37,8 @@ class H3BlockStack(nn.Module):
         self.register_buffer("time_table", time_table)
 
     def forward(self, rows, times, row_ids, angles, *, check=lambda: None, progress=lambda index, total: None):
+        if isinstance(rows, StackInput):
+            rows = rows.take()
         if rows.ndim != 2 or rows.shape[1] != self.config.hidden:
             raise ValueError("Invalid H3 trunk input.")
         basis = interpolate_curve(self.time_table, times)
