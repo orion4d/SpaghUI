@@ -117,8 +117,11 @@ and refresh the list, or click **Browse…** to select an existing Multiplex
 - **SAM 3.1 Interactive** starts in **Include** mode. Click an object to add a positive
   point. Right-click to exclude an area. Shift-drag or use **Rectangle** to frame an
   object. Draw a box per object and place points inside to refine the selection.
-  **Undo last** and **Clear guides** affect only the temporary marks. Press **Esc**
-  to return to the brush. Pick a point or rectangle tool to resume.
+  **Auto preview** is on by default. Adding or undoing a point or a finished
+  rectangle updates the mask on the canvas. Rapid edits are grouped together.
+  Click **Apply** or press **Enter** to commit the preview before saving or exporting.
+  **Clear guides** removes the marks and preview. **Esc** returns to the brush
+  without committing. Pick a point or rectangle tool to resume.
 
 For both SAM modes, use a negative grow value to shrink the mask. **Apply** replaces
 the active pixel mask unless **Keep the current mask** is checked, which combines

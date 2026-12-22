@@ -1,5 +1,5 @@
 // SAM guides live in the scaled image stage, separate from the editable mask.
-export function createSamSelection(canvas, activate, report) {
+export function createSamSelection(canvas, activate, report, changed) {
   const $ = id => document.getElementById(id);
   const buttons = [...document.querySelectorAll("[data-sam-mode]")];
   const guides = document.createElementNS("http://www.w3.org/2000/svg", "svg");
@@ -62,6 +62,7 @@ export function createSamSelection(canvas, activate, report) {
     }
     marks.push(mark);
     draw();
+    changed();
   }
 
   function start(event) {
@@ -104,16 +105,16 @@ export function createSamSelection(canvas, activate, report) {
   };
   function undo() {
     if (drag) cancel();
-    else { marks.pop(); draw(); }
+    else if (marks.length) { marks.pop(); draw(); changed(); }
   }
   $("samUndo").onclick = undo;
-  $("samClear").onclick = () => { marks.length = 0; drag = null; draw(); };
+  $("samClear").onclick = () => { marks.length = 0; drag = null; draw(); changed(); };
 
-  function value() {
+  function value(silent = false) {
     const points = marks.filter(m => m.length === 3);
     const boxes = marks.filter(m => m.length === 4);
     if (drag || (!boxes.length && !points.some(p => p[2]))) {
-      report("Add a positive point or a rectangle.");
+      if (!silent) report("Add a positive point or a rectangle.");
       return null;
     }
     return JSON.stringify({points, boxes});

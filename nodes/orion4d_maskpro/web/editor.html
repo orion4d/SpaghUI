@@ -77,6 +77,8 @@
     #samInteractive .btn[aria-pressed=true]{border-color:#00bcff;background:#10334d;color:#82eaff}
     #samInteractive .samActions{display:flex;gap:4px;margin:8px 0}
     #samInteractive .samActions .btn{flex:1}
+    #samPreviewStatus:not(:empty){color:#7edcff}
+    #samInteractive .chk{margin-top:6px}
     #samInteractive b{display:block;font-size:17px;line-height:18px;color:#67dcff}
     #samInteractive [data-sam-mode=include] b{color:#39e59d}
     #samInteractive [data-sam-mode=exclude] b{color:#ff6776}
@@ -230,6 +232,8 @@
                 <button type="button" class="btn" id="samClear">Clear guides</button>
               </div>
               <label class="chk"><input id="samRefine" type="checkbox"/> Refine selection</label>
+              <label class="chk"><input id="samAuto" type="checkbox" checked/> Auto preview</label>
+              <div id="samPreviewStatus" role="status" class="muted"></div>
             </div>
             <div id="samText">
               <div class="setting-group">

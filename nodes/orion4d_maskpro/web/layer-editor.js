@@ -157,7 +157,20 @@
       doc.active.opacity = +$('layerOpacity').value; $('layerOpacityValue').textContent = `${doc.active.opacity}%`; hooks.refresh();
     });
     $('layerOpacity').addEventListener('change', () => { settingHistory = false; changed(); });
+    // Build the same pixels for a temporary SAM preview and its eventual commit.
+    function prepareMask(buffer, keep) {
+      const layer = doc.active;
+      const allowed = layer.protectTransparency && protectionPixels(layer);
+      if (!keep && !allowed) return buffer;
+      const result = new Uint8ClampedArray(buffer.length);
+      for (let i=0; i<result.length; i++) {
+        if (allowed && !allowed[i]) continue;
+        result[i] = keep ? Math.max(buffer[i], layer.pixels[i]) : buffer[i];
+      }
+      return result;
+    }
     function pixelSurface(layer, preview) {
+      if (preview?.canvas) return preview;
       if (cache.has(layer.id) && !preview) return cache.get(layer.id);
       const c = document.createElement('canvas'); c.width = doc.width; c.height = doc.height;
       const ctx = c.getContext('2d'), image = ctx.createImageData(c.width,c.height);
@@ -683,7 +696,7 @@
     function load(state) {reset();doc.load(state);cache.clear();bindActive();renderList();hooks.refresh();}
     window.addEventListener('maskpro:language',()=>{renderList();hooks.refresh();});
     bindActive();renderList();
-    return {doc,render,composite,startVector,moveVector,endVector,key,toolChanged,restore,load,modifiers:e=>{if(lastPointer)updateHover(e,lastPointer.x,lastPointer.y);},
+    return {doc,render,composite,prepareMask,startVector,moveVector,endVector,key,toolChanged,restore,load,modifiers:e=>{if(lastPointer)updateHover(e,lastPointer.x,lastPointer.y);},
       snapshot:()=>doc.snapshot(),serialize:()=>doc.serialize(),
       pixelEditable:()=>{if(writable('pixel'))return true;status('Sélectionnez un calque pixels visible pour cet outil.');return false;},
       invalidatePixels:()=>{if(doc.active?.type==='pixel')cache.delete(doc.active.id);transform.reset();view.invalidate();},

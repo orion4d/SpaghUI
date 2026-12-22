@@ -87,6 +87,9 @@ Include|Inclure|Einschließen|Incluir|Includi
 Exclude|Exclure|Ausschließen|Excluir|Escludi
 Undo last|Annuler le dernier|Letzte zurück|Deshacer último|Annulla ultimo
 Clear guides|Effacer les repères|Markierungen löschen|Borrar guías|Cancella guide
+Auto preview|Aperçu automatique|Automatische Vorschau|Vista previa automática|Anteprima automatica
+Updating preview…|Calcul de l’aperçu…|Vorschau wird aktualisiert…|Actualizando vista previa…|Aggiornamento anteprima…
+Preview · {0} object(s). Apply to keep the mask.|Aperçu · {0} objet(s). Cliquez sur Appliquer pour conserver le masque.|Vorschau · {0} Objekt(e). Mit Anwenden die Maske übernehmen.|Vista previa · {0} objeto(s). Pulsa Aplicar para conservar la máscara.|Anteprima · {0} oggetto/i. Premi Applica per conservare la maschera.
 Refine selection|Affiner la sélection|Auswahl verfeinern|Afinar selección|Affina selezione
 Right-click to exclude. Shift-drag for a box.|Clic droit pour exclure. Maj + glisser pour tracer un rectangle.|Rechtsklick zum Ausschließen. Umschalt + Ziehen für ein Rechteck.|Clic derecho para excluir. Mayús + arrastrar para dibujar un rectángulo.|Clic destro per escludere. Maiusc + trascina per un rettangolo.
 Choose a SAM 3.1 Multiplex .safetensors file.|Choisissez un fichier SAM 3.1 Multiplex .safetensors.|SAM 3.1 Multiplex .safetensors auswählen.|Elige un archivo SAM 3.1 Multiplex .safetensors.|Scegli un file SAM 3.1 Multiplex .safetensors.

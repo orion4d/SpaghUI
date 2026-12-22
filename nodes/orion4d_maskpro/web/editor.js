@@ -66,12 +66,13 @@ import { loadInputs, paintBuffer, loadImage } from "./images.js";
   let originalBackgroundImage = null;
   let strokeBuffer = null;
   let layerEditor = null, aiBusy = true;
-  const samSelection=createSamSelection(canOv,()=>forceTool("sam"),msg=>message(aiStatus,msg));
+  let samPreview=null, previewTimer=null, previewRevision=0;
+  const samSelection=createSamSelection(canOv,()=>forceTool("sam"),msg=>message(aiStatus,msg),scheduleSamPreview);
   // history
   const undoStack=[], redoStack=[], MAX_HIST=50;
   const snapshot=()=>layerEditor ? layerEditor.snapshot() : new Uint8ClampedArray(alphaBuf);
   const restore=state=>{ if(layerEditor) layerEditor.restore(state); else alphaBuf.set(state); refreshOverlay(); };
-  const pushHistory=()=>{ if(!alphaBuf) return; undoStack.push(snapshot()); if(undoStack.length>MAX_HIST) undoStack.shift(); redoStack.length=0; };
+  const pushHistory=()=>{ if(!alphaBuf) return; discardSamPreview(); undoStack.push(snapshot()); if(undoStack.length>MAX_HIST) undoStack.shift(); redoStack.length=0; };
   const undo=()=>{ if(!undoStack.length || drawing || aiBusy || layerEditor?.busy()) return; redoStack.push(snapshot()); restore(undoStack.pop()); };
   const redo=()=>{ if(!redoStack.length || drawing || aiBusy || layerEditor?.busy()) return; undoStack.push(snapshot()); restore(redoStack.pop()); };
   const pixelEditable=()=>!aiBusy && (!layerEditor || layerEditor.pixelEditable());
@@ -247,7 +248,7 @@ import { loadInputs, paintBuffer, loadImage } from "./images.js";
     const isMaskOnly = maskOnlyEl.checked;
     drawSelectionPreview();
     if (layerEditor) {
-      layerEditor.render(isMaskOnly,zoom,strokeBuffer ? {buffer:strokeBuffer,erase:ERASE} : null);
+      layerEditor.render(isMaskOnly,zoom,strokeBuffer ? {buffer:strokeBuffer,erase:ERASE} : samPreview);
       drawBrushGhost();
       return;
     }
@@ -328,9 +329,11 @@ import { loadInputs, paintBuffer, loadImage } from "./images.js";
       aiModelFile.add(new Option(translate("No model found"),""));
       message(aiStatus,useSam()?"Choose a SAM 3.1 Multiplex .safetensors file.":"No model found");
     }else message(aiStatus,"Models ready · {0}",models.length);
+    if(isInteractive()) scheduleSamPreview();
   }
 
   async function populateAIModels(){
+    discardSamPreview();
     const request=++modelRequest;
     $("samSettings").hidden=!useSam();
     $("samInteractive").hidden=!isInteractive();
@@ -370,14 +373,14 @@ import { loadInputs, paintBuffer, loadImage } from "./images.js";
     }
   };
 
-  function samSettings(path){
+  function samSettings(path,silent=false){
     for(const input of $("samSettings").querySelectorAll("input[required]")){
-      if(!input.closest("[hidden]") && !input.reportValidity()) return null;
+      if(!input.closest("[hidden]") && !(silent?input.validity.valid:input.reportValidity())) return null;
     }
     const common={path,device:$("samDevice").value,expand:$("samExpand").valueAsNumber,
       feather:$("samFeather").valueAsNumber,invert:$("samInvert").checked};
     if(isInteractive()){
-      const selection=samSelection.value();
+      const selection=samSelection.value(silent);
       return selection?{...common,selection,refine:$("samRefine").checked}:null;
     }
     const prompt=$("samPrompt").value.trim();
@@ -417,9 +420,12 @@ import { loadInputs, paintBuffer, loadImage } from "./images.js";
   function forceTool(name) {
     if(drawing || panning || aiBusy || layerEditor?.busy()) return;
     if(name==='transform' && tool!==name)beforeTransform=tool;
-    if(name!==tool)layerEditor?.toolChanged(name);
+    const switching=name!==tool;
+    if(switching) layerEditor?.toolChanged(name);
     tool = name;
     samSelection.setActive(tool==="sam");
+    if(switching && tool==="sam") scheduleSamPreview();
+    else if(switching) discardSamPreview();
     window.MaskProLayout.setTool(tool);
     center.classList.toggle('is-hand',hHeld || tool==='hand');
     message(statusEl,'');
@@ -788,10 +794,102 @@ import { loadInputs, paintBuffer, loadImage } from "./images.js";
   aiModelFile.addEventListener("change",()=>{
     chosenModels.set(engineKey(),aiModelFile.value);
     showModelLocation();
+    if(isInteractive()) scheduleSamPreview();
   });
   $("samPrompt").addEventListener("keydown",event=>{
     if(event.key==="Enter" && !event.isComposing){event.preventDefault();aiApply.click();}
   });
+  // The source is immutable for the lifetime of this editor session.
+  let sourcePNG=null, activeCutout=null;
+  async function requestCutout({url,settings}){
+    if(!originalBackgroundImage) throw new Error("Connect an image to use AI cutout.");
+    if(!sourcePNG){
+      const input=document.createElement("canvas");
+      input.width=W; input.height=H;
+      input.getContext("2d").drawImage(originalBackgroundImage,0,0);
+      sourcePNG=await new Promise(resolve=>input.toBlob(resolve,"image/png"));
+      if(!sourcePNG) throw new Error("PNG encoding failed");
+    }
+    const headers=settings?{"X-MaskPro-Settings":encodeURIComponent(JSON.stringify(settings))}:{};
+    const response=await fetch(url,{method:"POST",headers,body:sourcePNG});
+    if(!response.ok){
+      const error=await response.json().catch(()=>({}));
+      throw new Error(error.error || "HTTP "+response.status);
+    }
+    const resultURL=URL.createObjectURL(await response.blob());
+    try{
+      const image=await loadImage(resultURL);
+      if(image.naturalWidth!==W || image.naturalHeight!==H) throw new Error("Invalid mask size.");
+      return {buffer:paintBuffer(image,true,W,H),count:response.headers.get("X-SAM-Count")};
+    }finally{URL.revokeObjectURL(resultURL);}
+  }
+
+  function cutoutJob(model,settings){
+    const url=settings?"/api/maskpro/sam31"+(isInteractive()?"/interactive":""):
+      "/api/maskpro/cutout?model="+encodeURIComponent(model);
+    return {url,settings,key:JSON.stringify([url,settings])};
+  }
+
+  // Aborting a fetch does not release the server's GPU lock. Wait for the
+  // current request, skip superseded edits and let Apply join a matching job.
+  async function runCutout(job,revision){
+    if(activeCutout){
+      if(activeCutout.key===job.key) return activeCutout.promise;
+      await activeCutout.promise.catch(()=>{});
+      if(revision!==undefined && revision!==previewRevision) return null;
+    }
+    const promise=requestCutout(job);
+    activeCutout={key:job.key,promise};
+    try{return await promise;}
+    finally{activeCutout=null;}
+  }
+
+  function discardSamPreview(){
+    ++previewRevision;
+    clearTimeout(previewTimer);
+    const redraw=!!samPreview;
+    samPreview=null;
+    message($("samPreviewStatus"),"");
+    if(redraw) refreshOverlay();
+  }
+
+  function displaySamPreview(job,result){
+    const buffer=layerEditor.prepareMask(result.buffer,aiKeepCurrentMask.checked);
+    samPreview={key:job.key,result,canvas:maskCanvas(buffer)};
+    refreshOverlay();
+    message($("samPreviewStatus"),"Preview · {0} object(s). Apply to keep the mask.",result.count);
+  }
+
+  function scheduleSamPreview(){
+    const previous=samPreview;
+    discardSamPreview();
+    if(tool!=="sam" || !isInteractive() || !$("samAuto").checked || aiBusy || !aiModelFile.value) return;
+    const settings=samSettings(aiModelFile.value,true);
+    if(!settings || !pixelEditable()) return;
+    const job=cutoutJob(aiModelFile.value,settings);
+    if(previous?.key===job.key){
+      displaySamPreview(job,previous.result);
+      return;
+    }
+    const revision=previewRevision;
+    message($("samPreviewStatus"),"Updating preview…");
+    previewTimer=setTimeout(async()=>{
+      try{
+        const result=await runCutout(job,revision);
+        if(revision===previewRevision) displaySamPreview(job,result);
+      }catch(err){
+        if(revision===previewRevision) message($("samPreviewStatus"),String(err?.message||err));
+      }
+    },180);
+  }
+
+  $("samSettings").addEventListener("input",()=>{
+    if(isInteractive()) scheduleSamPreview();
+  });
+  aiKeepCurrentMask.addEventListener("change",()=>{
+    if(isInteractive()) scheduleSamPreview();
+  });
+
   aiApply.addEventListener("click",async ()=>{
     if(!pixelEditable()) return;
     const sam=useSam(), model=aiModelFile.value;
@@ -801,6 +899,9 @@ import { loadInputs, paintBuffer, loadImage } from "./images.js";
     }
     const settings=sam?samSettings(model):null;
     if(sam && !settings) return;
+    const job=cutoutJob(model,settings);
+    const ready=samPreview?.key===job.key?samPreview.result:null;
+    discardSamPreview();
     aiBusy=true;
     $("aiControls").disabled=true;
     aiToggle.disabled=true;
@@ -809,34 +910,16 @@ import { loadInputs, paintBuffer, loadImage } from "./images.js";
       message(aiStatus,msg,...args);
     };
     try{
-      if(!originalBackgroundImage) throw new Error("Connect an image to use AI cutout.");
       const keepCurrentMask=aiKeepCurrentMask.checked;
       const label=sam?"SAM 3.1":aiModelFile.selectedOptions[0].textContent;
       report(translate("AI cutout in progress")+" · "+label);
-      const input=document.createElement("canvas");
-      input.width=W; input.height=H;
-      input.getContext("2d").drawImage(originalBackgroundImage,0,0);
-      const blob=await new Promise(resolve=>input.toBlob(resolve,"image/png"));
-      if(!blob) throw new Error("PNG encoding failed");
-      const url=sam?"/api/maskpro/sam31"+(isInteractive()?"/interactive":""):"/api/maskpro/cutout?model="+encodeURIComponent(model);
-      const headers=sam?{"X-MaskPro-Settings":encodeURIComponent(JSON.stringify(settings))}:{};
-      const response=await fetch(url,{method:"POST",headers,body:blob});
-      if(!response.ok){
-        const error=await response.json().catch(()=>({}));
-        throw new Error(error.error || label+" · HTTP "+response.status);
-      }
-      const resultURL=URL.createObjectURL(await response.blob());
-      try{
-        const image=await loadImage(resultURL);
-        if(image.naturalWidth!==W || image.naturalHeight!==H) throw new Error("Invalid mask size.");
-        const result=paintBuffer(image,true,W,H);
-        pushHistory();
-        if(keepCurrentMask) for(let i=0;i<result.length;i++) result[i]=Math.max(result[i],alphaBuf[i]);
-        alphaBuf.set(result);
-        layerEditor.invalidatePixels();
-        refreshOverlay();
-      }finally{URL.revokeObjectURL(resultURL);}
-      if(sam) report("SAM 3.1 · Objects found · {0}",response.headers.get("X-SAM-Count"));
+      const result=ready || await runCutout(job);
+      const buffer=layerEditor.prepareMask(result.buffer,keepCurrentMask);
+      pushHistory();
+      alphaBuf.set(buffer);
+      layerEditor.invalidatePixels();
+      refreshOverlay();
+      if(sam) report("SAM 3.1 · Objects found · {0}",result.count);
       else report(translate("AI cutout complete")+" · "+label+(keepCurrentMask?" · "+translate("Merge with current mask"):""));
     }catch(err){
       report(String(err?.message||err));
@@ -892,7 +975,7 @@ import { loadInputs, paintBuffer, loadImage } from "./images.js";
       currentSelection=new Uint8ClampedArray(W*H);
       layerEditor = window.createMaskProLayerEditor({
         width:W,height:H,initial:alphaBuf,
-        activeChanged:buffer=>{alphaBuf=buffer;strokeBuffer=null;currentSelection.fill(0);hasActiveSelection=false;outline.setMask(null);window.MaskProLayout.selection(false);polyActive=false;polyPts.length=0;},
+        activeChanged:buffer=>{discardSamPreview();alphaBuf=buffer;strokeBuffer=null;currentSelection.fill(0);hasActiveSelection=false;outline.setMask(null);window.MaskProLayout.selection(false);polyActive=false;polyPts.length=0;},
         history:pushHistory,refresh:refreshOverlay,tool:forceTool,currentTool:()=>tool,zoom:()=>zoom,busy:()=>drawing||aiBusy||layerEditor?.transforming()
       });
       let warning;
