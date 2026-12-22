@@ -12,7 +12,7 @@ from torch import nn
 
 from .layers import PackedAttention, FeedForward, load_projection, interpolate_curve, token_spans
 from .packing import video_to_rows, audio_to_rows, rows_to_video, rows_to_audio
-from .stack import load_stack
+from .stack import StackInput, load_stack
 from .guides import VISUAL_GUIDE_TIME, Keyframe, keyframe_positions
 from .references import image_reference_positions
 
@@ -157,8 +157,12 @@ class H3TargetDiT(nn.Module):
             offset+=count
         ids[nt+ng:nt+ng+na] = 11 if audio_held else 5
         ids[nt+ng+na:] = 0
-        hidden = self.stack(rows,times,ids,angles,check=check,progress=progress)
-        del rows,ids,angles
+        # Block 0 produces a new stream. Let the stack release the original
+        # as soon as it replaces it, before the next block enters DynamicVRAM.
+        stack_input = StackInput(rows)
+        del rows
+        hidden = self.stack(stack_input,times,ids,angles,check=check,progress=progress)
+        del ids,angles
         check()
         mod = self.final_mod(interpolate_curve(self.stack.time_table,times[:2])).reshape(2,2,self.config.hidden)
         def output(segment, index, head):
