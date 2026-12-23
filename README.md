@@ -1,4 +1,4 @@
-# SpaghUI · 0.1.7
+# SpaghUI · 0.1.8 - Dev
 
 <img width="2536" height="1300" alt="image" src="https://github.com/user-attachments/assets/e92cda1c-8145-4840-b02e-17090445ad7e" />
 
@@ -7,6 +7,9 @@ JavaScript interface runs in your browser, and the Python server executes
 workflows locally. TensorRT is optional.
 
 [Install on Windows](#install-on-windows) · [Install on Linux](#install-on-linux) · [Try an upscale workflow](#using-pytorch-upscale-models) · [Set up MCP Live](docs/MCP.md) · [Releases](https://github.com/orion4d/SpaghUI/releases)
+
+## New in 0.1.8 Dev
+Native integration of ERNIE-Image Base and Turbo. Contributed by [@tritant](https://github.com/tritant)
 
 ## New in 0.1.7
 
