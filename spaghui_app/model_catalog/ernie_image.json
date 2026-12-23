@@ -1,0 +1,133 @@
+{
+  "id": "ernie_image",
+  "title": "ERNIE-Image",
+  "category": "Image",
+  "assets": [
+    {
+      "id": "ernie_base_int8",
+      "folder": "diffusion_models",
+      "file": "Ernie-Image-Base-int8-convrot.safetensors",
+      "source": "https://huggingface.co/milo01/ComfyUI-INT8_ConvRot",
+      "url": "https://huggingface.co/milo01/ComfyUI-INT8_ConvRot/resolve/809e5331dd89b3597e218141a579b44d61d5f768/Ernie-Image-Base-int8-convrot.safetensors",
+      "publisher": "milo01",
+      "license": "See publisher terms",
+      "sha256": "635b3e9c27d97fd74cb25596013b997ea1e2aae4e5844e4d0bacf673bf62c517",
+      "bytes": 8187809486,
+      "workflow_group": "ERNIE-Image Base"
+    },
+    {
+      "id": "ernie_base_bf16",
+      "folder": "diffusion_models",
+      "file": "ernie-image.safetensors",
+      "source": "https://huggingface.co/Comfy-Org/ERNIE-Image",
+      "url": "https://huggingface.co/Comfy-Org/ERNIE-Image/resolve/50509a88bc4fb9e89583a98605f4c81dc221eb8c/diffusion_models/ernie-image.safetensors",
+      "publisher": "Comfy-Org",
+      "license": "See publisher terms",
+      "sha256": "94a35abaa0899cccc34d2e37310abf74a0a714256526117bba782c7eb4eb91c7",
+      "bytes": 16067025480,
+      "workflow_group": "ERNIE-Image Base"
+    },
+    {
+      "id": "ernie_turbo_bf16",
+      "folder": "diffusion_models",
+      "file": "ernie-image-turbo.safetensors",
+      "source": "https://huggingface.co/Comfy-Org/ERNIE-Image",
+      "url": "https://huggingface.co/Comfy-Org/ERNIE-Image/resolve/50509a88bc4fb9e89583a98605f4c81dc221eb8c/diffusion_models/ernie-image-turbo.safetensors",
+      "publisher": "Comfy-Org",
+      "license": "See publisher terms",
+      "sha256": "741a4cc0467d4b9f04490d7faa9a5869ff4aa97eb2914927a1df9abb070e8e52",
+      "bytes": 16067025480,
+      "workflow_group": "ERNIE-Image Turbo"
+    },
+    {
+      "id": "ernie_ministral",
+      "folder": "text_encoders",
+      "file": "ministral-3-3b.safetensors",
+      "source": "https://huggingface.co/Comfy-Org/ERNIE-Image",
+      "url": "https://huggingface.co/Comfy-Org/ERNIE-Image/resolve/50509a88bc4fb9e89583a98605f4c81dc221eb8c/text_encoders/ministral-3-3b.safetensors",
+      "publisher": "Comfy-Org",
+      "license": "See publisher terms",
+      "sha256": "49a750a128863854eac7d85e1a277a7b44bf6ec3646405b84686dfeeca3708ca",
+      "bytes": 7717637511,
+      "workflow_group": "ERNIE-Image Ministral"
+    },
+    {
+      "id": "ernie_ministral_int8",
+      "folder": "text_encoders",
+      "file": "ministral-3-3b_int8_convrot.safetensors",
+      "source": "https://huggingface.co/mikeprass/ernie-image-turbo",
+      "url": "https://huggingface.co/mikeprass/ernie-image-turbo/resolve/67a37e55287e53f426e162dc92684eda90bad83a/ministral-3-3b_int8_convrot.safetensors",
+      "publisher": "mikeprass",
+      "license": "See publisher terms",
+      "sha256": "4b4b4c2ba1f68dd31770d57516c774cfd88ae2a46617b89641a3e3ea4445ec9b",
+      "bytes": 4293377103,
+      "workflow_group": "ERNIE-Image Ministral"
+    },
+    {
+      "id": "ernie_enhancer",
+      "folder": "text_encoders",
+      "file": "ernie-image-prompt-enhancer.safetensors",
+      "source": "https://huggingface.co/Comfy-Org/ERNIE-Image",
+      "url": "https://huggingface.co/Comfy-Org/ERNIE-Image/resolve/50509a88bc4fb9e89583a98605f4c81dc221eb8c/text_encoders/ernie-image-prompt-enhancer.safetensors",
+      "publisher": "Comfy-Org",
+      "license": "See publisher terms",
+      "sha256": "e823e002626858be92e6600609f72fde33c5f21d3c6574721ce9f41bf1c50771",
+      "bytes": 6877439999,
+      "workflow_group": "ERNIE-Image Prompt Enhancer"
+    },
+    {
+      "id": "fluxvae",
+      "folder": "vae",
+      "file": "flux2-vae.safetensors",
+      "source": "https://huggingface.co/Comfy-Org/Flux-2-Dev",
+      "url": "https://huggingface.co/Comfy-Org/Flux-2-Dev/resolve/9630c1b4b6e690497ae0c19bb6b1b35d4ebedcb7/split_files/vae/flux2-vae.safetensors",
+      "license": "See publisher terms",
+      "bytes": 336213556,
+      "sha256": "d64f3a68e1cc4f9f4e29b6e0da38a0204fe9a49f2d4053f0ec1fa1ca02f9c4b5",
+      "publisher": "Comfy-Org"
+    }
+  ],
+  "bundles": [
+    {
+      "id": "ernie_base_int8_bundle",
+      "title": "Base · INT8 ConvRot",
+      "assets": [
+        "ernie_base_int8",
+        "ernie_ministral",
+        "fluxvae"
+      ]
+    },
+    {
+      "id": "ernie_base_bf16_bundle",
+      "title": "Base · BF16",
+      "assets": [
+        "ernie_base_bf16",
+        "ernie_ministral",
+        "fluxvae"
+      ]
+    },
+    {
+      "id": "ernie_turbo_bf16_bundle",
+      "title": "Turbo · BF16",
+      "assets": [
+        "ernie_turbo_bf16",
+        "ernie_ministral",
+        "fluxvae"
+      ]
+    },
+    {
+      "id": "ernie_ministral_int8_bundle",
+      "title": "Ministral 3B · INT8 ConvRot",
+      "assets": [
+        "ernie_ministral_int8"
+      ]
+    },
+    {
+      "id": "ernie_enhancer_bundle",
+      "title": "Prompt Enhancer · Optional",
+      "assets": [
+        "ernie_enhancer"
+      ]
+    }
+  ]
+}
