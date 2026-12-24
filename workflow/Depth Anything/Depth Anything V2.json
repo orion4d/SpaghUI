@@ -6,56 +6,55 @@
       "type": "source",
       "x": 20,
       "y": 244,
-      "width": 360,
       "params": {
         "asset": "demo"
       },
-      "inputs": {}
+      "inputs": {},
+      "width": 360
     },
     {
       "id": "depth",
       "type": "depth_anything_v2",
       "x": 450,
       "y": 132,
-      "width": 510,
       "params": {
-        "path": "controlnet_aux/depth_anything_v2_small.safetensors",
+        "path": "depth_anything/v2/depth_anything_v2_small.safetensors",
         "resolution": "518",
         "device": "auto",
-        "invert_depth": false,
-        "mask_min": 15,
-        "mask_max": 100,
-        "softness": 5,
-        "invert_mask": false,
-        "mask_mode": "auto",
         "depth_black": 0,
         "depth_white": 100,
         "depth_gamma": 1,
-        "depth_edges": 0
+        "depth_edges": 0,
+        "invert_depth": false,
+        "mask_mode": "auto",
+        "mask_min": 15,
+        "mask_max": 100,
+        "softness": 5,
+        "invert_mask": false
       },
       "inputs": {
         "image": "source"
-      }
+      },
+      "width": 510
     },
     {
       "id": "depthpreview",
       "type": "output",
       "x": 1100,
       "y": 0,
-      "width": 440,
       "params": {},
       "inputs": {
         "image": "depth"
       },
-      "height": 306,
-      "title": "Relative depth"
+      "title": "Relative depth",
+      "width": 440,
+      "height": 306
     },
     {
       "id": "maskpreview",
       "type": "output",
       "x": 1100,
       "y": 343,
-      "width": 440,
       "params": {},
       "inputs": {
         "image": {
@@ -63,15 +62,15 @@
           "port": "mask"
         }
       },
-      "height": 306,
-      "title": "Depth mask"
+      "title": "Depth mask",
+      "width": 440,
+      "height": 306
     },
     {
       "id": "cutoutpreview",
       "type": "output",
       "x": 1100,
       "y": 686,
-      "width": 440,
       "params": {},
       "inputs": {
         "image": {
@@ -79,9 +78,24 @@
           "port": "cutout"
         }
       },
-      "height": 306,
-      "title": "Transparent cutout"
+      "title": "Transparent cutout",
+      "width": 440,
+      "height": 306
+    },
+    {
+      "id": "cfe9a1c1-c40d-4c38-841d-019d24e5159c",
+      "type": "note",
+      "x": 444,
+      "y": 856,
+      "params": {
+        "note": "Missing weights? Choose Download in Models → Current workflow.\nFor another variant, use Apply to workflow once installed.\n\nManual download\nhttps://huggingface.co/depth-anything/Depth-Anything-V2-Small-hf",
+        "markdown": false
+      },
+      "inputs": {},
+      "width": 471,
+      "height": 178
     }
   ],
-  "groups": []
+  "groups": [],
+  "cacheId": "c8a026fa0be5c0dfc3ea04f01bb39c145081d192bc593c6b36a44b773292804b"
 }

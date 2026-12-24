@@ -1,4 +1,4 @@
-"""Bounded-memory, offline Video Depth Anything Small inference."""
+"""Bounded-memory, offline Video Depth Anything inference."""
 
 from itertools import chain, islice
 
@@ -6,9 +6,9 @@ import cv2
 import numpy as np
 import torch
 from safetensors import SafetensorError
-from safetensors.torch import load_file
 
-from .temporal_model import VideoDepthSmall, WINDOW
+from .checkpoints import read_state, width_of
+from .temporal_model import VideoDepth, WINDOW
 
 
 # At every boundary the model sees the global and local reference images
@@ -22,16 +22,14 @@ _STD = np.array([0.229, 0.224, 0.225], dtype=np.float32)
 
 
 def _load(path, device):
-    with torch.device("meta"):
-        model = VideoDepthSmall()
     try:
-        if path.suffix.lower() == ".safetensors":
-            state = load_file(str(path), device="cpu")
-        else:
-            state = torch.load(path, map_location="cpu", weights_only=True)
+        state = read_state(path)
+        width = width_of(state, "pretrained.cls_token", "Video Depth Anything", (384, 768, 1024))
+        with torch.device("meta"):
+            model = VideoDepth(width)
         model.load_state_dict(state, strict=True, assign=True)
     except (RuntimeError, TypeError, SafetensorError) as exc:
-        raise ValueError(f"Select the Video Depth Anything Small checkpoint in Models instead of {path.name}.") from exc
+        raise ValueError(f"Expected Video Depth Anything ViT-S, B or L weights in {path.name}.") from exc
     return model.eval().to(device=device, dtype=torch.float32)
 
 

@@ -1,4 +1,4 @@
-"""Inference network for the original Video Depth Anything Small checkpoint.
+"""Inference network for the original Video Depth Anything checkpoints.
 
 Chen et al., CVPR 2025, https://github.com/DepthAnything/Video-Depth-Anything
 The module tree follows the published state dictionary so all tensors, including
@@ -9,9 +9,9 @@ import torch
 from torch import nn
 from torch.nn import functional as F
 
+from .backbone import Encoder, Head, VARIANTS
 
 WINDOW = 32
-CHANNELS = (48, 96, 192, 384)
 
 
 def _group(**fields):
@@ -25,58 +25,6 @@ def _group(**fields):
 def _attention(q, k, v, heads):
     parts = (x.unflatten(-1, (heads, -1)).transpose(1, 2) for x in (q, k, v))
     return F.scaled_dot_product_attention(*parts).transpose(1, 2).flatten(2)
-
-
-class _ImageBlock(nn.Module):
-    def __init__(self):
-        super().__init__()
-        self.norm1 = nn.LayerNorm(384, eps=1e-6)
-        self.attn = _group(qkv=nn.Linear(384, 1152), proj=nn.Linear(384, 384))
-        self.ls1 = _group(gamma=nn.Parameter(torch.ones(384)))
-        self.norm2 = nn.LayerNorm(384, eps=1e-6)
-        self.mlp = _group(fc1=nn.Linear(384, 1536), fc2=nn.Linear(1536, 384))
-        self.ls2 = _group(gamma=nn.Parameter(torch.ones(384)))
-
-    def forward(self, x):
-        q, k, v = self.attn.qkv(self.norm1(x)).chunk(3, dim=-1)
-        x = x + self.ls1.gamma * self.attn.proj(_attention(q, k, v, 6))
-        hidden = F.gelu(self.mlp.fc1(self.norm2(x)))
-        return x + self.ls2.gamma * self.mlp.fc2(hidden)
-
-
-class _DinoSmall(nn.Module):
-    def __init__(self):
-        super().__init__()
-        self.patch_embed = _group(proj=nn.Conv2d(3, 384, 14, stride=14))
-        self.cls_token = nn.Parameter(torch.zeros(1, 1, 384))
-        self.mask_token = nn.Parameter(torch.zeros(1, 384))
-        self.pos_embed = nn.Parameter(torch.zeros(1, 1 + 37 * 37, 384))
-        self.blocks = nn.ModuleList(_ImageBlock() for _ in range(12))
-        self.norm = nn.LayerNorm(384, eps=1e-6)
-
-    def _positions(self, height, width):
-        if (height, width) == (37, 37):
-            return self.pos_embed
-        grid = self.pos_embed[:, 1:].transpose(1, 2).reshape(1, 384, 37, 37)
-        # Match the DINOv2 non-register model's sampling offset.
-        grid = F.interpolate(
-            grid, scale_factor=((height + 0.1) / 37, (width + 0.1) / 37),
-            mode="bicubic", align_corners=False,
-        )
-        return torch.cat((self.pos_embed[:, :1], grid.flatten(2).transpose(1, 2)), dim=1)
-
-    def forward(self, images, check):
-        patches = self.patch_embed.proj(images)
-        n, _, h, w = patches.shape
-        tokens = torch.cat((self.cls_token.expand(n, -1, -1), patches.flatten(2).transpose(1, 2)), dim=1)
-        tokens = tokens + self._positions(h, w)
-        taps = []
-        for i, block in enumerate(self.blocks):
-            check()
-            tokens = block(tokens)
-            if i in (2, 5, 8, 11):
-                taps.append(self.norm(tokens[:, 1:]).transpose(1, 2).reshape(n, 384, h, w))
-        return taps
 
 
 class _TimeAttention(nn.Module):
@@ -141,50 +89,12 @@ class _Motion(nn.Module):
         return maps + output.permute(1, 2, 0).reshape_as(maps)
 
 
-class _Residual(nn.Module):
-    def __init__(self):
-        super().__init__()
-        self.conv1 = nn.Conv2d(64, 64, 3, padding=1)
-        self.conv2 = nn.Conv2d(64, 64, 3, padding=1)
-
-    def forward(self, x):
-        return x + self.conv2(F.relu(self.conv1(F.relu(x))))
-
-
-class _Fusion(nn.Module):
-    def __init__(self):
-        super().__init__()
-        self.resConfUnit1 = _Residual()
-        self.resConfUnit2 = _Residual()
-        self.out_conv = nn.Conv2d(64, 64, 1)
-
-    def forward(self, x, size, skip=None):
-        if skip is not None:
-            x = x + self.resConfUnit1(skip)
-        x = F.interpolate(self.resConfUnit2(x), size=size, mode="bilinear", align_corners=True)
-        return self.out_conv(x)
-
-
-class _DepthHead(nn.Module):
-    def __init__(self):
-        super().__init__()
-        self.projects = nn.ModuleList(nn.Conv2d(384, c, 1) for c in CHANNELS)
-        self.resize_layers = nn.ModuleList([
-            nn.ConvTranspose2d(48, 48, 4, stride=4),
-            nn.ConvTranspose2d(96, 96, 2, stride=2),
-            nn.Identity(),
-            nn.Conv2d(384, 384, 3, stride=2, padding=1),
-        ])
-        self.motion_modules = nn.ModuleList(_Motion(c) for c in (192, 384, 64, 64))
-        self.scratch = _group(
-            output_conv1=nn.Conv2d(64, 32, 3, padding=1),
-            output_conv2=nn.Sequential(
-                nn.Conv2d(32, 32, 3, padding=1), nn.ReLU(), nn.Conv2d(32, 1, 1), nn.ReLU(),
-            ),
-        )
-        for i, c in enumerate(CHANNELS, 1):
-            setattr(self.scratch, f"layer{i}_rn", nn.Conv2d(c, 64, 3, padding=1, bias=False))
-            setattr(self.scratch, f"refinenet{i}", _Fusion())
+class _DepthHead(Head):
+    def __init__(self, width):
+        super().__init__(width)
+        _, channels, fusion = VARIANTS[width]
+        self.motion_modules = nn.ModuleList(_Motion(c) for c in (*channels[2:], fusion, fusion))
+        self.scratch.output_conv2.append(nn.ReLU())
 
     def forward(self, features, check, count):
         fine, medium, coarse, deep = features
@@ -212,11 +122,11 @@ class _DepthHead(nn.Module):
         return depth
 
 
-class VideoDepthSmall(nn.Module):
-    def __init__(self):
+class VideoDepth(nn.Module):
+    def __init__(self, width):
         super().__init__()
-        self.pretrained = _DinoSmall()
-        self.head = _DepthHead()
+        self.pretrained = Encoder(width)
+        self.head = _DepthHead(width)
 
     def encode(self, images, check):
         maps = self.pretrained(images, check)

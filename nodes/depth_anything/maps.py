@@ -5,14 +5,15 @@ from PIL import ImageOps
 
 def weights(path):
     from model_paths import resolve_model
+    from .checkpoints import SUFFIXES
 
     if not path.strip():
-        raise ValueError("Select Depth Anything weights in Models.")
+        raise ValueError("Use Browse to choose local Depth Anything weights.")
     file = resolve_model("diffusion_models", path.strip())
     if not file.is_file():
-        raise ValueError(f"Missing {file.name}. Download the Small model in Models → Depth Anything.")
-    if file.suffix.lower() != ".safetensors":
-        raise ValueError("Choose compatible Depth Anything Small weights from Models.")
+        raise ValueError(f"Missing {file.name}. Use Browse to choose local weights.")
+    if file.suffix.lower() not in SUFFIXES:
+        raise ValueError("Choose Depth Anything .safetensors, .pth or .pt weights.")
     return file
 
 

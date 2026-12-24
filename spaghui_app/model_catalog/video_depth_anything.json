@@ -6,7 +6,7 @@
     {
       "id": "video_depth_anything_small",
       "folder": "diffusion_models",
-      "file": "depth_anything/video_depth_anything_vits.safetensors",
+      "file": "depth_anything/video/video_depth_anything_vits.safetensors",
       "format": "Video Depth Anything Small · ViT-S",
       "source": "https://huggingface.co/AEmotionStudio/Video-Depth-Anything-Small",
       "url": "https://huggingface.co/AEmotionStudio/Video-Depth-Anything-Small/resolve/50aafe6478a8932fd1380df4847feb009962afad/video_depth_anything_vits.safetensors",
@@ -17,7 +17,37 @@
       "note": "Temporal relative depth. SafeTensors conversion of depth-anything/Video-Depth-Anything-Small, with identical weights.",
       "suggest_for": [
         "depth_anything/video_depth_anything_vits.pth"
-      ]
+      ],
+      "aliases": [
+        "depth_anything/video_depth_anything_vits.safetensors"
+      ],
+      "workflow_group": "Video Depth Anything"
+    },
+    {
+      "id": "video_depth_anything_vitb",
+      "folder": "diffusion_models",
+      "file": "depth_anything/video/video_depth_anything_vitb.safetensors",
+      "format": "Video Depth Anything · Base",
+      "workflow_group": "Video Depth Anything",
+      "source": "https://huggingface.co/AEmotionStudio/Video-Depth-Anything-Base",
+      "url": "https://huggingface.co/AEmotionStudio/Video-Depth-Anything-Base/resolve/0518863ae2941472256c16f4ea32be0d03f16fa2/video_depth_anything_vitb.safetensors",
+      "publisher": "AEmotionStudio",
+      "license": "Upstream weights · CC BY-NC 4.0",
+      "bytes": 458168252,
+      "sha256": "31c29625fb3afd6a425583a6741294b45f92d4ce40f32e689daa62911a197ef6"
+    },
+    {
+      "id": "video_depth_anything_vitl",
+      "folder": "diffusion_models",
+      "file": "depth_anything/video/video_depth_anything_vitl.safetensors",
+      "format": "Video Depth Anything · Large",
+      "workflow_group": "Video Depth Anything",
+      "source": "https://huggingface.co/AEmotionStudio/Video-Depth-Anything-Large",
+      "url": "https://huggingface.co/AEmotionStudio/Video-Depth-Anything-Large/resolve/b6f61c4eceb3d260ee8f410a98f942c0324b754f/video_depth_anything_vitl.safetensors",
+      "publisher": "AEmotionStudio",
+      "license": "Upstream weights · CC BY-NC 4.0",
+      "bytes": 1538277428,
+      "sha256": "d3c9f03595ebcca00b37adce23717cbc831975f576c7d48b3566323a1c555152"
     }
   ],
   "bundles": [

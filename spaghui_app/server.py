@@ -255,6 +255,34 @@ def save_models_directory(kind, value):
         return backend_status()
 
 
+DEPTH_PICKERS = {
+    "depth_anything_v2": "Depth Anything V2",
+    "depth_anything_3": "Depth Anything 3",
+    "video_depth_anything": "Video Depth Anything",
+}
+
+
+def depth_weights(kind, pick):
+    from nodes.depth_anything.checkpoints import SUFFIXES, directories, listing, selection
+
+    if not isinstance(kind, str) or kind not in DEPTH_PICKERS:
+        raise ValueError("Invalid depth model family.")
+    saved = media_start(kind, None)
+    if not pick:
+        return {"models": listing(kind, saved)}
+    initial = saved or next((p for p in directories(kind) if p.is_dir()), None)
+    chosen, order = run_picker(initial or model_paths.preferred_directory("diffusion_models"),
+                               f"Choose {DEPTH_PICKERS[kind]} weights", "depth", SUFFIXES)
+    if not chosen:
+        return {"path": None}
+    file = Path(chosen)
+    if not file.is_file() or file.suffix.lower() not in SUFFIXES:
+        raise ValueError("Choose .safetensors, .pth or .pt weights.")
+    result = selection(file)
+    remember_media_directory(kind, file.parent, order)
+    return {"path": result}
+
+
 def media_directories():
     try:
         data = json.loads(MEDIA_DIRS.read_text(encoding="utf-8"))
@@ -262,7 +290,7 @@ def media_directories():
         return {}
     if not isinstance(data, dict):
         return {}
-    return {key: data[key] for key in ("image", "audio", "video")
+    return {key: data[key] for key in ("image", "audio", "video", *DEPTH_PICKERS)
             if isinstance(data.get(key), str) and data[key] and "\0" not in data[key]}
 
 
@@ -1919,6 +1947,13 @@ class Handler(BaseHTTPRequestHandler):
                             self.json(200, model_paths.save_settings(payload, COMPONENT_FOLDERS.values()))
                     finally:
                         RUN_LOCK.release()
+                return
+            if path in {"/api/depth-weights", "/api/depth-weights/pick"}:
+                if self.headers.get_content_type() != "application/json" or not 0 < length <= 1024:
+                    raise ValueError("Invalid depth weights request.")
+                payload = json.load(io.BytesIO(self.rfile.read(length)))
+                kind = payload.get("kind") if isinstance(payload, dict) else None
+                self.json(200, depth_weights(kind, path.endswith("/pick")))
                 return
             if path in {"/api/checkpoints", "/api/checkpoints/pick"}:
                 if self.headers.get_content_type() != "application/json" or not 0 < length <= 32 * 1024:

@@ -34,7 +34,7 @@
     {
       "id": "controlnet_depth_v2",
       "folder": "diffusion_models",
-      "file": "controlnet_aux/depth_anything_v2_small.safetensors",
+      "file": "depth_anything/v2/depth_anything_v2_small.safetensors",
       "format": "Depth Anything V2 Small",
       "source": "https://huggingface.co/depth-anything/Depth-Anything-V2-Small-hf",
       "url": "https://huggingface.co/depth-anything/Depth-Anything-V2-Small-hf/resolve/32d03942121d29edb49de4e2cc15831558af3f36/model.safetensors",
@@ -42,7 +42,11 @@
       "license": "Apache-2.0",
       "bytes": 99173660,
       "sha256": "3152477ce0d8d6978d76b995120de97cb5b928701fd0f817769f59e249a16b70",
-      "note": "For the Depth preprocessor. Bright values are close to the camera."
+      "note": "For the Depth preprocessor. Bright values are close to the camera.",
+      "aliases": [
+        "controlnet_aux/depth_anything_v2_small.safetensors"
+      ],
+      "workflow_group": "Depth Anything V2"
     },
     {
       "id": "controlnet_vitpose",

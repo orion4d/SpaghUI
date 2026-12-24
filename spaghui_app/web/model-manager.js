@@ -127,6 +127,18 @@ function initializeModelManager() {
   });
   category.addEventListener("change", render);
   destination.addEventListener("change", () => { if (activeTab === "manual") updateManual?.(); else render(); });
+  window.addEventListener("spaghui:depth-models", event => {
+    const folder = new Map([
+      ["depth_anything_v2", "v2"], ["depth_anything_3", "v3"], ["video_depth_anything", "video"],
+    ]).get(event.detail);
+    if (!folder) return;
+    cancelApplies();
+    activeTab = "catalog";
+    category.value = folder === "video" ? "Video" : "Image";
+    search.value = "depth_anything/" + folder + "/";
+    report("");
+    show();
+  });
   window.addEventListener("spaghui:workflow-opened", workflowOpened);
   window.addEventListener("spaghui:workflow-dropped", workflowOpened);
   function workflowOpened(event) {
@@ -537,6 +549,7 @@ function initializeModelManager() {
   function matcher() {
     const raw = search.value.toLowerCase().trim();
     if (!raw) return () => true;
+    if (raw.startsWith("depth_anything/") && raw.endsWith("/")) return text => text.toLowerCase().includes(raw);
     if (/\.(safetensors|gguf|pth|pt)$/.test(raw)) return text => text.toLowerCase().includes(raw);
     const words = normalize(raw).split(" ");
     return text => {
@@ -858,6 +871,8 @@ function initializeModelManager() {
     let visible = 0;
     for (const family of catalog.families) {
       if (category.value !== "All" && category.value !== family.category) continue;
+      // The HF Small checkpoint is shared with the ControlNet preprocessor.
+      if (query === "depth_anything/v2/" && family.id === "controlnet") continue;
       const all = [...new Set(family.assets)].map(id => catalog.assets[id]);
       const familyMatch = matches(family.title + " " + family.category);
       const groups = [...catalogueGroups, {id: "other", title: "Other components", folders: []}]
@@ -1094,7 +1109,9 @@ function initializeModelManager() {
     if (issues.length) summary.push(issues.length + (issues.length === 1 ? " selection needs attention" : " selections need attention"));
     if (warnings.length) summary.push(warnings.length + (warnings.length === 1 ? " file differs in size" : " files differ in size"));
     body.append(el("p", summary.join(" · ") + ".", "mm-hint"));
-    if (issues.length) body.append(el("p", "Choose one variant per selection. Use Apply to workflow to update the loader after download.", "mm-hint"));
+    if (issues.length) body.append(el("p", issues.every(item => item.depth_family)
+      ? "Download the requested file to keep the current selection. For a different file or path, choose Apply to workflow after installation."
+      : "Choose one variant per selection. Use Apply to workflow to update the loader after download.", "mm-hint"));
     for (const m of [...issues, ...warnings]) {
       const requested = m.asset && catalog.assets[m.asset];
       const others = (m.alternatives || []).map(id => catalog.assets[id]).filter(Boolean);
@@ -1124,12 +1141,20 @@ function initializeModelManager() {
       if (m.reason) panel.append(el("p", m.reason, "mm-hint mm-warning"));
       if (requested) {
         panel.append(el("div", m.file === requested.file ? "Requested by workflow" : "Requested by workflow · " + m.file, "mm-hint"),
-          assetRow(requested, true, false, m));
+          assetRow(requested, !m.depth_family, false, m));
         if (!m.fixed_layout && !m.bindings?.length && ["installed","unverified"].includes(requested.local.state)) panel.append(el("p", "Reselect the installed file in this loader.", "mm-hint mm-warning"));
       } else {
         panel.append(el("p", "Requested file unavailable in catalogue · " + m.file, "mm-hint mm-warning"));
       }
-      if (others.length) {
+      if (others.length && m.depth_family) {
+        const choices = el("details", undefined, "mm-depth-variants");
+        const variantKey = "depth:" + key;
+        panels.set(variantKey, choices);
+        choices.open = expanded.get(variantKey) ?? !requested;
+        choices.append(el("summary", "Other " + m.depth_family + " models (" + others.length + ")"));
+        for (const asset of others) choices.append(assetRow(asset, false, false, m));
+        panel.append(choices);
+      } else if (others.length) {
         panel.append(el("div", "Alternatives" + (m.folder === "diffusion_models" ? " · Different editions may require different sampling settings." : ""), "mm-hint"));
         const edition = a => a.file.toLowerCase().match(/(?:^|[-_. ])(base|raw|sharp|turbo|fastwan(?:fullattn)?|distilled)(?=$|[-_. ])/i)?.[1] || "";
         const different = a => m.folder === "diffusion_models" && edition(a) !== edition(first);

@@ -1230,6 +1230,8 @@ class ModelManager:
             if group := asset.get("workflow_group"):
                 variants.setdefault((folder, group), []).append(aid)
 
+        depth_loaders = {"depth_anything_v2": "Depth Anything V2", "depth_anything_3": "Depth Anything 3",
+                         "video_depth_anything": "Video Depth Anything"}
         checked, results, notes = {}, [], set()
         def check(kind, folder, name, directory=None):
             engine = folder == "engine"
@@ -1248,8 +1250,12 @@ class ModelManager:
                         aid = next((k for k, a in self.assets.items() if a["folder"] == folder), None)
                         name = self.assets[aid]["file"] if aid else "BiRefNet (automatic selection)"
                 elif not name:
-                    return {"file": "No file selected", "folder": folder, "asset": None,
+                    item = {"file": "No file selected", "folder": folder, "asset": None,
                             "reason": "Select a model in this loader."}
+                    if kind in depth_loaders:
+                        group = depth_loaders[kind]
+                        item.update(depth_family=group, alternatives=variants.get((folder, group), []))
+                    return item
                 elif engine:
                     path = self.engine_path(kind, name) if self.engine_path else None
                 elif directory is not None:
@@ -1261,6 +1267,8 @@ class ModelManager:
                 else:
                     path = model_paths.resolve_model(folder, name, data=data)
                 allowed = loader_formats(folder)
+                if kind in depth_loaders:
+                    allowed.update((".pth", ".pt"))
                 if path is not None and not engine and path.suffix.casefold() not in allowed:
                     reason = "This loader does not support the selected file format."
                 elif path is not None:
@@ -1281,7 +1289,12 @@ class ModelManager:
                         reason = "The selected file cannot be read."
             except (OSError, RuntimeError, ValueError, KeyError):
                 reason = "Invalid or inaccessible path. Reselect the file in the loader."
-            if not reason and aid and not auto and (kind == "birefnet" or "/" in name or "\\" in name):
+            depth_group = depth_loaders.get(kind)
+            if depth_group and aid and self.assets[aid].get("workflow_group") != depth_group:
+                aid = None
+                reason = "This file belongs to a different model family."
+            common_path = depth_group and aid and name.replace("\\", "/") == self.assets[aid]["file"]
+            if not reason and aid and not auto and not common_path and (kind == "birefnet" or "/" in name or "\\" in name):
                 reason = "The selected path is missing. Reselect the actual file in the loader after installation."
             if directory is not None and not size_mismatch:
                 reason = "This loader uses a custom models root. Check the directory selected in the loader."
@@ -1291,10 +1304,16 @@ class ModelManager:
             if size_mismatch:
                 item["size_mismatch"] = True
             anchor = aid or suggestions.get((folder, filename))
-            if anchor:
+            if depth_group:
+                item["alternatives"] = [k for k in variants.get((folder, depth_group), ()) if k != aid]
+                item["depth_family"] = depth_group
+            elif anchor:
                 group = self.assets[anchor].get("workflow_group")
                 item["alternatives"] = [k for k in variants.get((folder, group), ()) if k != anchor]
-                if not aid:
+                if kind == "controlnet_depth":
+                    # The older ControlNet preprocessor only accepts HF Small.
+                    item["alternatives"] = []
+                elif not aid:
                     item["alternatives"].insert(0, anchor)
                 if kind == "qwen_model_loader":
                     item["alternatives"] = []
@@ -1371,7 +1390,8 @@ class ModelManager:
                 name = name.strip()
                 if not name and kind in ("ultimate_sd_upscale", "load_lora"):
                     continue
-                key = (kind if folder == "engine" or kind == "qwen_model_loader" else "", folder, name, directory)
+                specific = folder == "engine" or kind == "qwen_model_loader" or kind in depth_loaders
+                key = (kind if specific else "", folder, name, directory)
                 if key not in checked:
                     item = checked[key] = check(kind, folder, name, directory)
                     if item:

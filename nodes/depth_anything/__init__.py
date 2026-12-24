@@ -6,9 +6,9 @@ from functools import lru_cache
 from graph_values import Series
 from utility_fields import choice, control, flag, number, slot, text, utility
 
-V2 = "controlnet_aux/depth_anything_v2_small.safetensors"
-V3 = "depth_anything/da3-small.safetensors"
-VIDEO = "depth_anything/video_depth_anything_vits.safetensors"
+V2 = "depth_anything/v2/depth_anything_v2_small.safetensors"
+V3 = "depth_anything/v3/da3-small.safetensors"
+VIDEO = "depth_anything/video/video_depth_anything_vits.safetensors"
 
 
 def _settings(weights, resolution, sizes, *, image=False):
@@ -91,7 +91,7 @@ def _image_node(name, weights, resolution, sizes):
         (("out", "Depth", "image"), ("mask", "Mask", "image"), ("cutout", "Cutout", "image"),
          ("width", "Width", "number"), ("height", "Height", "number")),
         category="Image", icon="◒", uses_checkpoint=True, volatile=True,
-        description=f"{name} Small · Relative depth at the input size. {hint}"
+        description=f"{name} · Browse for local weights. Relative depth at the input size. {hint}"
                     "Black, white, gamma, edge refinement and inversion affect only the Depth output. "
                     "Auto foreground separates depth planes. Depth range selects from far (0%) to near (100%).",
     )

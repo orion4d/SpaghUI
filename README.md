@@ -836,7 +836,33 @@ to each tile and seam during tiled upscaling.
 
 ## Depth Anything
 
-Use **Models** to install the Small weights for the selected workflow.
+Open a Depth Anything example. If its weights are missing, **Models → Current
+workflow** opens automatically. Choose **Download** next to the requested file
+and confirm the destination. SpaghUI creates the folder, checks the SHA-256
+digest and installs the file. Once the download finishes, run the workflow.
+Opening an example never starts a download on its own.
+
+To use another size, expand **Other models** and choose **Apply to workflow**
+after installation. You can also choose **Get models…** in the node's weights
+list to browse the catalogue for that family. The default installation paths
+are relative to the local or shared `models/diffusion_models/` directory.
+
+| Node | Folder | Downloadable variants |
+| --- | --- | --- |
+| Depth Anything V2 | `depth_anything/v2/` | Small, Base, Large, Metric Large (Hypersim or Virtual KITTI) |
+| Depth Anything 3 | `depth_anything/v3/` | Small, Base, Large, Giant, Mono Large and Metric Large |
+| Video Depth Anything | `depth_anything/video/` | Small, Base and Large (temporal weights) |
+
+**Browse…** still accepts local SafeTensors files and trusted PyTorch state
+dictionaries (`.pth` or `.pt`), including native V2 Giant weights. You can
+also paste a path. SpaghUI remembers the last folder opened with **Browse…**
+separately for each family. The workflow stores the selected file. If you
+share a workflow with an absolute path, the recipient may need to select the
+file again. The original Small examples and their older paths still work.
+
+For native metric V2 weights, keep `metric`, `hypersim` or `vkitti` in the
+filename. Depth outputs are normalized for display and masking, including
+when you use metric weights.
 
 - [Depth Anything V2](workflow/Depth%20Anything/Depth%20Anything%20V2.json)
   and [Depth Anything 3](workflow/Depth%20Anything/Depth%20Anything%203.json)

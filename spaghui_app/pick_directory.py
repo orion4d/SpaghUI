@@ -20,7 +20,7 @@ if __name__ == "__main__":
             path = filedialog.askopenfilename(
                 **options, filetypes=[("Images", "*.png *.jpg *.jpeg *.webp *.tif *.tiff *.bmp *.gif *.avif"),
                                       ("All files", "*.*")])
-        elif mode in ("audio", "video"):
+        elif mode in ("audio", "video", "depth"):
             patterns = sys.argv[4]
             if sys.platform != "win32":
                 patterns += " " + patterns.upper()

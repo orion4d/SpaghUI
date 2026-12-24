@@ -131,6 +131,16 @@ def _relative(value):
     return path
 
 
+# These three bundled examples used different paths before the depth library
+# was split by family. Prefer an explicit selection over either fallback.
+_DEPTH_MOVES = {
+    "controlnet_aux/depth_anything_v2_small.safetensors": "depth_anything/v2/depth_anything_v2_small.safetensors",
+    "depth_anything/da3-small.safetensors": "depth_anything/v3/da3-small.safetensors",
+    "depth_anything/video_depth_anything_vits.safetensors": "depth_anything/video/video_depth_anything_vits.safetensors",
+}
+_DEPTH_ALIASES = {**_DEPTH_MOVES, **{v: k for k, v in _DEPTH_MOVES.items()}}
+
+
 def resolve_model(folder, value, *, data=None):
     path = Path(str(value).strip()).expanduser()
     if path.is_absolute():
@@ -148,6 +158,13 @@ def resolve_model(folder, value, *, data=None):
             return candidate
     if fallback is None:
         raise ValueError('Relative model path escapes the configured directories. Use Browse for an absolute file.')
+    if folder == "diffusion_models":
+        alias = _DEPTH_ALIASES.get(relative.as_posix().casefold())
+        if alias:
+            for root in directories:
+                candidate = (root / alias).resolve()
+                if candidate.is_relative_to(root) and candidate.is_file():
+                    return candidate
     # Keep the loader's useful missing-file error with its conventional path.
     return fallback
 

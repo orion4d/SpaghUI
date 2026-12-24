@@ -12,23 +12,27 @@ _cache = {}
 _MAX_BYTES = 16 * 1024**2
 
 
-def _v2_model():
+def _v2_model(width):
+    from .backbone import VARIANTS
     from transformers import DepthAnythingConfig, DepthAnythingForDepthEstimation, Dinov2Config
 
+    taps, channels, fusion = VARIANTS[width]
     encoder = Dinov2Config(
-        hidden_size=384, image_size=518, patch_size=14, num_attention_heads=6,
-        out_indices=[3, 6, 9, 12], reshape_hidden_states=False,
+        hidden_size=width, image_size=518, patch_size=14, num_attention_heads=width // 64,
+        num_hidden_layers=taps[-1] + 1, use_swiglu_ffn=width == 1536,
+        out_indices=[i + 1 for i in taps], reshape_hidden_states=False,
     )
     return DepthAnythingForDepthEstimation(DepthAnythingConfig(
-        backbone_config=encoder, patch_size=14, reassemble_hidden_size=384,
-        neck_hidden_sizes=[48, 96, 192, 384], fusion_hidden_size=64, head_hidden_size=32,
+        backbone_config=encoder, patch_size=14, reassemble_hidden_size=width,
+        neck_hidden_sizes=list(channels), fusion_hidden_size=fusion, head_hidden_size=32,
     ))
 
 
 def _v2(image, path, resolution, device, check):
     import torch
     from safetensors import SafetensorError
-    from safetensors.torch import load_file
+    from .backbone import Encoder, Head
+    from .checkpoints import read_state, width_of
     from torch.nn import functional as F
 
     # Match the HF DPT minimal-resize convention and the ControlNet V2 preprocessor.
@@ -36,19 +40,35 @@ def _v2(image, path, resolution, device, check):
     scale = min(scale, 2 * resolution / max(image.size))
     size = tuple(max(14, round(n * scale / 14) * 14) for n in image.size)
     with torch.inference_mode():
-        with torch.device("meta"):
-            net = _v2_model()
         try:
-            state = load_file(str(path), device="cpu")
+            state = read_state(path)
+            native = "pretrained.cls_token" in state
+            key = "pretrained.cls_token" if native else "backbone.embeddings.cls_token"
+            width = width_of(state, key, "Depth Anything V2")
+            with torch.device("meta"):
+                if native:
+                    net = torch.nn.Module()
+                    net.pretrained = Encoder(width)
+                    net.depth_head = Head(width)
+                else:
+                    net = _v2_model(width)
             net.load_state_dict(state, strict=True, assign=True)
         except (SafetensorError, RuntimeError) as exc:
-            raise ValueError("Select the Depth Anything V2 Small HF checkpoint in Models.") from exc
+            raise ValueError(f"Incompatible Depth Anything V2 checkpoint: {path.name}.") from exc
         del state
         check()
         pixels = torch.from_numpy(np.array(image.resize(size, Image.Resampling.BICUBIC))).float().div_(255)
         pixels.sub_(torch.tensor([.485, .456, .406])).div_(torch.tensor([.229, .224, .225]))
         rgb = pixels.permute(2, 0, 1).unsqueeze(0).to(device)
-        prediction = net.eval().to(device=device, dtype=torch.float32)(pixel_values=rgb).predicted_depth
+        net.eval().to(device=device, dtype=torch.float32)
+        if native:
+            logits = net.depth_head(net.pretrained(rgb, check), check)
+            # Metric V2 has the same tensor shapes as relative V2. Convert
+            # distance to near-bright disparity before normalizing the map.
+            metric = any(tag in path.stem.lower() for tag in ("metric", "hypersim", "vkitti"))
+            prediction = logits.sigmoid().clamp_min(1e-6).reciprocal() if metric else logits.relu()
+        else:
+            prediction = net(pixel_values=rgb).predicted_depth
         del net
         check()
         return F.interpolate(prediction[:, None].cpu(), size=image.size[::-1],

@@ -31,7 +31,10 @@ button:disabled { cursor: wait; opacity: .55; }
   display: flex; align-items: center; gap: 22px; padding: 10px 14px;
   background: var(--toolbar); border-bottom: 1px solid var(--line);
 }
-.brand { display: block; flex: none; width: auto; height: 42px; }
+.brand {
+  display: block; flex: none; width: 118px; height: 36px;
+  object-fit: cover; object-position: center calc(50% + 2px);
+}
 .actions, .run-actions { display: flex; flex-wrap: wrap; gap: 6px; }
 .run-actions { margin-left: auto; display: flex; align-items: center; gap: 8px; }
 #queue-count { margin-left: 4px; color: #a7d9eb; font-variant-numeric: tabular-nums; }
@@ -675,7 +678,7 @@ body.picking-color :is(.asset-preview, .preview-frame):hover { outline: 1px soli
 @media (max-width: 950px) {
   main { --library-width: 190px; --inspector-width: 206px; }
   .toolbar { gap: 10px; }
-  .brand { height: 36px; }
+  .brand { width: 100px; height: 32px; }
 }
 @media (max-width: 690px) {
   body { height: auto; min-height: 100dvh; overflow: auto; }

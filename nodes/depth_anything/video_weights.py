@@ -8,8 +8,9 @@ from model_paths import MODEL_ROOT, resolve_model
 from studio_log import log
 
 from . import VIDEO
+from .checkpoints import SUFFIXES
 
-_LEGACY = VIDEO.replace(".safetensors", ".pth")
+_LEGACY = "depth_anything/video_depth_anything_vits.pth"
 _PTH_HASH = "13379300b739e659f076a59d52e9801bd8d38c541a7e71f73bbca4dcfb013609"
 _SAFE_HASH = "85c583474dcafda4d417776431343afcdfdfc97952d8ec00029d3452c55a05a2"
 
@@ -51,6 +52,11 @@ def _upgrade(old, target, check):
 
 def resolve(path, check):
     name = path.strip().replace("\\", "/")
+    if name == _LEGACY:
+        # A manually selected native .pth can share the old upscaler filename.
+        explicit = resolve_model("diffusion_models", name)
+        if explicit.is_file():
+            return explicit
     if name in (VIDEO, _LEGACY, "upscale_models/" + _LEGACY):
         file = resolve_model("diffusion_models", VIDEO)
         old = resolve_model("upscale_models", _LEGACY)
@@ -70,11 +76,6 @@ def resolve(path, check):
         file = resolve_model("diffusion_models", name)
         if not file.is_file():
             file = resolve_model("upscale_models", name)
-    if not file.is_file():
-        raise ValueError(f"Missing {file.name}. Download the Small model in Models → Video Depth Anything.")
-    if file.suffix.lower() == ".pth":
-        if _digest(file, check) != _PTH_HASH:
-            raise ValueError("Select the original Video Depth Anything Small .pth or the new SafeTensors model.")
-    elif file.suffix.lower() != ".safetensors":
-        raise ValueError("Choose compatible Video Depth Anything Small weights from Models.")
+    if not file.is_file() or file.suffix.lower() not in SUFFIXES:
+        raise ValueError(f"Choose Video Depth Anything weights with Browse: {file.name}")
     return file
