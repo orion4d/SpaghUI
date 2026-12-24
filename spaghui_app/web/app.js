@@ -31,7 +31,9 @@ const thumbnails = new WeakMap();
 let checkpointLists = new WeakMap();
 window.addEventListener("spaghui:model-paths-changed", () => {
   checkpointLists = new WeakMap();
-  if (activeTab) redraw();
+  refreshBackend().catch(error => notice(error.message, true)).finally(() => {
+    if (activeTab) redraw();
+  });
 });
 const nodeWeb = new Map();
 const nodeWebDisposers = new WeakMap();
@@ -880,16 +882,20 @@ function applyWorkflowModel(root, bindings, value) {
   for (const {node: id, type, field, row, before} of bindings) {
     const node = byId.get(id);
     if (!node || node.type !== type || node.mode === "mute" || node.mode === "bypass" ||
-        node.inputs?.[field] || !node.params || !Object.hasOwn(node.params, field)) return false;
+        node.inputs?.[field] || !node.params || (!Object.hasOwn(node.params, field) && !Object.hasOwn(nodeDefinition(node).fields || {}, field))) return false;
     const edits = changes.get(id) || new Map();
     if (row === null) {
-      if (node.params[field] !== before) return false;
+      if ((node.params[field] ?? "") !== before) return false;
       edits.set(field, value);
     } else {
       if (type !== "model_only_lora_stack" || field !== "stack" || !Number.isInteger(row)) return false;
-      const stack = JSON.parse(edits.get(field) ?? node.params[field]);
-      const entry = (Array.isArray(stack) ? stack : stack.rows)?.[row];
-      if (!entry || stack.stack_enabled === false || entry.enabled === false || entry.name !== before) return false;
+      const stack = JSON.parse(edits.get(field) ?? node.params[field] ?? "[]");
+      const rows = Array.isArray(stack) ? stack : stack.rows;
+      if (!Array.isArray(rows) || stack.stack_enabled === false) return false;
+      if (!rows.length && row === 0 && before === "") rows.push({name: "", enabled: true, strength: 1});
+      const entry = rows[row];
+      if (!entry || entry.enabled === false || (entry.name ?? "") !== before) return false;
+      if (entry.name !== value) delete entry.trigger_text;
       entry.name = value;
       edits.set(field, JSON.stringify(stack));
     }
@@ -911,6 +917,13 @@ function applyWorkflowModel(root, bindings, value) {
   redraw();
   updateViewer(activeTab);
   return true;
+}
+
+function getModelsFor(node) {
+  const target = [...graphNodes(workflow())].find(entry => entry.node === node);
+  if (!target) return;
+  window.dispatchEvent(new CustomEvent("spaghui:get-models",
+    {detail: {id: target.id, title: nodeDefinition(node).name}}));
 }
 
 function renderCheckpointPicker(node, host = node, caption = nodeDefinition(node).fields.path.label) {
@@ -960,8 +973,15 @@ function renderCheckpointPicker(node, host = node, caption = nodeDefinition(node
     }));
     menu.value = selected;
     menu.title = projectDefault ? directory : path;
-    menu.disabled = !files.length && !selected;
+    const get = new Option("Get models…", "");
+    if (nodeDefinition(node).modelLoader) menu.append(get);
+    menu.disabled = !files.length && !selected && !get.parentNode;
     menu.addEventListener("change", () => {
+      if (menu.selectedOptions[0] === get) {
+        menu.value = selected;
+        getModelsFor(node);
+        return;
+      }
       const selected = menu.value;
       setPath(selected && !projectDefault ? `${directory}/${selected}` : selected);
     });
@@ -2771,6 +2791,19 @@ function renderGraph() {
     fold.setAttribute("aria-expanded", String(!node.collapsed));
     const caption = element("span", "node-caption", def.missing ? `${def.name} · Node missing` : def.name);
     title.append(fold, nodeActivation(node), caption);
+    if (def.modelLoader) {
+      const local = node.type === "tensorrt";
+      title.append(iconButton(local ? "Choose TensorRT engine folder" : "Get models…",
+        local ? "M3 6h7l2 2h9v12H3Z" : "M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5", () => {
+          if (local) {
+            select(node.id);
+            setPropertiesOpen(true, false);
+            notice("Choose a local TensorRT engine built for your hardware in Properties.");
+          } else {
+            getModelsFor(node);
+          }
+        }, "node-cluster-open node-get-models"));
+    }
     if (def.editor === "preview") title.append(renderPreviewExport(node));
     caption.title = "Double-click to rename the node";
     caption.tabIndex = 0;

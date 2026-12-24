@@ -25,7 +25,7 @@ def process(params, image, *, model):
 
 
 NODE = Node("Upscale PyTorch (Legacy)", "↟", "Upscale", process, models=ModelFiles(
-    "PyTorch", "Modèle", (".pth",), "pytorch_directory", read_model.cache_clear,
+    "PyTorch", "Modèle", (".pth", ".pt", ".safetensors"), "pytorch_directory", read_model.cache_clear,
 ))
 INPUTS = (slot("upscale_model", "Upscale model", "upscale_model"), slot("image", "Image", "image"))
 IMAGE = (("out", "Image", "image"),)

@@ -98,7 +98,15 @@ function initializeModelManager() {
     applyEpoch++;
     pendingApplies.clear();
   }
-  dialog.onclose = cancelApplies;
+  let loader = null;
+  function clearLoader() {
+    if (!loader) return;
+    loader = null;
+    search.value = "";
+    missing = null;
+    ++workflowCheck;
+  }
+  dialog.onclose = () => { clearLoader(); cancelApplies(); };
   const jobKey = j => j.folder + "/" + (j.file || "").toLowerCase();
   const runningJob = j => ["queued", "downloading", "pausing", "cancelling"].includes(j.state);
   let openFamilies = new Set(), queueState = "";
@@ -107,7 +115,8 @@ function initializeModelManager() {
   const tabButtons = new Map();
   for (const [id, label] of [["catalog", "Catalogue"], ["installed", "Installed"], ["queue", "Downloads"], ["workflow", "Current workflow"], ["manual", "Direct URL"]]) {
     const tab = button(label, () => {
-      if (activeTab !== id) { cancelApplies(); installedLimit = 200; }
+      if (activeTab !== id || loader) { cancelApplies(); installedLimit = 200; }
+      clearLoader();
       activeTab = id;
       // A slow library walk must not hide the controls for known transfers.
       if (id === "queue" && busy && catalog) render();
@@ -127,21 +136,31 @@ function initializeModelManager() {
   });
   category.addEventListener("change", render);
   destination.addEventListener("change", () => { if (activeTab === "manual") updateManual?.(); else render(); });
-  window.addEventListener("spaghui:depth-models", event => {
-    const folder = new Map([
-      ["depth_anything_v2", "v2"], ["depth_anything_3", "v3"], ["video_depth_anything", "video"],
-    ]).get(event.detail);
-    if (!folder) return;
+  window.addEventListener("spaghui:get-models", event => {
+    if (!event.detail?.id || !currentWorkflow()) return;
     cancelApplies();
+    ++workflowCheck;
+    loader = {id: String(event.detail.id), title: event.detail.title};
+    activeTab = "workflow";
+    missing = null;
+    search.value = "";
+    report("");
+    show();
+  });
+  window.addEventListener("spaghui:maskpro-models", event => {
+    clearLoader();
+    cancelApplies();
+    ++workflowCheck;
     activeTab = "catalog";
-    category.value = folder === "video" ? "Video" : "Image";
-    search.value = "depth_anything/" + folder + "/";
+    category.value = "All";
+    search.value = event.detail === "sam31" ? "sam3.1" : "BiRefNet";
     report("");
     show();
   });
   window.addEventListener("spaghui:workflow-opened", workflowOpened);
   window.addEventListener("spaghui:workflow-dropped", workflowOpened);
   function workflowOpened(event) {
+    clearLoader();
     cancelApplies();
     foldedSelections.clear();
     const check = ++workflowCheck;
@@ -250,6 +269,8 @@ function initializeModelManager() {
   }
   function show() {
     if (!dialog.open) {
+      body.replaceChildren(el("p", "Loading models…", "mm-hint"));
+      body.scrollTop = 0;
       // The active graph can also change without any job changing state.
       if (activeTab === "queue") {
         renderedQueueState = null;
@@ -334,10 +355,11 @@ function initializeModelManager() {
   async function refreshWorkflow(view = "workflow") {
     const graph = currentWorkflow(), check = workflowCheck;
     if (!graph) { missing = null; workflowNotes = []; return; }
-    const nodes = collectNodes(graph);
-    const result = await api("workflow", {nodes});
+    const inspect = loader?.id;
+    const nodes = collectNodes(graph, catalog, inspect);
+    const result = await api("workflow", {nodes, inspect});
     if (check !== workflowCheck || activeTab !== view) return;
-    if (JSON.stringify(nodes) !== JSON.stringify(collectNodes(currentWorkflow()))) {
+    if (JSON.stringify(nodes) !== JSON.stringify(collectNodes(currentWorkflow(), catalog, inspect))) {
       work(load);
       return;
     }
@@ -345,7 +367,7 @@ function initializeModelManager() {
     for (const item of missing) selectionGraphs.set(item, graph);
     workflowNotes = [...(result.notes || []), ...nodes.notes];
   }
-  function collectNodes(graph, manifest = catalog) {
+  function collectNodes(graph, manifest = catalog, target = null) {
     // Limit payload to loader parameters, never upload media or graph contents.
     const all = [];
     // Metadata only, never serialize node contents or computed selections.
@@ -359,7 +381,7 @@ function initializeModelManager() {
       let needed = null;
       // Traverse bypassed nodes as relays without checking their own models.
       // Clusters can have implicit edges, so retain the conservative scan there.
-      if (typeof window.nodeDefinition === "function" && !depth &&
+      if (!target && typeof window.nodeDefinition === "function" && !depth &&
           enabled.every(n => !n.graph && !n.params?.graph && n.type !== "cluster")) {
         const defs = enabled.map(n => window.nodeDefinition(n));
         if (defs.some(d => !d || d.missing)) notes.add("Partial check · some node definitions are unavailable.");
@@ -408,13 +430,13 @@ function initializeModelManager() {
         }
       }
       for (const n of enabled) {
-        if (needed && !needed.has(n.id)) continue;
+        if (!target && needed && !needed.has(n.id)) continue;
         const params = {};
         const fields = Object.keys(manifest?.workflow_fields?.[n.type] || {});
         if (n.type === "model_only_lora_stack") fields.push("stack");
         for (const key of fields) if (typeof n.params?.[key] === "string") params[key] = n.params[key];
         const id = prefix + n.id;
-        if (fields.length) {
+        if (fields.length && (!target || target === id)) {
           const connected = fields.concat(n.type === "qwen_model_loader" ? ["directory"] : []).filter(k => n.inputs?.[k]);
           all.push({id, type: n.type, params, ...(connected.length ? {connected} : {})});
         }
@@ -526,7 +548,7 @@ function initializeModelManager() {
     panels.clear();
     assetUpdates.clear();
     for (const [id, tab] of tabButtons) tab.setAttribute("aria-pressed", String(id === activeTab));
-    search.hidden = !["catalog", "installed"].includes(activeTab);
+    search.hidden = !["catalog", "installed"].includes(activeTab) && !(activeTab === "workflow" && loader);
     category.hidden = activeTab !== "catalog";
     destination.hidden = !["catalog", "manual", "workflow"].includes(activeTab);
     cards.clear();
@@ -604,7 +626,7 @@ function initializeModelManager() {
       const isCurrent = () => epoch === applyEpoch && dialog.open && graph && currentWorkflow() === graph &&
         check === workflowCheck && activeTab === view;
       if (!isCurrent()) throw new Error("The workflow changed. Refresh Current workflow.");
-      const nodes = collectNodes(graph), original = JSON.stringify(nodes);
+      const nodes = collectNodes(graph, catalog, item.inspect), original = JSON.stringify(nodes);
       const lines = item.bindings.map(b => b.node + " · " + b.field +
         (b.row === null ? "" : " [" + (b.row + 1) + "]") + " · " + (b.before || "Automatic"));
       const warning = !verifiedDownload && asset.local.state === "unverified" ?
@@ -612,8 +634,8 @@ function initializeModelManager() {
       if (!window.confirm("Change the following loader selections?\n\n" + lines.join("\n") +
           "\n\nUse this file:\n" + path + warning + "\n\nSampling settings will stay unchanged.")) return;
       const choice = {asset: asset.id, bindings: item.bindings, path};
-      const {selection} = await api("workflow", {nodes, choice});
-      if (!isCurrent() || JSON.stringify(collectNodes(graph)) !== original || !selection ||
+      const {selection} = await api("workflow", {nodes, choice, inspect: item.inspect});
+      if (!isCurrent() || JSON.stringify(collectNodes(graph, catalog, item.inspect)) !== original || !selection ||
           JSON.stringify(selection.bindings) !== JSON.stringify(item.bindings) ||
           !window.applyWorkflowModel(graph, item.bindings, selection.value)) {
         throw new Error("Selection changed. Refresh Current workflow and try again.");
@@ -1032,11 +1054,13 @@ function initializeModelManager() {
       const node = loaders.get(binding.node);
       if (!node || node.type !== binding.type || node.connected?.includes(binding.field)) return false;
       const value = node.params[binding.field];
-      if (binding.row === null) return value === binding.before;
+      if (binding.row === null) return (value ?? "") === binding.before;
       try {
         const stack = JSON.parse(value);
         const row = (Array.isArray(stack) ? stack : stack.rows)?.[binding.row];
-        return stack.stack_enabled !== false && row?.enabled !== false && row?.name === binding.before;
+        const rows = Array.isArray(stack) ? stack : stack.rows;
+        if (!rows?.length && binding.row === 0 && binding.before === "") return stack.stack_enabled !== false;
+        return stack.stack_enabled !== false && !!row && row.enabled !== false && (row.name ?? "") === binding.before;
       } catch { return false; }
     });
   }
@@ -1044,6 +1068,11 @@ function initializeModelManager() {
     if (!queue.length) { empty("No downloads yet."); return; }
     const graph = currentWorkflow(), tracked = downloadsByGraph.get(graph);
     const loaders = tracked?.size ? new Map(collectNodes(graph).map(node => [node.id, node])) : null;
+    for (const target of new Set(Array.from(tracked?.values() || [], item => item.inspect))) {
+      if (target && !loaders.has(target)) {
+        for (const node of collectNodes(graph, catalog, target)) loaders.set(node.id, node);
+      }
+    }
     for (const j of queue.slice().reverse()) {
       const card = el("article", undefined, "mm-job");
       const top = el("div", undefined, "mm-job-top");
@@ -1102,6 +1131,30 @@ function initializeModelManager() {
     if (missing === null) { empty("Open a workflow first."); return; }
     if (catalog.catalog_error) body.append(el("p", catalog.catalog_error, "mm-warning"));
     for (const note of workflowNotes) body.append(el("p", note, "mm-hint mm-warning"));
+    if (loader) {
+      body.append(el("h3", loader.title || "Get models"));
+      if (!missing.length) {
+        empty("No editable selection. Check the upstream node, or enable this node or stack.");
+        return;
+      }
+      body.append(el("p", "Download a file, then choose Apply to workflow. Check that the model family and settings match the workflow.", "mm-hint"));
+      const matches = matcher();
+      const families = new Map();
+      for (const family of catalog.families) {
+        for (const id of family.assets) families.set(id, (families.get(id) || "") + " " + family.title);
+      }
+      for (const item of missing) {
+        const binding = item.bindings?.[0];
+        const prefix = binding?.row != null ? "Row " + (binding.row + 1) + " · " : "";
+        body.append(el("strong", prefix + item.file));
+        if (item.reason) body.append(el("p", item.reason, "mm-hint"));
+        const options = [item.asset, ...(item.alternatives || [])].map(id => catalog.assets[id])
+          .filter(a => a && matches([a.file, a.format, a.workflow_group, a.source, a.publisher, families.get(a.id)].join(" ")));
+        if (!options.length) body.append(el("p", "No catalogue match. Try another search, Browse or Direct URL.", "mm-hint"));
+        for (const asset of options) body.append(assetRow(asset, false, false, item));
+      }
+      return;
+    }
     if (!missing.length) { empty("No missing files detected in the supported loader fields."); return; }
     const issues = missing.filter(item => !item.size_mismatch);
     const warnings = missing.filter(item => item.size_mismatch);
@@ -1134,7 +1187,7 @@ function initializeModelManager() {
       });
       const head = el("summary");
       const count = others.length + (requested ? 1 : 0);
-      head.append(el("strong", [group?.title || m.folder, first.workflow_group].filter(Boolean).join(" · ")),
+      head.append(el("strong", [group?.title || m.folder, requested || m.depth_family ? first.workflow_group : ""].filter(Boolean).join(" · ")),
         el("span", count + (count === 1 ? " file" : " choices"), "mm-chip"),
         el("span", "Node " + m.node, "mm-hint"));
       panel.append(head);
@@ -1144,14 +1197,14 @@ function initializeModelManager() {
           assetRow(requested, !m.depth_family, false, m));
         if (!m.fixed_layout && !m.bindings?.length && ["installed","unverified"].includes(requested.local.state)) panel.append(el("p", "Reselect the installed file in this loader.", "mm-hint mm-warning"));
       } else {
-        panel.append(el("p", "Requested file unavailable in catalogue · " + m.file, "mm-hint mm-warning"));
+        panel.append(el("p", m.file === "No file selected" ? m.file : "Requested file unavailable in catalogue · " + m.file, "mm-hint mm-warning"));
       }
-      if (others.length && m.depth_family) {
+      if (others.length && (m.depth_family || others.length > 8)) {
         const choices = el("details", undefined, "mm-depth-variants");
         const variantKey = "depth:" + key;
         panels.set(variantKey, choices);
-        choices.open = expanded.get(variantKey) ?? !requested;
-        choices.append(el("summary", "Other " + m.depth_family + " models (" + others.length + ")"));
+        choices.open = expanded.get(variantKey) ?? (!requested && others.length <= 8);
+        choices.append(el("summary", (m.depth_family ? "Other " + m.depth_family + " models" : "Browse catalogue choices") + " (" + others.length + ")"));
         for (const asset of others) choices.append(assetRow(asset, false, false, m));
         panel.append(choices);
       } else if (others.length) {

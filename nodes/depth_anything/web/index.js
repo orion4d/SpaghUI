@@ -41,7 +41,7 @@ function addWeightsPicker(input, api, signal) {
   library.hidden = true;
   row.append(library);
   function openLibrary() {
-    window.dispatchEvent(new CustomEvent("spaghui:depth-models", {detail: api.type}));
+    window.dispatchEvent(new CustomEvent("spaghui:get-models", {detail: {id: api.nodeId, title: api.type}}));
   }
   library.addEventListener("click", openLibrary, {signal});
   function refresh() {

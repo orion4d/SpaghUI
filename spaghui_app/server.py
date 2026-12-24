@@ -216,13 +216,29 @@ def model_directory(kind):
 
 def backend_status():
     models = {}
+    library = None
     for kind in model_directories:
         directory = model_directory(kind)
+        extensions = MODEL_FORMATS[kind].extensions
         entry = {"directory": str(directory), "files": [], "error": None}
         try:
-            entry["files"] = scan_models(directory, MODEL_FORMATS[kind].extensions)
+            entry["files"] = scan_models(directory, extensions)
         except (ValueError, OSError, RuntimeError) as exc:
             entry["error"] = str(exc)
+        if kind in {"pytorch", "load_upscale_model"}:
+            # Keep custom directories first, with an explicit library path for collisions.
+            try:
+                if library is None:
+                    data = model_paths.read_settings()
+                    library = model_paths.list_models("upscale_models", extensions, data=data)
+                local = set(entry["files"])
+                for name in library:
+                    if name not in local:
+                        entry["files"].append(name if "/" not in name else "upscale_models/" + name)
+                    elif model_paths.resolve_model("upscale_models", name, data=data) != (directory / name).resolve():
+                        entry["files"].append("upscale_models/" + name)
+            except (ValueError, OSError, RuntimeError) as exc:
+                entry["error"] = str(exc)
         models[kind] = entry
     return {"rust": curve_native is not None, "models": models}
 
@@ -393,6 +409,13 @@ def pick_media(kind, video_filter=None):
 
 def model_path(kind, name):
     spec = MODEL_FORMATS[kind]
+    if kind in {"pytorch", "load_upscale_model"} and isinstance(name, str) and Path(name).suffix.lower() in spec.extensions:
+        relative = name.removeprefix("upscale_models/")
+        if relative != name or (Path(name).name == name and not (model_directory(kind) / name).is_file()):
+            if not Path(relative).expanduser().anchor and ".." not in Path(relative).parts:
+                candidate = model_paths.resolve_model("upscale_models", relative)
+                if candidate.is_file() and any(candidate.is_relative_to(root) for root in model_paths.roots("upscale_models")):
+                    return candidate
     if not isinstance(name, str) or Path(name).name != name or Path(name).suffix.lower() not in spec.extensions:
         raise ValueError(f"Select a compatible file in the {spec.name} node properties.")
     directory = model_directory(kind).resolve()
@@ -404,6 +427,9 @@ def model_path(kind, name):
 
 MODEL_DOWNLOADS.engine_types = tuple(MODEL_FORMATS)
 MODEL_DOWNLOADS.engine_path = model_path
+for loader in (*MODEL_DOWNLOADS.workflow_fields(), "model_only_lora_stack"):
+    if loader in NODE_DESCRIPTIONS:
+        NODE_DESCRIPTIONS[loader]["modelLoader"] = True
 
 
 def node_type(node):

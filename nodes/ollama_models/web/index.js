@@ -28,6 +28,29 @@ export function render(panel, context) {
       select.value=current;hint.textContent=names.length+" installed model(s)";
     }catch(error){if(alive)hint.textContent=error.message;}
   }
+  if (["ollama_generate","ollama_load_model","ollama_model_info","ollama_models"].includes(context.type)) {
+    const get=document.createElement("button");
+    get.type="button";get.textContent="Get model…";
+    get.disabled=select.disabled;
+    box.insertBefore(get,refresh);
+    get.onclick=async()=>{
+      const {host,model}=context.getParams();
+      const tag=window.prompt("Ollama model name and tag",model || "")?.trim();
+      if(!tag || !window.confirm("Download "+tag+" via Ollama at "+host+"? This can use several GB."))return;
+      get.disabled=refresh.disabled=select.disabled=true;
+      hint.textContent="Downloading "+tag+" via Ollama…";
+      try {
+        const response=await fetch("/api/ollama-models/pull",{method:"POST",headers:{"Content-Type":"application/json"},
+          body:JSON.stringify({host,model:tag,confirmed:true})});
+        const data=await response.json();
+        if(!response.ok || data.error)throw new Error(data.error || "Download failed");
+        if(!alive || context.getParams().host!==host)return;
+        if(context.getParams().model===model && !context.isConnected("model"))context.setParam("model",tag);
+        if(alive)await list();
+      }catch(error){if(alive)hint.textContent=error.message;}
+      finally{if(alive){refresh.disabled=false;get.disabled=select.disabled=context.isConnected("model");}}
+    };
+  }
   refresh.onclick=list;
   select.onchange=()=>context.setParam("model",select.value);
   list();

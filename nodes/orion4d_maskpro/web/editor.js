@@ -353,6 +353,13 @@ import { loadInputs, paintBuffer, loadImage } from "./images.js";
     }
   }
 
+  $("aiGetModels").onclick=()=>{
+    const app=window.opener;
+    if(!app || app.closed) return message(aiStatus,"Reopen MaskPro from SpaghUI.");
+    app.dispatchEvent(new app.CustomEvent("spaghui:maskpro-models",{detail:engineKey()}));
+    app.focus();
+    window.addEventListener("focus",populateAIModels,{once:true});
+  };
   $("samBrowse").onclick=async()=>{
     $("aiControls").disabled=aiToggle.disabled=true;
     try{

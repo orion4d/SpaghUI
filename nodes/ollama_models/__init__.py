@@ -111,3 +111,19 @@ NODES = {
 async def listing(req):
     body = await req.json()
     return web.json_response(request(body.get("host", "http://127.0.0.1:11434"), "tags", timeout=10))
+
+
+@ROUTES.post("/api/ollama-models/pull")
+async def download_model(req):
+    from urllib.parse import urlsplit
+    body = await req.json()
+    if not isinstance(body, dict) or body.get("confirmed") is not True:
+        raise ValueError("Confirm the Ollama download first.")
+    host = body.get("host")
+    if not isinstance(host, str) or urlsplit(host).hostname not in ("localhost", "127.0.0.1", "::1"):
+        raise ValueError("Use Ollama Pull Model for a remote Ollama server.")
+    name = model_name(body.get("model"))
+    result = request(host, "pull", {"model": name, "stream": True})
+    if result.get("status") != "success":
+        raise ValueError("Ollama did not confirm the download. Refresh the installed models.")
+    return web.json_response({"model": name})

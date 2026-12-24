@@ -10,6 +10,10 @@ workflows locally. TensorRT is optional.
 
 ## New in 0.1.8-dev
 
+- **[Get models…](#model-manager)** opens the model catalogue directly from
+  a loader, even before you connect it. Search, download and apply a model
+  without leaving the workflow. The catalogue now includes image upscalers.
+
 - [Kandinsky ImageSR 2.0 BF16](#kandinsky-imagesr-20-bf16) restores images at 1× or enlarges them at 2× and 4×.
 - [@tritant](https://github.com/tritant) added **ERNIE-Image Base**, **Turbo**
   and the optional **Prompt Enhancer**. Open the [Base](workflow/ERNIE-Image/ERNIE-Image%20-%20Base%20-%20Text%20to%20Image.json)
@@ -90,6 +94,34 @@ Open **Models** next to **Manager** in the toolbar. The built-in catalogue group
 individual model files and bundles of matching components by family.
 Browse it offline, then choose which files to download from Hugging Face.
 Model weights are separate from the [Windows release ZIP](https://github.com/orion4d/SpaghUI/releases).
+
+### Getting weights from a node
+
+1. Click the **Get models…** arrow in a loader's title bar. The list includes
+   installed and downloadable files for that loader. Search by model name or
+   format. For a general diffusion, text encoder, VAE or LoRA loader, check
+   that the family and edition match the rest of the workflow.
+2. Choose a local or shared destination. Check the file size and licence,
+   then confirm **Download**. Opening a workflow never starts a download.
+3. If the workflow already names the installed file, run it directly.
+   Otherwise choose **Apply to workflow**, confirm the selection, and save.
+   This changes the selected loader only. When a socket supplies the value,
+   edit its upstream node instead. Applying a LoRA to an empty stack creates
+   the first row.
+
+This also works for SDXL, ControlNet, SAM 3.1, BiRefNet, face parsing, RIFE,
+Depth Anything, video and image upscalers. The image upscaler catalogue includes
+NMKD Siax, Real-ESRGAN, UltraSharp and OmniSR. The combined Qwen loader requires
+its original file layout. In **MaskPro → AI**, use **Get models…** and return
+to the editor after installation.
+
+**Ollama** has a separate **Get model…** button. Enter a model tag and confirm
+the download through your local Ollama server. For remote servers use **Ollama
+Pull Model**. **TensorRT** requires a local engine built for your hardware.
+Use the folder button to choose its directory. For files outside the catalogue,
+use the loader's manual controls or **Direct URL** for Safetensors.
+
+### Model Manager tabs
 
 - **Catalogue** lets you search by family or component and choose a local or
   shared destination. **Installed** lists files and lets you remove one at a time

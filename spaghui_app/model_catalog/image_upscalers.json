@@ -1,0 +1,86 @@
+{
+  "id": "image_upscalers",
+  "title": "Image upscalers · Spandrel",
+  "category": "Upscale",
+  "assets": [
+    {
+      "id": "siax4",
+      "folder": "upscale_models",
+      "file": "4x_NMKD-Siax_200k.pth",
+      "format": "NMKD Siax ×4 · PTH",
+      "source": "https://huggingface.co/uwg/upscaler",
+      "url": "https://huggingface.co/uwg/upscaler/resolve/f6bace545e358eab5491f8f39b90a2dd42e8cc77/ESRGAN/4x_NMKD-Siax_200k.pth",
+      "publisher": "uwg",
+      "license": "See original publisher terms",
+      "bytes": 66957746,
+      "sha256": "560424d9f68625713fc47e9e7289a98aabe1d744e1cd6a9ae5a35e9957fd127e",
+      "workflow_group": "Image upscalers"
+    },
+    {
+      "id": "realesrgan4",
+      "folder": "upscale_models",
+      "file": "RealESRGAN_x4plus.safetensors",
+      "format": "Real-ESRGAN ×4",
+      "source": "https://huggingface.co/Comfy-Org/Real-ESRGAN",
+      "url": "https://huggingface.co/Comfy-Org/Real-ESRGAN/resolve/5fd49b7b278836f48af63ecd314d0f98ab336105/RealESRGAN_x4plus.safetensors",
+      "publisher": "Comfy-Org",
+      "license": "bsd-3-clause",
+      "bytes": 66857836,
+      "sha256": "37f9a931c215f040aa6d50f711f2cb115f713c46df1d0d6469a8bd7bfe9a60bb",
+      "workflow_group": "Image upscalers"
+    },
+    {
+      "id": "ultrasharp4",
+      "folder": "upscale_models",
+      "file": "4x-UltraSharp.safetensors",
+      "format": "UltraSharp ×4",
+      "source": "https://huggingface.co/Kim2091/UltraSharp",
+      "url": "https://huggingface.co/Kim2091/UltraSharp/resolve/920fe218c211f831b43cb30327f203e2b59f5dab/4x-UltraSharp.safetensors",
+      "publisher": "Kim2091",
+      "license": "cc-by-nc-sa-4.0",
+      "bytes": 66864028,
+      "sha256": "36a340b5509b699d2c06cb445ddc1d3d39199ac734d889ed6d7915f60e05bcbc",
+      "workflow_group": "Image upscalers"
+    },
+    {
+      "id": "omnisr2",
+      "folder": "upscale_models",
+      "file": "OmniSR_X2_DIV2K.safetensors",
+      "format": "OmniSR ×2",
+      "source": "https://huggingface.co/Acly/Omni-SR",
+      "url": "https://huggingface.co/Acly/Omni-SR/resolve/b28a7caa0baba8669de3e49687e76e12448ea020/OmniSR_X2_DIV2K.safetensors",
+      "publisher": "Acly",
+      "license": "apache-2.0",
+      "bytes": 1655992,
+      "sha256": "79408fc23203bf161faa957c4a602cc40521ed2235a72d976bd9d375e6644611",
+      "workflow_group": "Image upscalers"
+    },
+    {
+      "id": "omnisr3",
+      "folder": "upscale_models",
+      "file": "OmniSR_X3_DIV2K.safetensors",
+      "format": "OmniSR ×3",
+      "source": "https://huggingface.co/Acly/Omni-SR",
+      "url": "https://huggingface.co/Acly/Omni-SR/resolve/b28a7caa0baba8669de3e49687e76e12448ea020/OmniSR_X3_DIV2K.safetensors",
+      "publisher": "Acly",
+      "license": "apache-2.0",
+      "bytes": 1673302,
+      "sha256": "4fb0b68fc314f798d2ddcf1f3d2253045ba3d959d8b9ae270c5a99b9f862ee12",
+      "workflow_group": "Image upscalers"
+    },
+    {
+      "id": "omnisr4",
+      "folder": "upscale_models",
+      "file": "OmniSR_X4_DIV2K.safetensors",
+      "format": "OmniSR ×4",
+      "source": "https://huggingface.co/Acly/Omni-SR",
+      "url": "https://huggingface.co/Acly/Omni-SR/resolve/b28a7caa0baba8669de3e49687e76e12448ea020/OmniSR_X4_DIV2K.safetensors",
+      "publisher": "Acly",
+      "license": "apache-2.0",
+      "bytes": 1697536,
+      "sha256": "dff25e4ed392cb5cbe534d920e292063a0555df9281c54c5ec321490a2a59832",
+      "workflow_group": "Image upscalers"
+    }
+  ],
+  "bundles": []
+}
