@@ -1,0 +1,41 @@
+{
+  "id": "kandinsky_imagesr",
+  "title": "Kandinsky ImageSR 2.0",
+  "category": "Upscale",
+  "assets": [
+    {
+      "id": "imagesr_20_transformer",
+      "folder": "diffusion_models",
+      "file": "kandinsky_imagesr_2_0_bf16.safetensors",
+      "source": "https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0",
+      "url": "https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0/resolve/8282a763d733ca85c05ec239f0b8056b8248c0bd/transformer/diffusion_pytorch_model.safetensors",
+      "license": "MIT",
+      "publisher": "kandinskylab",
+      "bytes": 7929931224,
+      "sha256": "ec04f8d456b197bb0281d0ea7bb263f096d4ba3899233fa5c2ff8aceea8796af",
+      "format": "4B BF16"
+    },
+    {
+      "id": "imagesr_20_vae",
+      "folder": "vae",
+      "file": "kandinsky_imagesr_2_0_vae.safetensors",
+      "source": "https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0",
+      "url": "https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0/resolve/8282a763d733ca85c05ec239f0b8056b8248c0bd/vae/diffusion_pytorch_model.safetensors",
+      "license": "MIT",
+      "publisher": "kandinskylab",
+      "bytes": 167666902,
+      "sha256": "f5b59a26851551b67ae1fe58d32e76486e1e812def4696a4bea97f16604d40a3",
+      "format": "ImageSR BF16 VAE"
+    }
+  ],
+  "bundles": [
+    {
+      "id": "imagesr_20_bf16",
+      "title": "4B BF16",
+      "assets": [
+        "imagesr_20_transformer",
+        "imagesr_20_vae"
+      ]
+    }
+  ]
+}

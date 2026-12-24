@@ -697,6 +697,8 @@ body.picking-color :is(.asset-preview, .preview-frame):hover { outline: 1px soli
 
 /* Application version controls. */
 #updates-version { font-weight: 600; margin-bottom: 4px; }
+#updates-warning { color: #efbf7c; }
+.panel-settings > #updates-target { min-width: 0; max-width: 100%; }
 #updates-source, #updates-message { overflow-wrap: anywhere; }
 .panel-settings > #updates-target, .panel-settings > button[id^="updates-"] { width: 100%; margin-top: 7px; }
 .updates-target-label { margin-top: 12px; font-size: 12px; }

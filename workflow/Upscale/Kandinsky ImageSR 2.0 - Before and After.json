@@ -1,0 +1,108 @@
+{
+  "version": 1,
+  "nodes": [
+    {
+      "id": "model",
+      "type": "load_diffusion_model",
+      "x": 32,
+      "y": 32,
+      "width": 455,
+      "params": {
+        "path": "kandinsky_imagesr_2_0_bf16.safetensors",
+        "vram_budget": 0,
+        "ram_budget": 0,
+        "memory_mode": "resident"
+      },
+      "inputs": {}
+    },
+    {
+      "id": "vae",
+      "type": "load_vae",
+      "x": 32,
+      "y": 333,
+      "width": 455,
+      "params": {
+        "path": "kandinsky_imagesr_2_0_vae.safetensors",
+        "vram_budget": 0,
+        "ram_budget": 0,
+        "memory_mode": "resident"
+      },
+      "inputs": {}
+    },
+    {
+      "id": "source",
+      "type": "source",
+      "x": 32,
+      "y": 621,
+      "params": {
+        "asset": "demo",
+        "label": "Sample Image"
+      },
+      "inputs": {},
+      "width": 455
+    },
+    {
+      "id": "upscale",
+      "type": "kandinsky_imagesr",
+      "x": 565,
+      "y": 150,
+      "params": {
+        "scale": "2",
+        "creativity": 4
+      },
+      "inputs": {
+        "image": "source",
+        "model": "model",
+        "vae": "vae"
+      },
+      "width": 330
+    },
+    {
+      "id": "compare",
+      "type": "image_comparer",
+      "x": 970,
+      "y": 120,
+      "params": {},
+      "inputs": {
+        "image_a": "source",
+        "image_b": "upscale"
+      },
+      "width": 710,
+      "previewHeight": 530,
+      "alignImages": true
+    },
+    {
+      "id": "guide",
+      "type": "note",
+      "x": 565,
+      "y": 483,
+      "params": {
+        "note": "A = original   /   B = Kandinsky ImageSR 2.0\nDrag the divider to compare. Try 1× to restore, 2× or 4× to enlarge. Creativity 4 is the default. Lower it for faithful details.\n\nModels → Catalogue → Upscale → Kandinsky ImageSR 2.0 · 4B BF16. Requires CUDA with native BF16. Enable Save Image to export.",
+        "markdown": false
+      },
+      "inputs": {},
+      "width": 330,
+      "height": 315
+    },
+    {
+      "id": "save",
+      "type": "save_image",
+      "x": 970,
+      "y": 850,
+      "params": {
+        "prefix": "",
+        "filename": "Kandinsky-ImageSR",
+        "subfolder": "",
+        "naming": "random",
+        "format": "PNG",
+        "quality": 92
+      },
+      "inputs": {
+        "image": "upscale"
+      },
+      "mode": "bypass",
+      "width": 350
+    }
+  ],
+  "groups": []
+}

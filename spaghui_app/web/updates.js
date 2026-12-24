@@ -11,40 +11,49 @@ window.SpaghUIUpdates = (() => {
     if (!response.ok) throw new Error(data.error || "Update request failed.");
     return data;
   }
-  function draw(data) {
+  function draw(data, chooseZip = false) {
     state = data;
     byId("updates-version").textContent = "Version " + data.version +
       (data.revision ? " · " + data.revision.slice(0, 8) : "");
     byId("updates-source").textContent = data.source +
-      (data.mode === "git" ? " · " + (data.branch || data.tag || "Selected version") : "");
+      (data.mode === "git" ? " · " + (data.branch || data.tag || "Detached") : "");
     const check = byId("updates-check"), apply = byId("updates-apply"), select = byId("updates-target");
-    const previous = select.value;
+    const previous = chooseZip && data.localZip ? data.localZip.id : select.value;
     select.replaceChildren();
-    for (const [label, items] of [["Versions", data.versions], ["Previous installations", data.backups]]) {
+    const groups = [
+      ["Repository", data.versions.filter(v => v.id === "latest")],
+      ["GitHub Releases", data.versions.filter(v => v.id !== "latest")],
+      ["Local ZIP", data.localZip ? [data.localZip] : []],
+      ["Previous installations", data.backups]
+    ];
+    for (const [label, items] of groups) {
       if (!items?.length) continue;
-      const group = document.createElement("optgroup"); group.label = label;
-      for (const item of items) {
-        const option = document.createElement("option"); option.value = item.id; option.textContent = item.label;
-        group.append(option);
-      }
+      const group = document.createElement("optgroup");
+      group.label = label;
+      for (const item of items) group.append(new Option(item.label, item.id));
       select.append(group);
     }
+    const empty = !select.options.length;
+    if (empty) select.append(new Option("Check or choose a ZIP", ""));
     if ([...select.options].some(o => o.value === previous)) select.value = previous;
-    check.disabled = data.busy || data.restartRequired;
+    const locked = data.busy || data.restartRequired;
+    check.disabled = locked;
     check.textContent = data.busy && data.operation === "check" ? "Checking…" : "Check for updates";
-    select.disabled = data.busy || data.restartRequired || !select.options.length;
-    apply.disabled = data.busy || data.restartRequired || !select.options.length || !data.configured || data.dirty;
+    byId("updates-zip").disabled = locked;
+    select.disabled = locked || empty;
+    apply.disabled = locked || empty || !data.configured || data.dirty;
     apply.textContent = data.busy && data.operation === "apply" ? "Installing…" : "Install selected version";
     byId("updates-restart").hidden = !data.restartRequired;
     byId("updates-restart").disabled = data.busy;
     byId("updates-restart").textContent = data.pendingDependencies ? "Restart and update dependencies" : "Restart SpaghUI";
+    const warning = byId("updates-warning");
+    warning.hidden = !data.dirty && data.configured;
+    warning.textContent = data.dirty
+      ? "Local edits found. You can check versions. Commit or stash your edits before installing."
+      : "Installation requires a Git clone with origin or a managed SpaghUI folder.";
     let message = data.message;
-    if (!message && !data.configured) message = data.mode === "git"
-      ? "Connect the origin remote and make the initial commit first."
-      : "Use a Git clone or an official SpaghUI release ZIP.";
-    if (data.dirty && !data.busy) message = "Local tracked files have changes. Commit or save them before updating.";
     if (data.restartRequired && !data.busy) message = data.error || "Restart SpaghUI to load the installed version.";
-    byId("updates-message").textContent = message || "Check for a newer version or choose a published version to downgrade.";
+    byId("updates-message").textContent = message || "Check the repository and GitHub Releases, or select a downloaded release ZIP.";
     byId("updates-message").classList.toggle("error", !!data.error);
     byId("updates-log").textContent = (data.log || []).join("\n");
     byId("updates-log-details").hidden = !data.log?.length;
@@ -61,6 +70,20 @@ window.SpaghUIUpdates = (() => {
   }
   async function action(name) {
     try {
+      if (name === "zip") {
+        byId("updates-zip").disabled = true;
+        try { draw(await call("/zip", {}), true); }
+        finally { byId("updates-zip").disabled = state?.busy || state?.restartRequired; }
+        return;
+      }
+      if (name === "apply") {
+        const selected = byId("updates-target").selectedOptions[0];
+        const from = selected.parentElement.label;
+        let note = "This replaces application files. A restart will be required.";
+        if (state.localZip?.id === selected.value) note += " Only install a ZIP from a trusted source.";
+        if (state.development) note += " This can replace unpublished development code.";
+        if (!confirm("Install " + from + " · " + selected.textContent + "?\n\n" + note)) return;
+      }
       draw(await call("/" + name, name === "check" ? {} : {
         target: byId("updates-target").value, expected: state.revision || state.version
       }));
@@ -98,6 +121,7 @@ window.SpaghUIUpdates = (() => {
   }
   function initialize(options) {
     hooks = options;
+    byId("updates-zip").onclick = () => action("zip");
     byId("updates-check").onclick = () => action("check");
     byId("updates-apply").onclick = () => action("apply");
     byId("updates-restart").onclick = restart;

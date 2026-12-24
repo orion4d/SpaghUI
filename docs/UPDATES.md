@@ -2,29 +2,44 @@
 
 ## Depuis Settings
 
-Ouvrir **Settings > Updates**, puis **Check for updates**.
-Choisir une version et cliquer **Install selected version**.
-Une fois les fichiers installés, cliquer **Restart SpaghUI** ou
-**Restart and update dependencies**. Les onglets ouverts sont conservés dans
-la session du navigateur ; les mots de passe doivent être saisis à nouveau.
+La rubrique **Settings → Updates** affiche la version du fichier `VERSION` et,
+pour un clone Git, la branche et le commit. Les versions de développement
+portent le suffixe `-dev`.
 
-- **Installation Git** : Latest suit la branche principale d'origin.
-  Les tags permettent de revenir à une version publiée. Une version sélectionnée
-  par tag utilise un HEAD détaché ; Latest permet de revenir sur la branche principale.
-  Les fichiers suivis localement modifiés doivent être enregistrés/committés avant une mise à jour.
-  Les plugins et workflows non suivis sont conservés.
-- **Installation ZIP** : la liste vient des Releases publiques de orion4d/SpaghUI.
-  Seules les archives SpaghUI avec leur manifeste sont acceptées.
-  Les fichiers applicatifs sont sauvegardés avant remplacement.
-  Les workflows existants, modèles, venv, données, caches et créations sont conservés.
-  Les modifications locales du code provoquent un refus de remplacement.
-- **Previous installations** permet de restaurer un état antérieur local.
-- Les mises à jour attendent une file de calcul vide. Elles ne s'appliquent pas
-  pendant un calcul. Les dépendances sont mises à jour au redémarrage, dans le
-  même venv, après la fermeture du processus précédent.
-- Si l'installation des dépendances échoue, le lanceur restaure les anciens fichiers
-  et réessaie les dépendances précédentes. Les sauvegardes sont dans data/updates/.
-- Sans Release publique, le mode ZIP n'affiche aucune version disponible.
+1. **Check for updates** consulte le dépôt et les versions publiées. Cette
+   consultation reste possible quand le code contient des modifications locales.
+2. Choisir **Repository** pour suivre la branche principale, **GitHub Releases**
+   pour installer une version publiée ou **Previous installations** pour restaurer
+   une sauvegarde. La sélection d'une version antérieure permet de rétrograder.
+3. Pour utiliser un fichier déjà téléchargé, cliquer sur **Choose local ZIP**.
+   Choisir le ZIP Windows de la release SpaghUI. L’archive doit contenir son
+   manifeste et les empreintes des fichiers doivent correspondre. Ces contrôles
+   ne garantissent pas la provenance. Utiliser uniquement une archive de confiance.
+4. Cliquer sur **Install selected version** et confirmer. Une fois la file de
+   calcul vide et les fichiers installés, cliquer sur **Restart SpaghUI** ou
+   **Restart and update dependencies**. Les onglets sont restaurés sans les mots de passe.
+
+### Clone Git
+
+L’application suit la branche principale d’origin en avance rapide uniquement.
+Avant l’installation, enregistrer les changements suivis dans un commit ou les
+mettre de côté avec Git. Une release utilise son tag en HEAD détaché. Pour un
+ZIP hors ligne, le tag doit déjà exister en local et son contenu doit correspondre
+à l’archive. Relancer **Check for updates** pour récupérer les tags manquants.
+**Repository** permet de revenir sur la branche principale.
+
+### Installation depuis un ZIP
+
+La branche `main` de `orion4d/SpaghUI` est téléchargée au commit affiché.
+Les releases utilisent leurs archives publiées. Les fichiers modifiés depuis
+le dernier manifeste sont protégés. Les workflows existants, modèles, données,
+caches et environnements Python sont conservés. Une installation écrase le code
+applicatif géré, y compris les ajouts de développement absents de la cible.
+Les sauvegardes se trouvent dans `data/updates/backups/`.
+Un dossier de sources sans Git ni manifeste ne peut pas être remplacé automatiquement.
+
+En cas d’échec de la mise à jour des dépendances, le lanceur restaure les anciens
+fichiers et réessaie l’installation des dépendances précédentes dans le même venv.
 
 ## Mise à jour manuelle avec Git
 
@@ -49,7 +64,7 @@ Pour revenir à une version publiée :
 ~~~powershell
 python app.py --stop-server
 git fetch --tags origin
-git switch --detach v0.1.2
+git switch --detach 0.1.7
 python scripts/update_dependencies.py
 python app.py
 ~~~

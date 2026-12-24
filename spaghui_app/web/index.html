@@ -140,11 +140,13 @@
           <p id="updates-version">Version…</p>
           <p id="updates-source" class="hint"></p>
           <button type="button" id="updates-check">Check for updates</button>
-          <label class="updates-target-label" for="updates-target">Version</label>
+          <button type="button" id="updates-zip">Choose local ZIP…</button>
+          <label class="updates-target-label" for="updates-target">Version to install</label>
           <select id="updates-target" disabled aria-label="Version to install"></select>
           <button type="button" id="updates-apply" disabled>Install selected version</button>
           <button type="button" id="updates-restart" hidden>Restart SpaghUI</button>
           <p id="updates-message" class="hint" role="status" aria-live="polite"></p>
+          <p id="updates-warning" class="hint" hidden></p>
           <details id="updates-log-details" hidden><summary>Update log</summary><pre id="updates-log"></pre></details>
           <p class="hint">Open workflows are restored after restart. Password fields must be re-entered.</p>
         </div>

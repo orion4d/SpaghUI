@@ -1775,6 +1775,14 @@ class Handler(BaseHTTPRequestHandler):
                     raise ValueError("Invalid manager request.")
                 self.json(200, CUSTOM_NODES.configure(json.loads(self.rfile.read(length))))
                 return
+            if path == "/api/updates/zip":
+                if self.headers.get_content_type() != "application/json" or not 0 < length <= 128:
+                    raise ValueError("Invalid ZIP selection request.")
+                if json.loads(self.rfile.read(length)) != {}:
+                    raise ValueError("Choose a local ZIP using the file picker.")
+                selected, _ = run_picker(Path.home() / "Downloads", "Select a trusted SpaghUI release ZIP", "release")
+                self.json(200, UPDATES.select_zip(selected))
+                return
             if path in {"/api/updates/check", "/api/updates/apply", "/api/updates/restart", "/api/updates/stop"}:
                 if self.headers.get_content_type() != "application/json" or not 0 < length <= 16384:
                     raise ValueError("Invalid update request.")

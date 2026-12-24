@@ -1,4 +1,4 @@
-# SpaghUI · 0.1.8 - Dev
+# SpaghUI · 0.1.8-dev
 
 <img width="2536" height="1300" alt="image" src="https://github.com/user-attachments/assets/e92cda1c-8145-4840-b02e-17090445ad7e" />
 
@@ -8,12 +8,19 @@ workflows locally. TensorRT is optional.
 
 [Install on Windows](#install-on-windows) · [Install on Linux](#install-on-linux) · [Try an upscale workflow](#using-pytorch-upscale-models) · [Set up MCP Live](docs/MCP.md) · [Releases](https://github.com/orion4d/SpaghUI/releases)
 
-## New in 0.1.8 Dev
-Native integration of ERNIE-Image Base and Turbo. Contributed by [@tritant](https://github.com/tritant)
+## New in 0.1.8-dev
+
+- [Kandinsky ImageSR 2.0 BF16](#kandinsky-imagesr-20-bf16) restores images at 1× or enlarges them at 2× and 4×.
+- [@tritant](https://github.com/tritant) added **ERNIE-Image Base**, **Turbo**
+  and the optional **Prompt Enhancer**. Open the [Base](workflow/ERNIE-Image/ERNIE-Image%20-%20Base%20-%20Text%20to%20Image.json)
+  or [Turbo](workflow/ERNIE-Image/ERNIE-Image%20-%20Turbo%20-%20Text%20to%20Image.json)
+  workflow, then check **Models → Current workflow** for the required weights.
+- [Settings → Updates](#updates-and-version-history) offers the repository branch,
+  published releases and a local release ZIP. Version checks work with local edits.
 
 ## New in 0.1.7
 
-[Release notes](docs/RELEASE_NOTES_0.1.7.md) · [Windows x64 ZIP and SHA-256 checksum](https://github.com/orion4d/SpaghUI/releases/tag/v0.1.7)
+[Release notes](docs/RELEASE_NOTES_0.1.7.md) · [Windows x64 ZIP and SHA-256 checksum](https://github.com/orion4d/SpaghUI/releases/tag/0.1.7)
 
 For Git updates, follow the [Windows](#install-on-windows) or [Linux](#install-on-linux)
 installation guide. To keep a copy of this version, download **SpaghUI-0.1.7-Windows-x64.zip**.
@@ -409,11 +416,17 @@ port over SSH. For example, if the server prints port 8189, run
 
 ## Updates and version history
 
-**Settings > Updates** checks the Git origin for clones and published GitHub
-Releases for ZIP installations. Install the latest version, select an older tag
-or release, or restore a previous local installation, then restart from Settings.
-Queued/running calculations must finish first. Existing ZIP workflows and local
-user directories are kept. Open tabs are restored after restart, without passwords.
+In **Settings → Updates**, click **Check for updates** to list the repository
+branch and GitHub Releases. Choose **Repository** for the latest development
+commit or **GitHub Releases** for a specific published version, including a downgrade.
+**Choose local ZIP** opens a downloaded SpaghUI release archive. Select **Install
+selected version**, confirm the replacement and restart from Settings.
+
+Git clones use the configured origin and require a clean working tree for tracked
+files. For offline installation in a clone, the ZIP must match a local release
+tag. ZIP installations check the manifest, back up application files and keep
+existing workflows. Only use release ZIPs from a trusted source. Wait for jobs to
+finish before installing. Restart restores open tabs without passwords.
 
 With the virtual environment activated, manual updates use `git pull --ff-only`,
 then `python scripts/update_dependencies.py` if requirements changed. Stop the
@@ -421,7 +434,7 @@ server first so Windows can replace loaded dependency files. See
 [docs/UPDATES.md](docs/UPDATES.md) for downgrade and return-to-latest commands.
 There is a single dependency file: **requirements.txt**, including pinned
 transitive versions and optional TensorRT declarations. **VERSION** identifies
-the published app version; Git installations also show their current commit.
+the installed build. Git installations also show their current commit.
 
 ## Using the workflow editor
 
@@ -571,6 +584,33 @@ under its [MIT license](nodes/SECRET_AGENT_LICENSE.txt).
   saved workflow.
 - Video muxing requires `ffmpeg` and `ffprobe` on PATH. OCR uses Tesseract
   and its installed language packs.
+
+## Kandinsky ImageSR 2.0 BF16
+
+Open [Kandinsky ImageSR 2.0 – Before and After](workflow/Upscale/Kandinsky%20ImageSR%202.0%20-%20Before%20and%20After.json)
+under **Workflows → Upscale**. In **Models → Catalogue → Upscale**, choose
+**Kandinsky ImageSR 2.0** and install the **4B BF16** bundle (8.1 GB).
+You can also use **Models → Current workflow** to check both files.
+The node runs locally on a CUDA GPU with native BF16 support. It uses
+the existing SpaghUI dependencies and needs no ComfyUI installation.
+
+| Component | Default path under the local or shared models folder |
+| --- | --- |
+| Transformer | `diffusion_models/kandinsky_imagesr_2_0_bf16.safetensors` |
+| VAE | `vae/kandinsky_imagesr_2_0_vae.safetensors` |
+
+Use **Load Diffusion Model** for the transformer and **Load VAE** for the VAE.
+Connect both to **Kandinsky ImageSR 2.0 BF16** along with **Load Image**.
+The example uses full GPU for inference. **Image Comparer** shows both images.
+The editor converts earlier workflows with inline model paths on opening.
+Use **1×** for restoration at the original size, **2×** or **4×** to enlarge.
+Start at **Creativity 4**. Lower it toward 0 for closer fidelity or raise it
+toward 8 for more invented detail. The model processes 1024 px output tiles
+with 25% overlap. Alpha is resized separately. Output is limited to 40.96 MP.
+The example leaves **Save Image** bypassed until you enable it.
+
+[Official weights](https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0) ·
+[ImageSR source](https://github.com/kandinskylab/kandinsky-image-sr)
 
 ## Using PyTorch upscale models
 

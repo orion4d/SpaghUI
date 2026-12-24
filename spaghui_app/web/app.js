@@ -3311,10 +3311,38 @@ function workflow(tab = activeTab) {
   return tab.root;
 }
 
+// Upgrade the experimental inline ImageSR paths in browser sessions and saved graphs.
+function splitImageSRLoaders(data) {
+  const legacy = data.nodes.filter(n => n?.type === "kandinsky_imagesr" &&
+    ["model", "vae"].some(k => !n.inputs?.[k] && typeof n.params?.[k] === "string"));
+  if (!legacy.length) return data;
+  const graph = structuredClone(data);
+  const old = graph.nodes.slice();
+  let bottom = Math.max(0, ...old.map(n => (n?.y || 0) + (n?.height || 420)));
+  for (const n of old) {
+    if (n?.type !== "kandinsky_imagesr" || !n.params) continue;
+    n.inputs ??= {};
+    for (const key of ["model", "vae"]) {
+      if (!n.inputs[key] && typeof n.params[key] === "string") {
+        if (graph.nodes.length >= 100) throw new Error("Make room for the two ImageSR loaders in this workflow.");
+        const id = crypto.randomUUID();
+        graph.nodes.push({ id, type: key === "model" ? "load_diffusion_model" : "load_vae",
+          x: Math.max(0, n.x - 510), y: bottom + 40, width: 455,
+          params: {path: n.params[key], memory_mode: "resident"}, inputs: {} });
+        bottom += 310;
+        n.inputs[key] = id;
+      }
+      delete n.params[key];
+    }
+  }
+  return graph;
+}
+
 function restoreWorkflow(data, depth = 0) {
   if (data?.version !== 1 || !Array.isArray(data.nodes) || data.nodes.length > 100 || depth > maxClusterDepth) {
     throw new Error("Invalid workflow format.");
   }
+  data = splitImageSRLoaders(data);
   rememberMissingPorts(data);
   const ids = new Set();
   const record = value => value !== null && typeof value === "object" && !Array.isArray(value);

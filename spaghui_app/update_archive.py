@@ -26,11 +26,11 @@ def managed_name(name):
     if name != path.as_posix() or any(p.endswith((".", " ")) or re.search(r'[<>"|?*\x00-\x1f]', p)
                                           or re.fullmatch(r"(?:CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(?:\..*)?", p, re.I) for p in path.parts):
         raise ValueError("Invalid application filename.")
-    if path.is_absolute() or any(p in {"", ".", ".."} or p in PRIVATE_PARTS for p in path.parts):
+    if path.is_absolute() or any(p in {"", ".", ".."} or p.casefold() in PRIVATE_PARTS for p in path.parts):
         raise ValueError("An archive cannot contain private directories or parent paths.")
     if not path.parts or (len(path.parts) == 1 and name not in ROOT_FILES) or (len(path.parts) > 1 and path.parts[0] not in ROOT_DIRS):
         raise ValueError("An archive contains a file outside the application.")
-    if name.startswith(PRIVATE_PREFIXES) or path.suffix.lower() in {".safetensors", ".pth", ".pt", ".ckpt", ".engine", ".exe", ".dll", ".pyc"}:
+    if name.casefold().startswith(PRIVATE_PREFIXES) or path.suffix.lower() in {".safetensors", ".pth", ".pt", ".ckpt", ".engine", ".exe", ".dll", ".pyc"}:
         raise ValueError("An archive contains runtime files or model weights.")
     return name
 
@@ -64,7 +64,7 @@ def manifest(raw):
         raise ValueError("Empty release manifest.")
     return result
 
-def read_archive(path):
+def unpack(path, *, repository=False):
     if path.stat().st_size > MAX_ARCHIVE:
         raise ValueError("Release ZIP exceeds 128 MiB.")
     with zipfile.ZipFile(path) as archive:
@@ -75,15 +75,24 @@ def read_archive(path):
         prefix = "" if "MANIFEST.sha256" in names else names[0].split("/")[0] + "/" if names else ""
         if prefix and prefix[:-1] in ("", ".", ".."):
             raise ValueError("Invalid release ZIP root.")
-        files = {}
+        files, seen = {}, set()
         for info in infos:
             if prefix and not info.filename.startswith(prefix):
                 raise ValueError("Release ZIP must have one application root.")
             name = info.filename[len(prefix):]
             managed_name(name)
-            if name.casefold() in {key.casefold() for key in files} or (info.external_attr >> 16) & 0o170000 == 0o120000:
+            if name.casefold() in seen or (info.external_attr >> 16) & 0o170000 == 0o120000:
                 raise ValueError("Duplicate or linked release file.")
+            seen.add(name.casefold())
             files[name] = archive.read(info)
+        for required in ("app.py", "VERSION", "requirements.txt", "spaghui_app/launcher.py", "spaghui_app/server.py"):
+            if required not in files:
+                raise ValueError(f"Required application file missing: {required}")
+        if repository:
+            # Only the updater's pinned GitHub source download can use this path.
+            # The manifest committed on main belongs to the last release.
+            files.pop("MANIFEST.sha256", None)
+            return files
         if "MANIFEST.sha256" not in files:
             raise ValueError("Use the SpaghUI release ZIP, which includes MANIFEST.sha256.")
         checksums = manifest(files["MANIFEST.sha256"])
@@ -92,10 +101,14 @@ def read_archive(path):
         for name, checksum in checksums.items():
             if digest(files[name]) != checksum:
                 raise ValueError(f"Release checksum mismatch: {name}")
-        for required in ("app.py", "requirements.txt", "spaghui_app/launcher.py", "spaghui_app/server.py"):
-            if required not in files:
-                raise ValueError(f"Required application file missing: {required}")
         return files, checksums
+
+
+def read_archive(path):
+    try:
+        return unpack(path)
+    except (zipfile.BadZipFile, RuntimeError, OSError) as exc:
+        raise ValueError("Cannot read the SpaghUI release ZIP.") from exc
 
 def write_archive(path, files):
     checksums = {name: digest(raw) for name, raw in files.items() if name != "MANIFEST.sha256"}
@@ -109,6 +122,8 @@ def write_archive(path, files):
 def apply_archive(root, archive_path, backup_path):
     files, incoming = read_archive(archive_path)
     old_manifest = root / "MANIFEST.sha256"
+    if not old_manifest.is_file():
+        old_manifest = root / "data/updates/source.sha256"
     if not old_manifest.is_file():
         raise ValueError("This source folder has no release manifest. Use Git, or install a release ZIP.")
     previous = manifest(old_manifest.read_bytes())

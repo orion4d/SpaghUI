@@ -73,7 +73,7 @@ official variant may require changing the file selected in the workflow.
 
 ## Catalogue scope
 
-The 12 manifests describe native model families. Shared encoders and VAEs
+The manifests describe native model families. Shared encoders and VAEs
 use the same ID and record in each relevant family. Each checkpoint has a
 bundle with the matching components. Bundles are presets, and alternative
 encoders and VAEs are also directly selectable.
@@ -83,6 +83,7 @@ encoders and VAEs are also directly selectable.
 | BiRefNet | HR and Lite | Dedicated BiRefNet folder |
 | FLUX.2 Klein | 4B and 9B BF16, FP8, INT8 ConvRot and NVFP4, plus Base BF16 and FP8 | Qwen3 4B or 8B, FLUX.2 VAE |
 | Ideogram 4.6 | BF16, INT8 ConvRot | Qwen3-VL 8B, FLUX.2 VAE |
+| Kandinsky ImageSR 2.0 | Original 4B BF16 | Matching BF16 VAE, 1× / 2× / 4× |
 | Krea 2 | Raw and Turbo BF16, scaled FP8, INT8 ConvRot and INT4 W4A4, plus Turbo FP8 | Qwen3-VL 4B, Qwen Image VAE |
 | LTX-2.5 | Distilled BF16 and INT8 ConvRot | Gemma4 with projection, audio and video VAEs, spatial x2 |
 | MiniMax H3 | Pruned FL2VA and Ref2VA BF16, scaled FP8, INT8 ConvRot, W6A8 and mixed W4A8 | Qwen3-VL 32B BF16, INT4/INT8 ConvRot or NVFP4 AWQ, FP16/INT8 video and FP32 audio VAEs |

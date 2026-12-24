@@ -28,6 +28,8 @@ if __name__ == "__main__":
             if mode == "audio":
                 filters.append(("All files", "*.*"))
             path = filedialog.askopenfilename(**options, filetypes=filters)
+        elif mode == "release":
+            path = filedialog.askopenfilename(**options, filetypes=[("SpaghUI release ZIP", "*.zip")])
         elif mode == "checkpoint":
             path = filedialog.askopenfilename(**options, filetypes=[("Safetensors checkpoints", "*.safetensors")])
         else:

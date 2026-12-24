@@ -10,6 +10,11 @@ licences in bundled third-party files continue to apply to those files.
   See nodes/orion4d_maskpro/web/vendor/paper/LICENSE.txt.
 - FIBO 2.0 uses a subset of DejaVu Sans for text layout.
   See [the bundled font licence](spaghui_app/diffusion/fibo2/fonts/LICENSE-DejaVu.txt).
+- Kandinsky ImageSR 2.0 by kandinskylab and gen-ai-team (MIT).
+  The 4B transformer, calibration and tiling in nodes/kandinsky_imagesr are
+  adapted from [Kandinsky Lab](https://github.com/kandinskylab/kandinsky-image-sr/tree/f8119222e190be41486adda7c5153751c198ff39).
+  [Model configs](https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0/tree/8282a763d733ca85c05ec239f0b8056b8248c0bd)
+  are bundled without weights. See [the licence](licenses/kandinsky-image-sr.txt).
 - Secret Agent nodes: nodes/SECRET_AGENT_LICENSE.txt (MIT).
 - BiRefNet offline implementation: ZhengPeng and contributors, MIT.
   Source: https://github.com/ZhengPeng7/BiRefNet
