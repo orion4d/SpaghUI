@@ -6,7 +6,7 @@ import unittest
 from unittest.mock import patch
 
 import spaghui_app
-import server as picker
+from spaghui_app import media_picker as picker
 
 
 class PickerTests(unittest.TestCase):
