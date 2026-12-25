@@ -12,7 +12,6 @@ import threading
 import time
 import webbrowser
 from collections import OrderedDict
-from dataclasses import replace
 from functools import lru_cache
 from http.server import ThreadingHTTPServer
 from pathlib import Path
@@ -37,7 +36,7 @@ from media_files import save_upload_stream, temporary_exports
 from nodes import NODE_PACKAGES, Node, discover, english_label
 import node_extensions
 from spaghui_app import checkpoint_routes, mcp_editor, mcp_results, media_routes, run_routes, workflow_routes
-from spaghui_app import workflow_index
+from spaghui_app import editor_inputs, workflow_index
 from spaghui_app.custom_nodes_manager import CustomNodesManager
 from spaghui_app.graph_traversal import connection, planned_nodes, validate_acyclic
 from spaghui_app.http_handler import HTTPHandler
@@ -673,78 +672,15 @@ def evaluate(workflow, target, output=None, *, checkpoint=None, execution_number
 
 
 def resolve_node_parameters(workflow, target, names):
-    indexed = index_workflow(workflow)
-    validate_acyclic(indexed)
-    if not isinstance(target, str) or target not in indexed:
-        raise ValueError("Node not found.")
-    if (not isinstance(names, list) or not 1 <= len(names) <= 32 or
-            any(not isinstance(key, str) for key in names) or len(set(names)) != len(names)):
-        raise ValueError("Choose 1 to 32 node fields.")
-    node = indexed[target]
-    original = node["_definition"]
-    fields = original.describe()["fields"]
-    if any(not isinstance(key, str) or key not in fields or
-           fields[key]["kind"] not in {"number", "text", "boolean", "color", "select"} for key in names):
-        raise ValueError("A requested field cannot be resolved.")
-    ports = tuple((key, label) for key, label in original.ports if key in names)
-    def read(params, *values):
-        connected = dict(zip((key for key, _ in ports), values, strict=True))
-        result = {key: _argument(fields[key], connected.get(key) if connected.get(key) is not None
-                                 else params.get(key, fields[key]["default"])) for key in names}
-        return {"out": json.dumps(result, ensure_ascii=False, allow_nan=False)}
-    node["_definition"] = replace(original, process=read, ports=ports,
-        fields={key: original.fields[key] for key in names},
-        outputs=(("out", "Parameters"),), output_types={"out": "text"},
-        models=None, uses_checkpoint=False, uses_node_context=False,
-        uses_execution_number=False, reads_parameters=False, lazy_ports=frozenset(),
-        terminal=False, run_target=False, collects=False, volatile=True, control_provider=True)
-    value, _ = evaluate(workflow, target, indexed=indexed, controls_only=True)
-    if not isinstance(value, str):
-        raise ValueError("Connected controls must provide a single value.")
-    return json.loads(value)
+    return editor_inputs.resolve_node_parameters(
+        workflow, target, names, indexed=index_workflow(workflow), evaluate=evaluate
+    )
 
 
 def resolve_editor_inputs(workflow, target):
-    from PIL import ImageOps
-
-    indexed = index_workflow(workflow)
-    validate_acyclic(indexed)
-    if not isinstance(target, str) or target not in indexed:
-        raise ValueError("Node not found.")
-    node = indexed[target]
-    original = node["_definition"]
-    ports = tuple((key, label) for key, label in original.ports
-                  if original.port_types.get(key, "image") == "image" and key in node["inputs"])
-    if not ports:
-        return {"inputs": {}, "images": {}, "ui": {}}
-    context = node_extensions.EditorContext(preview_cache.namespace(workflow), target)
-    hook = getattr(NODE_PACKAGES[node["type"]], "EDITOR_INPUTS", {}).get(node["type"])
-    def read(params, *values):
-        images = {}
-        for (key, _), value in zip(ports, values, strict=True):
-            if isinstance(value, Series):
-                value = value.item(0) if value.length else None
-            if value is not None and not isinstance(value, Image.Image):
-                raise ValueError("The editor input must be an image.")
-            images[key] = value
-        if hook:
-            images = hook(images)
-        for key, image in images.items():
-            if image is None:
-                continue
-            image = display_image(image)
-            context.inputs[key] = context.image(image, "input_" + key)
-        context.params = params
-        context.save({"editor_input_snapshot": True})
-        return {"out": json.dumps({"inputs": context.inputs, "images": context.images, "params": params,
-                                  "ui": {"editor_input_snapshot": True}})}
-    node["_definition"] = replace(original, process=read, ports=ports, fields={},
-        outputs=(("out", "Editor input"),), output_types={"out": "text"}, models=None,
-        uses_checkpoint=False, uses_node_context=False, uses_execution_number=False,
-        reads_parameters=False, lazy_ports=frozenset(), terminal=False, run_target=False,
-        collects=True, volatile=True, control_provider=True, preview_provider=True)
-    value, _ = evaluate(workflow, target, indexed=indexed, preview_only=True)
-    return json.loads(value)
+    return editor_inputs.resolve_editor_inputs(
+        workflow, target, indexed=index_workflow(workflow), evaluate=evaluate
+    )
 
 
 def execute_run(run, payload):
