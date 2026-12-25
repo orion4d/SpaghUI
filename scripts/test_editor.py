@@ -90,6 +90,58 @@ def compare_images(page):
     print("Image comparison OK")
 
 
+def graph_connections(page):
+    page.evaluate("""() => {
+        const source = newNode("source", 0, 0, "src");
+        source.params.asset = "demo";
+        const a = newNode("output", 500, 0, "left");
+        const b = newNode("output", 980, 0, "right");
+        showWorkflow({version: 1, nodes: [source, a, b]}, "Connections");
+        const output = nodeById("left");
+        if (link({node: "src", port: "width"}, output, "image") || output.inputs.image)
+            throw Error("Incompatible connection accepted");
+        const legacy = {version: 1, nodes: [{type: "kandinsky_imagesr", id: "sr", x: 0, y: 0,
+            params: {model: "model.safetensors", vae: "vae.safetensors"}}]};
+        const upgraded = restoreWorkflow(legacy);
+        if (legacy.nodes.length !== 1 || upgraded.nodes.length !== 3 ||
+            !upgraded.nodes[0].inputs.model || !upgraded.nodes[0].inputs.vae)
+            throw Error("ImageSR loader migration");
+        const missing = restoreWorkflow({version: 1, nodes: [
+            {type: "offline_fixture", id: "unknown", x: 0, y: 0, params: {token: "private"}},
+            {...a, inputs: {image: {node: "unknown", port: "result"}}}
+        ]});
+        if (Object.keys(missing.nodes[0].params).length || missing.nodes[1].inputs.image.port !== "result")
+            throw Error("Missing port restoration");
+        fit();
+    }""")
+    source = page.locator('.port[data-node="src"][data-port="out"]')
+    left = page.locator('.port[data-node="left"][data-port="image"]')
+    right = page.locator('.port[data-node="right"][data-port="image"]')
+    source.drag_to(left)
+    page.wait_for_function('nodeById("left").inputs.image === "src"')
+    left.drag_to(right)
+    page.wait_for_function('!nodeById("left").inputs.image && nodeById("right").inputs.image === "src"')
+    page.evaluate("""() => {
+        const paths = wires.querySelectorAll("path:not(.pending)");
+        if (paths.length !== 1) throw Error("Wire count");
+        const path = paths[0];
+        const start = path.getPointAtLength(0);
+        const end = path.getPointAtLength(path.getTotalLength());
+        const a = pinPosition("src", "out", "out");
+        const b = pinPosition("right", "image", "in");
+        if (Math.hypot(start.x - a.x, start.y - a.y) > 1 || Math.hypot(end.x - b.x, end.y - b.y) > 1)
+            throw Error("Misaligned wire");
+    }""")
+    right.click(button="right")
+    page.wait_for_function('!nodeById("right").inputs.image && !wires.querySelector("path")')
+    page.evaluate("""async () => {
+        await applyHistory(true);
+        if (nodeById("right").inputs.image !== "src") throw Error("Undo disconnect");
+        closeTab(activeTab);
+    }""")
+    print("Port types, wire drag, reconnect, alignment, undo and workflow migration OK")
+
+
 def graph_editing(page):
     page.evaluate("""async () => {
         const input = newNode("source", 0, 0, "sample");
@@ -305,6 +357,7 @@ def exercise(server, url):
             missing = page.evaluate("catalog.filter(([id, def]) => def.web && !nodeWeb.has(id)).map(([id]) => id)")
             assert not missing, f"Web editors failed to load: {missing}"
             library_search(page)
+            graph_connections(page)
             graph_editing(page)
             job_queue(page)
             compare_images(page)
