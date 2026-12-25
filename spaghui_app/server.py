@@ -38,10 +38,10 @@ from media_files import MAX_UPLOAD, UPLOAD_ID, commit as commit_exports, decode_
 from media_files import save_upload_stream, temporary_exports
 from nodes import NODE_PACKAGES, Node, discover, english_label
 import node_extensions
-from spaghui_app import mcp_editor, mcp_results
+from spaghui_app import checkpoint_routes, mcp_editor, mcp_results
 from spaghui_app.custom_nodes_manager import CustomNodesManager
 from spaghui_app.http_handler import HTTPHandler
-# Keep the server-level picker functions available to existing node packages.
+# Keep the server-level media and picker imports available to existing node packages.
 from spaghui_app.media_picker import (
     MAX_AUDIO_UPLOAD, MAX_IMAGE_UPLOAD, depth_weights, media_directories, media_start,
     pick_directory, pick_media, remember_media_directory, run_picker,
@@ -1335,29 +1335,7 @@ class Handler(HTTPHandler):
             else:
                 self.json(200, log_history.since(after))
             return
-        if "model_only_lora_stack" in CATALOG and path in {"/api/loras", "/api/loras/info", "/api/loras/preview"}:
-            from nodes.model_only_lora_stack.files import IMAGE_EXTENSIONS, companion, list_loras, lora_path, read_triggers
-
-            try:
-                if path == "/api/loras":
-                    self.json(200, {"files": list_loras()})
-                else:
-                    query = parse_qs(address.query, max_num_fields=1)
-                    model = lora_path(query.get("name", [""])[0])
-                    preview = companion(model, IMAGE_EXTENSIONS)
-                    if path == "/api/loras/info":
-                        trigger, source = read_triggers(model)
-                        self.json(200, {"preview": preview is not None, "trigger": trigger, "source": source})
-                    elif preview is None:
-                        self.json(404, {"error": "LoRA preview not found."})
-                    else:
-                        image = imaging.read_image(preview)
-                        image.thumbnail((320, 320), Image.Resampling.LANCZOS)
-                        self.reply(200, "image/png", imaging.png(image))
-            except FileNotFoundError as exc:
-                self.json(404, {"error": str(exc)})
-            except (ValueError, OSError, RuntimeError, Image.DecompressionBombError) as exc:
-                self.json(400, {"error": str(exc)})
+        if checkpoint_routes.handle_get(self, path, address.query, CATALOG):
             return
         if path == "/api/workflows":
             try:
@@ -1700,62 +1678,7 @@ class Handler(HTTPHandler):
                     finally:
                         RUN_LOCK.release()
                 return
-            if path in {"/api/depth-weights", "/api/depth-weights/pick"}:
-                if self.headers.get_content_type() != "application/json" or not 0 < length <= 1024:
-                    raise ValueError("Invalid depth weights request.")
-                payload = json.load(io.BytesIO(self.rfile.read(length)))
-                kind = payload.get("kind") if isinstance(payload, dict) else None
-                self.json(200, depth_weights(kind, path.endswith("/pick")))
-                return
-            if path in {"/api/checkpoints", "/api/checkpoints/pick"}:
-                if self.headers.get_content_type() != "application/json" or not 0 < length <= 32 * 1024:
-                    raise ValueError("Invalid checkpoint request.")
-                payload = json.load(io.BytesIO(self.rfile.read(length)))
-                if not isinstance(payload, dict) or not isinstance(payload.get("kind"), str):
-                    raise ValueError("Invalid checkpoint type.")
-                folder = COMPONENT_FOLDERS.get(payload["kind"])
-                raw = payload.get("path")
-                if folder is None or not isinstance(raw, str):
-                    raise ValueError("Invalid checkpoint selection.")
-                try:
-                    candidate = Path(raw).expanduser()
-                    absolute = candidate.is_absolute()
-                    selected_file = model_paths.resolve_model(folder, raw) if raw.strip() else None
-                except (OSError, ValueError, RuntimeError):
-                    # An invalid imported path must not disable the picker.
-                    # Never resolve a parent traversal or change a saved selection.
-                    selected_file = None
-                    absolute = False
-                initial = selected_file.parent if selected_file and selected_file.is_file() else model_paths.preferred_directory(folder)
-                if path.endswith("/pick"):
-                    label = "VAE" if payload["kind"] == "vae" else "Model"
-                    chosen = pick_directory(initial, f"Choose {label}", "checkpoint")
-                    self.json(200, {"path": model_paths.relative_choice(folder, chosen) if chosen else None})
-                elif absolute:
-                    directory = candidate.parent
-                    files = sorted((entry.name for entry in directory.iterdir() if entry.is_file()
-                                    and entry.suffix.lower() == ".safetensors"), key=str.casefold) if directory.is_dir() else []
-                    self.json(200, {"directory": str(directory), "files": files,
-                                    "projectDefault": False, "selected": candidate.name})
-                else:
-                    files = model_paths.list_models(folder)
-                    self.json(200, {"directory": str(initial), "files": files,
-                                    "projectDefault": True, "selected": raw.replace("\\", "/")})
-                return
-            if "model_only_lora_stack" in CATALOG and path == "/api/loras/pick":
-                from nodes.model_only_lora_stack.files import lora_path
-
-                if self.headers.get_content_type() != "application/json" or not 0 < length <= 32 * 1024:
-                    raise ValueError("Invalid LoRA picker request.")
-                payload = json.load(io.BytesIO(self.rfile.read(length)))
-                if not isinstance(payload, dict) or not isinstance(payload.get("path"), str):
-                    raise ValueError("Invalid LoRA path.")
-                initial = model_paths.resolve_model("loras", payload["path"]) if payload["path"] else None
-                directory = initial.parent if initial and initial.is_file() else model_paths.preferred_directory("loras")
-                chosen = pick_directory(directory, "Choose a LoRA", "checkpoint")
-                if chosen:
-                    chosen = model_paths.relative_choice("loras", lora_path(chosen))
-                self.json(200, {"path": chosen})
+            if checkpoint_routes.handle_post(self, path, length, CATALOG, pick_directory):
                 return
             route = RUN_ROUTE.fullmatch(path)
             if route and route[2] in {"pause", "resume", "stop"}:
