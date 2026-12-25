@@ -16,6 +16,7 @@
     "Update timm imports and remove registry decorators.",
     "Drop obsolete TorchScript decorator (PyTorch 2.16 compatibility).",
     "Import training-only Kornia filter lazily; inference does not need Kornia.",
-    "Use a plain configuration class and CPU scalars during meta-device construction."
+    "Use a plain configuration class and CPU scalars during meta-device construction.",
+    "Share full and lite inference code. Select Swin-T or Swin-L per model and restrict legacy backbone loading to weights."
   ]
 }

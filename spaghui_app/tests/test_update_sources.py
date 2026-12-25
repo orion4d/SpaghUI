@@ -61,6 +61,21 @@ class UpdateTests(unittest.TestCase):
             self.manager._apply(choice["id"])
         self.assertEqual((self.root / "app.py").read_bytes(), b"edited")
 
+    def test_personal_folders_are_never_release_targets(self):
+        for path in ("lists/_perso/item.txt", "workflow/_PERSO/file.json", "site/index.html"):
+            with self.subTest(path=path), self.assertRaises(ValueError):
+                archives.managed_name(path)
+        self.assertEqual(archives.managed_name("lists/Starter/demo.txt"), "lists/Starter/demo.txt")
+
+    def test_source_archive_requires_a_release_manifest_for_local_install(self):
+        import zipfile
+        with zipfile.ZipFile(self.zip, "w") as archive:
+            for name, raw in self.files.items():
+                archive.writestr("SpaghUI-main/" + name, raw)
+        with self.assertRaisesRegex(ValueError, "MANIFEST"):
+            self.manager.select_zip(self.zip)
+        self.assertEqual(archives.unpack(self.zip, repository=True), self.files)
+
     def test_invalid_archive_refused(self):
         self.zip.write_bytes(b"not a zip")
         with self.assertRaises(ValueError):

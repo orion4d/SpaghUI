@@ -1,5 +1,9 @@
 # Local work, environments, models and runtime state.
 /000-dev/
+/site/
+/MANIFEST.sha256
+/lists/_perso/
+/workflow/_perso/
 /.venv/
 /venv/
 /cache/

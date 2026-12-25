@@ -34,6 +34,21 @@ licences in bundled third-party files continue to apply to those files.
   controls of https://github.com/ssitu/ComfyUI_UltimateSDUpscale.
   No upstream implementation is bundled.
 
+## Model and asset references
+
+- SAM 3.1 uses OpenAI CLIP tokenizer data in `nodes/sam31/clip.bpe.gz`.
+  See the [bundled OpenAI notice](nodes/sam31/tokenizer.py) and the
+  [SAM checkpoint reference](spaghui_app/model_catalog/sam31.json).
+- RIFE frame interpolation follows the [Practical-RIFE](https://github.com/hzwer/Practical-RIFE)
+  model family. See the [RIFE catalogue](spaghui_app/model_catalog/rife.json).
+- Depth estimation uses the [Depth Anything V2 and DA3 models](spaghui_app/model_catalog/depth_anything.json)
+  and [Video Depth Anything](https://github.com/DepthAnything/Video-Depth-Anything)
+  by Chen et al. See the [video checkpoints](spaghui_app/model_catalog/video_depth_anything.json).
+- The LTX-2.5 and Wan 2.2 integrations use separate model files. See the
+  [LTX-2.5](spaghui_app/model_catalog/ltx25.json) and
+  [Wan 2.2](spaghui_app/model_catalog/wan.json) catalogues for sources
+  and terms by checkpoint.
+
 Python packages are installed separately by pip and retain their own licences.
 No Python interpreter, Python package wheels, model weights, user-installed fonts,
 FFmpeg, Tesseract or Ollama binaries are redistributed in the ZIP.

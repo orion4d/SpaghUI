@@ -36,7 +36,13 @@ le dernier manifeste sont protégés. Les workflows existants, modèles, donnée
 caches et environnements Python sont conservés. Une installation écrase le code
 applicatif géré, y compris les ajouts de développement absents de la cible.
 Les sauvegardes se trouvent dans `data/updates/backups/`.
-Un dossier de sources sans Git ni manifeste ne peut pas être remplacé automatiquement.
+
+Les archives **Code → Download ZIP** et **Source code** de GitHub ne sont pas
+des installations gérées. Certaines anciennes archives contiennent un manifeste
+périmé. Pour reprendre les mises à jour, installer un clone Git ou le ZIP
+**Windows x64** de la release dans un autre dossier, puis transférer ses fichiers
+personnels. Garder l’ancienne installation jusqu’à vérification. Ne pas supprimer
+le manifeste d’une installation issue du ZIP Windows.
 
 En cas d’échec de la mise à jour des dépendances, le lanceur restaure les anciens
 fichiers et réessaie l’installation des dépendances précédentes dans le même venv.

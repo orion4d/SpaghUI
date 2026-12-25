@@ -6,7 +6,7 @@ import math
 
 
 class Config:
-    def __init__(self) -> None:
+    def __init__(self, *, lite=False) -> None:
         # PATH settings
         self.sys_home_dir = os.path.expanduser('~')     # Make up your file system as: SYS_HOME_DIR/codes/dis/BiRefNet, SYS_HOME_DIR/datasets/dis/xx, SYS_HOME_DIR/weights/xx
 
@@ -57,13 +57,7 @@ class Config:
         self.num_workers = max(4, self.batch_size)          # will be decrease to min(it, batch_size) at the initialization of the data_loader
 
         # Backbone settings
-        self.bb = [
-            'vgg16', 'vgg16bn', 'resnet50',         # 0, 1, 2
-            'swin_v1_t', 'swin_v1_s',               # 3, 4
-            'swin_v1_b', 'swin_v1_l',               # 5-bs9, 6-bs4
-            'pvt_v2_b0', 'pvt_v2_b1',               # 7, 8
-            'pvt_v2_b2', 'pvt_v2_b5',               # 9-bs10, 10-bs5
-        ][6]
+        self.bb = "swin_v1_t" if lite else "swin_v1_l"
         self.lateral_channels_in_collection = {
             'vgg16': [512, 256, 128, 64], 'vgg16bn': [512, 256, 128, 64], 'resnet50': [1024, 512, 256, 64],
             'pvt_v2_b2': [512, 320, 128, 64], 'pvt_v2_b5': [512, 320, 128, 64],
@@ -1404,7 +1398,7 @@ def build_backbone(bb_name, pretrained=True, params_settings=''):
     return bb
 
 def load_weights(model, model_name):
-    save_model = torch.load(config.weights[model_name], map_location='cpu')
+    save_model = torch.load(config.weights[model_name], map_location='cpu', weights_only=True)
     model_dict = model.state_dict()
     state_dict = {k: v if v.size() == model_dict[k].size() else model_dict[k] for k, v in save_model.items() if k in model_dict.keys()}
     # to ignore the weights with mismatched size when I modify the backbone itself.
@@ -1983,9 +1977,9 @@ def patches2image(patches, grid_h=2, grid_w=2, patch_ref=None, transformation='(
 class BiRefNet(
     nn.Module
 ):
-    def __init__(self, bb_pretrained=False):
+    def __init__(self, bb_pretrained=False, *, lite=False):
         super(BiRefNet, self).__init__()
-        self.config = Config()
+        self.config = Config(lite=lite)
         self.epoch = 1
         self.bb = build_backbone(self.config.bb, pretrained=bb_pretrained)
 
@@ -2003,7 +1997,7 @@ class BiRefNet(
                 for _ in range(eval(self.config.squeeze_block.split('_x')[1]))
             ])
 
-        self.decoder = Decoder(channels)
+        self.decoder = Decoder(channels, settings=self.config)
 
         if self.config.ender:
             self.dec_end = nn.Sequential(
@@ -2080,9 +2074,9 @@ class BiRefNet(
 
 
 class Decoder(nn.Module):
-    def __init__(self, channels):
+    def __init__(self, channels, *, settings=None):
         super(Decoder, self).__init__()
-        self.config = Config()
+        self.config = settings if settings is not None else Config()
         DecoderBlock = eval(self.config.dec_blk)
         LateralBlock = eval(self.config.lat_blk)
 

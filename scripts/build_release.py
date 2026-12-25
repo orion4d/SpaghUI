@@ -2,6 +2,7 @@
 import argparse
 import hashlib
 import json
+import os
 from pathlib import Path
 import re
 import subprocess
@@ -35,9 +36,8 @@ def build(root, output=None):
     version = (root / "VERSION").read_text(encoding="utf-8").strip()
     if not re.fullmatch(r"\d+\.\d+\.\d+", version):
         raise ValueError("VERSION must contain a numeric release version, for example 0.1.2.")
-    import os
-    if os.environ.get("GITHUB_REF_TYPE") == "tag" and os.environ.get("GITHUB_REF_NAME") != "v" + version:
-        raise ValueError("The tag must match VERSION.")
+    if os.environ.get("GITHUB_REF_TYPE") == "tag" and os.environ.get("GITHUB_REF_NAME") != version:
+        raise ValueError(f"The release tag must be {version} (without a v prefix).")
     names = [name.decode("utf-8") for name in git(root, "ls-files", "-z").split(b"\0") if name]
     dependency_files = [name for name in names if Path(name).name.startswith("requirements") and name.endswith(".txt")]
     if dependency_files != ["requirements.txt"]:

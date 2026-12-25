@@ -10,6 +10,10 @@ workflows locally. TensorRT is optional.
 
 ## New in 0.1.8-dev
 
+- BiRefNet Lite and Full share one inference implementation and keep their
+  original checkpoint formats. [Automated checks](docs/PUBLISHING.md) cover
+  both variants, model selection and archive updates.
+
 - **[Get models…](#model-manager)** opens the model catalogue directly from
   a loader, even before you connect it. Search, download and apply a model
   without leaving the workflow. The catalogue now includes image upscalers.
@@ -453,6 +457,12 @@ branch and GitHub Releases. Choose **Repository** for the latest development
 commit or **GitHub Releases** for a specific published version, including a downgrade.
 **Choose local ZIP** opens a downloaded SpaghUI release archive. Select **Install
 selected version**, confirm the replacement and restart from Settings.
+
+For in-app updates, install from a Git clone or the **Windows x64 ZIP**
+attached to a release. GitHub's **Code → Download ZIP** and **Source code**
+archives lack a reliable release manifest. If you started from one of those
+archives, install in a separate folder and keep the original until you have
+copied your workflows and other personal files.
 
 Git clones use the configured origin and require a clean working tree for tracked
 files. For offline installation in a clone, the ZIP must match a local release

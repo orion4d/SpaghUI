@@ -9,7 +9,8 @@ ROOT_FILES = {"app.py", "VERSION", "requirements.txt", "README.md", "INSTALLATIO
               "lancer_windows.bat", "venv-activate.bat", "MANIFEST.sha256"}
 ROOT_DIRS = {"spaghui_app", "nodes", "scripts", "docs", "licenses", "workflow", "lists", ".github"}
 PRIVATE_PARTS = {".git", ".venv", "venv", "models", "data", "cache", "tmp", "000-dev", "__pycache__"}
-PRIVATE_PREFIXES = ("nodes/orion4d_textmakerpro/rendered_images/", "nodes/orion4d_textmakerpro/text_creations/",
+PRIVATE_PREFIXES = ("lists/_perso/", "workflow/_perso/",
+                    "nodes/orion4d_textmakerpro/rendered_images/", "nodes/orion4d_textmakerpro/text_creations/",
                     "nodes/orion4d_metaprompt/vision_inputs/", "nodes/orion4d_metaprompt/vision_presets/",
                     "nodes/orion4d_metaprompt/ollama_presets/", "nodes/orion4d_layer_manager/presets_gradients/",
                     "nodes/orion4d_layer_manager/presets_shadows/")
@@ -90,7 +91,7 @@ def unpack(path, *, repository=False):
                 raise ValueError(f"Required application file missing: {required}")
         if repository:
             # Only the updater's pinned GitHub source download can use this path.
-            # The manifest committed on main belongs to the last release.
+            # Older commits may contain a stale release manifest.
             files.pop("MANIFEST.sha256", None)
             return files
         if "MANIFEST.sha256" not in files:
