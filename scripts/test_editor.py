@@ -14,6 +14,7 @@ import sys
 import tempfile
 import threading
 
+from PIL import Image
 from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -169,6 +170,47 @@ def widgets(page):
     print("Notes, color picker and model catalogue OK")
 
 
+def image_import(page, root):
+    page.evaluate("""() => showWorkflow({version:1, nodes:[newNode("source", 0, 0, "upload")]},
+                                        "Import")""")
+    with page.expect_file_chooser() as picker:
+        page.click(".node .browser-image-picker")
+    picker.value.set_files(root / "models" / "loras" / "fixture.png")
+    page.wait_for_function("""() => {
+        const image = document.querySelector(".node .asset-preview img");
+        return nodeById("upload").params.label === "fixture.png" && image?.naturalWidth === 32;
+    }""")
+    page.click(".node .asset-preview img", button="right")
+    page.get_by_role("button", name="Open in MaskPro", exact=True).wait_for()
+    page.keyboard.press("Escape")
+    page.locator(".image-menu").wait_for(state="detached")
+    page.evaluate("applyHistory(true)")
+    assert page.evaluate('nodeById("upload").params.asset') is None
+    page.evaluate("applyHistory(false)")
+    assert page.evaluate('nodeById("upload").params.label') == "fixture.png"
+    print("Image import, MaskPro menu and undo OK")
+
+
+def lora_stack(page):
+    page.evaluate("""() => showWorkflow({version:1, nodes:[newNode("model_only_lora_stack", 0, 0)]},
+                                        "Adapters", null, "", true)""")
+    stack = page.locator(".node .lora-stack")
+    stack.get_by_text("+ Add LoRA", exact=True).click()
+    stack.locator(".lora-file").click()
+    page.locator(".lora-matches").get_by_text("fixture.safetensors", exact=True).click()
+    stack.locator(".lora-thumbnail").wait_for()
+    assert stack.get_by_label("Trigger words").input_value() == "sun, sky"
+    strength = stack.get_by_label("LoRA strength", exact=True)
+    strength.fill("0.75")
+    strength.press("Tab")
+    assert page.evaluate("JSON.parse(nodes[0].params.stack).rows[0].strength") == 0.75
+    stack.get_by_label("Bypass stack").check()
+    assert not page.evaluate("JSON.parse(nodes[0].params.stack).stack_enabled")
+    stack.get_by_label("Remove LoRA").click()
+    assert page.evaluate("JSON.parse(nodes[0].params.stack).rows") == []
+    print("LoRA selection, companion files and stack controls OK")
+
+
 def mcp(page, server):
     page.click("#mcp-toggle")
     page.check("#mcp-enabled")
@@ -209,6 +251,8 @@ def exercise(server, url):
             graph_editing(page)
             compare_images(page)
             widgets(page)
+            image_import(page, server.ROOT)
+            lora_stack(page)
             mcp(page, server)
             examples(page)
         finally:
@@ -231,6 +275,11 @@ def main():
         vae = root / "models" / "vae"
         vae.mkdir(parents=True)
         (vae / "sample.safetensors").touch()
+        loras = root / "models" / "loras"
+        loras.mkdir()
+        (loras / "fixture.safetensors").touch()
+        (loras / "fixture.txt").write_text("sun, sky, sun", encoding="utf-8")
+        Image.new("RGB", (32, 24), "orange").save(loras / "fixture.png")
         sys.path.insert(0, tmp)
         import spaghui_app
         import server
