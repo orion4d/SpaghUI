@@ -36,7 +36,7 @@ from media_files import save_upload_stream, temporary_exports
 from nodes import NODE_PACKAGES, Node, discover, english_label
 import node_extensions
 from spaghui_app import checkpoint_routes, mcp_editor, mcp_results, media_routes, run_routes, workflow_routes
-from spaghui_app import editor_inputs, model_routes, preview_routes, workflow_index
+from spaghui_app import editor_inputs, model_routes, preview_routes, status_routes, workflow_index
 from spaghui_app.custom_nodes_manager import CustomNodesManager
 from spaghui_app.graph_traversal import connection, planned_nodes, validate_acyclic
 from spaghui_app.http_handler import HTTPHandler
@@ -850,16 +850,8 @@ class Handler(HTTPHandler):
                 return
             self.serve_audio(audio)
             return
-        if path == "/api/status":
-            self.json(200, {**backend_status(), "editorProtocol": 3, "projectRoot": str(ROOT)})
-            return
-        if path == "/api/logs":
-            try:
-                after = max(0, int(parse_qs(address.query, max_num_fields=1).get("after", ["0"])[0]))
-            except ValueError:
-                self.json(400, {"error": "Invalid console cursor."})
-            else:
-                self.json(200, log_history.since(after))
+        if status_routes.handle_get(self, path, address.query, root=ROOT, backend=backend_status,
+                                    history=log_history, usage=system_usage):
             return
         if checkpoint_routes.handle_get(self, path, address.query, CATALOG):
             return
@@ -871,9 +863,6 @@ class Handler(HTTPHandler):
             return
         if path == "/api/nodes":
             self.json(200, NODE_DESCRIPTIONS)
-            return
-        if path == "/api/resources":
-            self.json(200, system_usage())
             return
         if path == "/api/anaglyph/presets":
             from nodes.anaglyph_depth.preset_store import list_presets
