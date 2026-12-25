@@ -57,6 +57,7 @@ EDITOR_ROUTES = {
     "/graph-history.js": ("graph-history.js", JS_MIME),
     "/canvas-view.js": ("canvas-view.js", JS_MIME),
     "/graph-selection.js": ("graph-selection.js", JS_MIME),
+    "/canvas-drag.js": ("canvas-drag.js", JS_MIME),
     "/app.js": ("app.js", JS_MIME),
     "/model-manager.js": ("model-manager.js", JS_MIME),
     "/model-manager.css": ("model-manager.css", "text/css; charset=utf-8"),
