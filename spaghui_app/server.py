@@ -513,7 +513,8 @@ def evaluate(workflow, target, output=None, *, checkpoint=None, execution_number
                 if any(isinstance(value, Image.Image) and value.width * value.height > imaging.MAX_IMAGE_PIXELS
                        for value in outputs.values()):
                     raise ValueError("Output exceeds 40.96 megapixels.")
-                if kind == "output":
+                # Editor input resolution returns a JSON snapshot, not a rendered image.
+                if kind == "output" and not preview_only:
                     preview = outputs["out"]
                     if isinstance(preview, Series) and on_item is not None:
                         pass

@@ -300,6 +300,22 @@ class HttpHandlerTests(unittest.TestCase):
             with Image.open(io.BytesIO(self.get(info["url"], 200)[1])) as image:
                 self.assertEqual(image.size, (info["width"], info["height"]))
 
+    def test_reading_preview_input_preserves_cached_output(self):
+        key = "d" * 32
+        graph = {"version": 1, "cacheId": key, "nodes": [
+            {"id": "src", "type": "source", "params": {"asset": "demo"}},
+            {"id": "view", "type": "output", "inputs": {"image": "src"}},
+        ]}
+        payload = json.dumps({"workflow": graph, "target": "view"}).encode()
+        with TemporaryDirectory() as tmp, patch("node_extensions.PROJECT_ROOT", Path(tmp)), \
+                patch("preview_cache.ROOT", Path(tmp) / "previews"):
+            server.preview_cache.save(key, "view", Image.new("RGB", (16, 8), "red"))
+            url = f"/api/previews/{key}/view/image"
+            original = self.get(url, 200)[1]
+            response = self.post("/api/node-editor-inputs/resolve", payload, 200, "application/json")[1]
+            self.assertIn("image", json.loads(response)["inputs"])
+            self.assertEqual(self.get(url, 200)[1], original)
+
     def test_preview_paste_thumbnail_mask_and_clear(self):
         url = "/api/previews/" + "b" * 32 + "/cluster/picture"
         data = io.BytesIO()
