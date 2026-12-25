@@ -1590,6 +1590,7 @@ class Handler(BaseHTTPRequestHandler):
             "/mcp-live.js": ("mcp-live.js", "text/javascript; charset=utf-8"),
             "/color-picker.js": ("color-picker.js", JS_MIME),
             "/node-notes.js": ("node-notes.js", JS_MIME),
+            "/mcp-menu.js": ("mcp-menu.js", JS_MIME),
             "/app.js": ("app.js", "text/javascript; charset=utf-8"),
             "/model-manager.js": ("model-manager.js", JS_MIME),
             "/model-manager.css": ("model-manager.css", "text/css; charset=utf-8"),
