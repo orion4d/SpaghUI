@@ -142,6 +142,104 @@ def graph_connections(page):
     print("Port types, wire drag, reconnect, alignment, undo and workflow migration OK")
 
 
+def canvas_interactions(page):
+    page.evaluate("""() => {
+        const input = newNode("source", 90, 90, "a");
+        input.params.asset = "demo";
+        const output = newNode("output", 540, 144, "b");
+        output.inputs.image = "a";
+        addTab("Canvas", {version: 1, nodes: [input, output], groups: []});
+    }""")
+    zoom = page.locator("#zoom")
+    zoom.fill("125,5%")
+    zoom.press("Enter")
+    assert zoom.input_value() == "125.5%"
+    zoom.fill("200")
+    zoom.press("Escape")
+    assert zoom.input_value() == "125.5%"
+    zoom.fill("300")
+    zoom.press("Enter")
+    assert zoom.input_value() == "225%"
+    page.click("#fit")
+    assert page.evaluate("view.scale <= 1")
+    board = page.locator("#board").bounding_box()
+    x, y = int(board["x"]) + 10, int(board["y"]) + 10
+    page.mouse.move(x, y)
+    anchor = page.evaluate("([x,y]) => position(x,y)", [x, y])
+    scale = page.evaluate("view.scale")
+    page.mouse.wheel(0, -100)
+    page.wait_for_function("previous => view.scale > previous", arg=scale)
+    after = page.evaluate("([x,y]) => position(x,y)", [x, y])
+    assert all(abs(anchor[k] - after[k]) < 0.01 for k in ("x", "y"))
+
+    zoom.fill("100")
+    zoom.press("Enter")
+    page.evaluate("() => { view.x = view.y = 0; setTransform(); }")
+
+    def drag(x, y, dx, dy, modifier=None):
+        page.mouse.move(x, y)
+        if modifier:
+            page.keyboard.down(modifier)
+        page.mouse.down()
+        page.mouse.move(x + dx, y + dy, steps=4)
+        page.mouse.up()
+        if modifier:
+            page.keyboard.up(modifier)
+
+    drag(x, y, 560, 160, "Control")
+    assert page.evaluate("selection.has('a') && selection.has('b') && marquee.hidden")
+    title = page.locator('.node[data-id="a"] .node-caption').bounding_box()
+    left, top = int(title["x"]) + 6, int(title["y"]) + 6
+    drag(left, top, 24, 15, "Space")
+    assert page.evaluate("view.x === 24 && view.y === 15 && !spaceDown && !drag")
+    page.evaluate('byId("setting-snap-grid").checked = true')
+    drag(left + 24, top + 15, 37, 17)
+    page.evaluate('byId("setting-snap-grid").checked = false')
+    assert page.evaluate("nodes.map(n => [n.x,n.y])") == [[126, 108], [576, 162]]
+    assert page.evaluate("activeTab.undo.length === 1")
+    page.keyboard.press("Control+z")
+    assert page.evaluate("nodes.map(n => [n.x,n.y])") == [[90, 90], [540, 144]]
+    page.keyboard.press("Control+y")
+    assert page.evaluate("nodeById('b').x === 576 && selection.size === 2")
+    page.locator('#alignment button').first.click()
+    assert page.evaluate("nodeById('a').x === nodeById('b').x")
+    page.keyboard.press("Control+z")
+    page.keyboard.press("Control+g")
+    assert page.evaluate("groups.length === 1 && selectedGroup === groups[0].id")
+    page.keyboard.press("Control+z")
+    assert page.evaluate("!groups.length && selection.size === 2 && activeTab.redo.length === 1")
+    zoom.focus()
+    zoom.press("Delete")
+    zoom.press("Escape")
+    assert page.evaluate("nodes.length === 2")
+    page.keyboard.press("Control+a")
+    # Keep the system clipboard untouched while exercising both document handlers.
+    page.evaluate("""() => {
+        const clipboardData = new DataTransfer();
+        for (const type of ["copy", "paste"]) {
+            const event = new ClipboardEvent(type, {clipboardData, cancelable: true, bubbles: true});
+            if (document.body.dispatchEvent(event)) throw Error("Unhandled " + type);
+        }
+    }""")
+    assert page.evaluate("""nodes.length === 4 && selection.size === 2 &&
+        nodes[3].inputs.image === nodes[2].id && nodes[2].id !== "a" && !activeTab.redo.length""")
+    page.keyboard.press("Delete")
+    assert page.evaluate("nodes.length === 2 && nodeById('b').inputs.image === 'a'")
+    page.evaluate("""() => {
+        const dataTransfer = new DataTransfer();
+        dataTransfer.setData(nodeMime, "output");
+        const rect = board.getBoundingClientRect();
+        const drop = new DragEvent("drop", {dataTransfer, bubbles: true, cancelable: true,
+            clientX: rect.left + view.x + 450, clientY: rect.top + view.y + 180});
+        board.dispatchEvent(drop);
+    }""")
+    assert page.evaluate("nodes.length === 3 && selectedNode().x === 450 && selectedNode().y === 180")
+    page.keyboard.press("Control+z")
+    assert page.evaluate("nodes.length === 2 && !drag")
+    page.evaluate("closeTab(activeTab)")
+    print("Canvas zoom, pan, marquee, snap, history, alignment, grouping, clipboard and drop OK")
+
+
 def graph_editing(page):
     page.evaluate("""async () => {
         const input = newNode("source", 0, 0, "sample");
@@ -453,6 +551,7 @@ def exercise(server, url):
             assert not missing, f"Web editors failed to load: {missing}"
             library_search(page)
             graph_connections(page)
+            canvas_interactions(page)
             graph_editing(page)
             job_queue(page)
             compare_images(page)
