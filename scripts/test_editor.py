@@ -1,0 +1,196 @@
+"""Run from a clean checkout with the usual CPU dependencies.
+
+Development only: python -m pip install playwright==1.56.0
+python -m playwright install chromium
+python -B scripts/test_editor.py
+Set SPAGHUI_TEST_BROWSER=chrome to use installed Chrome instead.
+"""
+import json
+import os
+import re
+from pathlib import Path
+import shutil
+import sys
+import tempfile
+import threading
+
+from playwright.sync_api import sync_playwright
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def examples(page):
+    files = sorted(f for f in (ROOT / "workflow").rglob("*.json") if "_perso" not in f.parts)
+    assert files, "No example workflows"
+    for file in files:
+        graph = json.loads(file.read_text("utf-8-sig"))
+        try:
+            page.evaluate("""graph => {
+                showWorkflow(graph, "Example", null, "", true);
+                if (!nodes.length || !document.querySelector(".node")) throw Error("Empty graph");
+                const saved = workflow();
+                for (const {node} of graphNodes(saved)) {
+                    if (missingNode(node)) throw Error("Missing node: " + node.type);
+                }
+                restoreWorkflow(saved);
+                closeTab(activeTab);
+            }""", graph)
+        except Exception as exc:
+            raise RuntimeError(f"Cannot open {file.relative_to(ROOT)}") from exc
+    print(f"Opened and serialized {len(files)} workflows")
+
+
+def graph_editing(page):
+    page.evaluate("""async () => {
+        const input = newNode("source", 0, 0, "sample");
+        input.params.asset = "demo";
+        const preview = newNode("output", 480, 0, "preview");
+        showWorkflow({version: 1, nodes: [input, preview]}, "Test");
+        const before = snapshot();
+        if (!link({node:"sample", port:"out"}, nodeById("preview"), "image")) throw Error("Link");
+        recordChange(before);
+        redraw();
+        select("sample");
+        removeSelected();
+        if (nodeById("sample") || nodeById("preview").inputs.image) throw Error("Delete");
+        await applyHistory(true);
+        if (connection(nodeById("preview").inputs.image)?.node !== "sample") throw Error("Undo");
+        await applyHistory(false);
+        if (nodeById("sample")) throw Error("Redo");
+        await applyHistory(true);
+        selectNodes(["sample", "preview"]);
+        encapsulateSelection();
+        const cluster = nodes.find(n => n.type === "cluster");
+        if (!cluster || cluster.graph.nodes.length < 2) throw Error("Cluster");
+        dissolveCluster(cluster);
+        if (connection(nodeById("preview").inputs.image)?.node !== "sample") throw Error("Dissolve");
+
+        const dynamic = newNode("ideogram46_generate", 0, 0);
+        dynamic.inputs.image2 = "sample";
+        compactDynamicInputs({nodes:[dynamic]}, null);
+        if (dynamic.inputs.image1 !== "sample" || dynamic.inputs.image2) throw Error("Dynamic ports");
+    }""")
+    page.click("#save")
+    page.fill("#workflow-name", "Regression")
+    page.click("#save-confirm")
+    page.wait_for_function('activeTab.saved?.name === "Regression"')
+    page.evaluate("""async () => {
+        closeTab(activeTab);
+        await openSavedWorkflow("Regression", "");
+        if (connection(nodeById("preview").inputs.image)?.node !== "sample") throw Error("Reopen");
+    }""")
+    page.click("#run")
+    frame = page.locator('.node[data-id="preview"] .asset-panel')
+    frame.locator("img").wait_for()
+    frame.locator('[aria-label="Zoom in"]').click()
+    assert frame.locator(".image-zoom-scale").inner_text() == "125%"
+    frame.get_by_text("Fit", exact=True).click()
+    assert frame.locator(".image-zoom-scale").inner_text() == "100%"
+    print("Graph editing, save, reopen, CPU preview and zoom OK")
+
+
+def widgets(page):
+    page.evaluate("""() => {
+        const note = newNode("note", 480, 0);
+        Object.assign(note.params, {note:"# Title\\n- **Text**\\n<img>", markdown:true});
+        showWorkflow({version:1, nodes:[newNode("color_picker", 0, 0, "paint"), note]}, "Widgets");
+    }""")
+    assert page.locator(".note-preview h3").inner_text() == "Title"
+    assert page.locator(".note-preview li strong").inner_text() == "Text"
+    assert page.locator(".note-preview p").inner_text() == "<img>"
+    field = page.locator(".node .color-hex input")
+    field.fill("abc123")
+    field.press("Enter")
+    assert page.evaluate('nodeById("paint").params.hex') == "#ABC123"
+    page.click(".node .color-eyedropper")
+    assert page.evaluate("eyedropper !== null")
+    page.keyboard.press("Escape")
+    assert page.evaluate("eyedropper === null")
+    page.evaluate("""() => showWorkflow({version:1, nodes:[newNode("load_vae", 0, 0)]},
+                                        "Loader", null, "", true)""")
+    page.click(".node-get-models")
+    page.locator("#model-manager[open] .mm-file").first.wait_for()
+    page.keyboard.press("Escape")
+    page.locator(".node .checkpoint-picker select").select_option("sample.safetensors")
+    assert page.evaluate('nodes[0].params.path') == "sample.safetensors"
+    print("Notes, color picker and model catalogue OK")
+
+
+def mcp(page, server):
+    page.click("#mcp-toggle")
+    page.check("#mcp-enabled")
+    page.wait_for_function('byId("mcp-toolbar-state").textContent === "Live"')
+    endpoint = page.url.rstrip("/") + "/api/mcp/editor/command"
+    headers = {"X-SpaghUI-Editor": "1"}
+    for _ in range(50):
+        if page.request.post(endpoint, headers=headers, data={"action": "list_editors"}).json()["editors"]:
+            break
+        page.wait_for_timeout(50)
+    response = page.request.post(endpoint, headers=headers, data={"action": "list_tabs"})
+    assert response.ok, response.text()
+    assert response.json()["active_tab_id"] == page.evaluate("activeTab.clipboardId")
+    with page.expect_response(lambda r: r.url.endswith("/api/mcp") and r.request.method == "POST") as saved:
+        page.uncheck("#mcp-enabled")
+    assert saved.value.json()["enabled"] is False
+    page.wait_for_function('byId("mcp-toolbar-state").textContent === "Off"')
+    assert not server.mcp_enabled()
+    print("MCP Live OK")
+
+
+def exercise(server, url):
+    errors = []
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch(channel=os.getenv("SPAGHUI_TEST_BROWSER") or None)
+        page = browser.new_page(viewport={"width": 1600, "height": 960})
+        page.set_default_timeout(12000)
+        page.on("pageerror", lambda exc: errors.append(str(exc)))
+        page.on("dialog", lambda dialog: dialog.accept())
+        page.route(re.compile(r"^(?!" + re.escape(url) + r"/)https?://"), lambda route: route.abort())
+        try:
+            page.goto(url)
+            page.wait_for_selector("#library-search:enabled", state="attached")
+            page.evaluate('byId("setting-skip-model-check-on-drop").checked = true')
+            missing = page.evaluate("catalog.filter(([id, def]) => def.web && !nodeWeb.has(id)).map(([id]) => id)")
+            assert not missing, f"Web editors failed to load: {missing}"
+            graph_editing(page)
+            widgets(page)
+            mcp(page, server)
+            examples(page)
+        finally:
+            browser.close()
+            if errors:
+                raise AssertionError(errors[:5])
+
+
+def main():
+    # Keep settings, MCP, uploads, previews and saved workflows out of the user's installation.
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        for folder in ("spaghui_app", "nodes"):
+            shutil.copytree(ROOT / folder, root / folder, ignore=shutil.ignore_patterns(
+                "__pycache__", "rendered_images", "vision_inputs", "vision_presets", "ollama_presets",
+                "text_creations", "presets_gradients", "presets_shadows", "*.safetensors", "*.pth"))
+        shutil.copyfile(ROOT / "VERSION", root / "VERSION")
+        (root / "workflow").mkdir()
+        # Just a directory entry for the loader. No weights or inference needed.
+        vae = root / "models" / "vae"
+        vae.mkdir(parents=True)
+        (vae / "sample.safetensors").touch()
+        sys.path.insert(0, tmp)
+        import spaghui_app
+        import server
+        assert server.ROOT == root.resolve()
+        with server.SpaghUIServer(("127.0.0.1", 0), server.Handler) as http:
+            thread = threading.Thread(target=http.serve_forever, daemon=True)
+            thread.start()
+            try:
+                exercise(server, f"http://127.0.0.1:{http.server_port}")
+            finally:
+                http.shutdown()
+                thread.join()
+                if server.MODEL_DOWNLOADS.owner:
+                    server.MODEL_DOWNLOADS.owner.close()
+
+
+if __name__ == "__main__":
+    main()

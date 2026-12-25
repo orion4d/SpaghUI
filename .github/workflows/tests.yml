@@ -32,6 +32,11 @@ jobs:
         run: .venv/bin/python -B -m unittest discover -s spaghui_app/tests -v
       - name: Check JavaScript syntax
         run: |
-          node --check spaghui_app/web/app.js
-          node --check spaghui_app/web/model-manager.js
-          node --check spaghui_app/web/clusters.js
+          for script in spaghui_app/web/*.js; do
+            node --check "$script"
+          done
+      - name: Test editor in headless Chromium
+        run: |
+          .venv/bin/python -m pip install playwright==1.56.0
+          .venv/bin/python -m playwright install --with-deps chromium
+          .venv/bin/python -B scripts/test_editor.py
