@@ -34,11 +34,11 @@ import model_paths
 from execution import RunStopped, Runs
 from graph_values import ImageComparison, InactiveOutput, Lut3D, Series, check_type, json_value, kind_of, resolve_output
 from local_nodes import _argument
-from media_files import MAX_UPLOAD, UPLOAD_ID, commit as commit_exports, decode_base64, exports, save_upload
+from media_files import MAX_UPLOAD, UPLOAD_ID, commit as commit_exports, exports, save_upload
 from media_files import save_upload_stream, temporary_exports
 from nodes import NODE_PACKAGES, Node, discover, english_label
 import node_extensions
-from spaghui_app import checkpoint_routes, mcp_editor, mcp_results, media_routes
+from spaghui_app import checkpoint_routes, mcp_editor, mcp_results, media_routes, workflow_routes
 from spaghui_app.custom_nodes_manager import CustomNodesManager
 from spaghui_app.http_handler import HTTPHandler
 # Keep the server-level media and picker imports available to existing node packages.
@@ -60,8 +60,7 @@ from spaghui_app.updates import UpdateManager, restart_application
 from spaghui_app.web_assets import serve_web_asset
 from sound_values import AUDIO_EXTENSIONS, Audio
 from spaghui_app.workflow_privacy import UNKNOWN_SCHEMA_MESSAGE, WorkflowStore
-from workflow_files import NameConflict, browse as browse_workflows, folder_path, manage as manage_workflows
-from workflow_files import read as read_workflow
+from workflow_files import NameConflict
 
 ROOT = PROJECT_ROOT
 NODE_ROOT = ROOT / "nodes"
@@ -1297,19 +1296,7 @@ class Handler(HTTPHandler):
         if checkpoint_routes.handle_get(self, path, address.query, CATALOG):
             return
         if path == "/api/workflows":
-            try:
-                query = parse_qs(address.query, max_num_fields=2, keep_blank_values=True)
-                folder = query.get("folder", [""])[0]
-                if "name" not in query:
-                    self.json(200, browse_workflows(WORKFLOWS, folder))
-                else:
-                    result = read_workflow(folder_path(WORKFLOWS, folder), query["name"][0])
-                    validate_acyclic(index_workflow(result["workflow"], allow_missing=True))
-                    self.json(200, {**result, "folder": folder})
-            except FileNotFoundError:
-                self.json(404, {"error": "Workflow not found."})
-            except (OSError, ValueError, RuntimeError) as exc:
-                self.json(400, {"error": str(exc)})
+            workflow_routes.list_or_read(self, address.query, workflow_store())
             return
         if path == "/api/node-schemas":
             self.json(200, CUSTOM_NODES.known_schemas)
@@ -1517,12 +1504,7 @@ class Handler(HTTPHandler):
             if media_routes.handle_post(self, path, length):
                 return
             if path == "/api/workflows/image":
-                if self.headers.get_content_type() != "application/octet-stream" or not 0 < length <= MAX_IMAGE_UPLOAD:
-                    raise ValueError("Image uploads are limited to 160 MiB.")
-                with Image.open(io.BytesIO(self.rfile.read(length)), formats=("PNG", "JPEG", "WEBP", "TIFF")) as image:
-                    workflow = imaging.read_workflow(image)
-                validate_acyclic(index_workflow(workflow, allow_missing=True))
-                self.json(200, {"workflow": workflow})
+                workflow_routes.read_image(self, length, validate_stored_workflow)
                 return
             if path in {"/api/models/directory", "/api/models/pick"}:
                 if self.headers.get_content_type() != "application/json" or not 0 < length <= 32 * 1024:
@@ -1613,35 +1595,13 @@ class Handler(HTTPHandler):
                     self.json(409, {"error": "This name already exists or the preset has changed. Refresh the list."})
                 return
             if path == "/api/workflows/manage":
-                try:
-                    self.json(200, manage_workflows(WORKFLOWS, request, sanitize=sanitized_workflow_copy))
-                except (NameConflict, FileExistsError):
-                    self.json(409, {"error": "An item already has that name."})
+                workflow_routes.manage(self, request, workflow_store())
                 return
             if path in {"/api/workflows/export", "/api/workflows/export-image"}:
-                graph = request.get("workflow")
-                validate_acyclic(index_workflow(graph, allow_missing=True))
-                graph = public_workflow(graph)
-                if path.endswith("/export-image"):
-                    raw = request.get("image")
-                    if not isinstance(raw, str):
-                        raise ValueError("The workflow screenshot is missing.")
-                    self.reply(200, "image/png", imaging.png(imaging.decode(decode_base64(raw)), graph))
-                else:
-                    blob = (json.dumps(graph, ensure_ascii=False, indent=2, allow_nan=False) + "\n").encode("utf-8")
-                    if len(blob) > imaging.WORKFLOW_LIMIT:
-                        blob = json.dumps(graph, ensure_ascii=False, separators=(",", ":"), allow_nan=False).encode("utf-8")
-                    self.reply(200, "application/json; charset=utf-8", blob)
+                workflow_routes.export(self, path, request, workflow_store())
                 return
             if path == "/api/workflows":
-                workflow = request.get("workflow")
-                validate_acyclic(index_workflow(workflow, allow_missing=True))
-                try:
-                    self.json(200, save_public_workflow(request.get("folder", ""), request.get("name"),
-                                                        workflow, request.get("expected")))
-                except NameConflict as conflict:
-                    self.json(409, {"name": conflict.name, "version": conflict.version,
-                                    "error": "A workflow with that name already exists."})
+                workflow_routes.save(self, request, workflow_store())
                 return
             if path == "/api/directory/pick":
                 initial = request.get("path")
