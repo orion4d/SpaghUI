@@ -40,6 +40,55 @@ def examples(page):
     print(f"Opened and serialized {len(files)} workflows")
 
 
+def library_search(page):
+    field = page.locator("#library-search")
+    controls = page.locator("#library-content")
+    source = page.locator('#palette .catalog-entry[data-type="source"]')
+    field.fill("image load")
+    source.wait_for()
+    controls.locator('[data-node-search-mode="prefix"]').click()
+    source.wait_for(state="detached")
+    field.fill("Load Im")
+    source.wait_for()
+    controls.locator('[data-node-search-mode="regex"]').click()
+    field.fill("[")
+    page.wait_for_selector('#library-search[aria-invalid="true"]')
+    field.fill("^Load Image$")
+    source.wait_for()
+    assert field.get_attribute("aria-invalid") == "false"
+    controls.locator('[data-node-search-mode="contains"]').click()
+    field.fill("")
+    page.click("#add-node")
+    page.fill("#node-search", "image comparer")
+    page.locator("#node-matches .node-match").first.wait_for()
+    page.keyboard.press("Escape")
+    page.locator("#node-menu").wait_for(state="hidden")
+    print("Library and add-node search OK")
+
+
+def compare_images(page):
+    page.evaluate("""() => {
+        const input = newNode("source", 0, 0, "demo");
+        input.params.asset = "demo";
+        const compare = newNode("image_comparer", 480, 0);
+        compare.inputs = {image_a:"demo", image_b:"demo"};
+        showWorkflow({version:1, nodes:[input, compare]}, "Compare");
+    }""")
+    page.click("#run")
+    page.wait_for_function("""() => {
+        const images = [...document.querySelectorAll(".comparer-layer img")];
+        return images.length === 2 && images.every(img => img.naturalWidth > 0);
+    }""")
+    page.get_by_role("button", name="Swap A and B").click()
+    status = page.locator(".comparer-controls .asset-hint")
+    assert status.inner_text() == "B / A"
+    page.get_by_role("button", name="Switch to toggle mode").click()
+    assert status.inner_text() == "Image B"
+    page.locator(".comparer-toggle").click()
+    assert status.inner_text() == "Image A"
+    print("Image comparison OK")
+
+
 def graph_editing(page):
     page.evaluate("""async () => {
         const input = newNode("source", 0, 0, "sample");
@@ -86,6 +135,10 @@ def graph_editing(page):
     assert frame.locator(".image-zoom-scale").inner_text() == "125%"
     frame.get_by_text("Fit", exact=True).click()
     assert frame.locator(".image-zoom-scale").inner_text() == "100%"
+    frame.locator(".inline-preview").dblclick()
+    page.locator(".preview-fullscreen img").wait_for()
+    page.keyboard.press("Escape")
+    page.locator(".preview-fullscreen").wait_for(state="detached")
     print("Graph editing, save, reopen, CPU preview and zoom OK")
 
 
@@ -152,7 +205,9 @@ def exercise(server, url):
             page.evaluate('byId("setting-skip-model-check-on-drop").checked = true')
             missing = page.evaluate("catalog.filter(([id, def]) => def.web && !nodeWeb.has(id)).map(([id]) => id)")
             assert not missing, f"Web editors failed to load: {missing}"
+            library_search(page)
             graph_editing(page)
+            compare_images(page)
             widgets(page)
             mcp(page, server)
             examples(page)
