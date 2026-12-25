@@ -1,4 +1,5 @@
 """Exercise the public handler through a local socket with temporary media."""
+from base64 import b64encode
 from http.client import HTTPConnection
 import io
 import json
@@ -126,6 +127,64 @@ class HttpHandlerTests(unittest.TestCase):
             dialog.assert_called_once_with(path.parent, "Choose VAE", "checkpoint")
             self.post("/api/checkpoints", b"{}", 400, "application/json")
             self.post("/api/depth-weights", b"{}", 400, "application/json")
+
+    def workflow_request(self, suffix, payload, status=200):
+        return self.post("/api/workflows" + suffix, json.dumps(payload).encode(), status, "application/json")[1]
+
+    def test_workflow_library_and_conflict(self):
+        with TemporaryDirectory() as tmp, patch.object(server, "WORKFLOWS", Path(tmp)):
+            self.workflow_request("/manage", {"action": "create-folder", "name": "Examples"})
+            graph = {"version": 1, "nodes": [{"id": "sample", "type": "source"}]}
+            item = {"folder": "Examples", "name": "Test", "workflow": graph}
+            saved = json.loads(self.workflow_request("", item))
+            conflict = json.loads(self.workflow_request("", item, 409))
+            self.assertEqual(conflict["version"], saved["version"])
+            self.workflow_request("", {**item, "expected": saved["version"]})
+            copy = {"action": "copy", "folder": "Examples", "name": "Test", "newName": "Copy"}
+            self.workflow_request("/manage", copy)
+            self.workflow_request("/manage", copy, 409)
+            result = json.loads(self.get("/api/workflows?folder=Examples&name=Copy", 200)[1])
+            self.assertEqual(result["workflow"]["nodes"][0]["id"], "sample")
+            self.assertEqual(result["folder"], "Examples")
+            self.assertIn("Examples", json.loads(self.get("/api/workflows", 200)[1])["folders"])
+            self.get("/api/workflows?name=Missing", 404)
+
+    def test_workflow_exports_and_protected_original(self):
+        graph = {"version": 1, "nodes": [
+            {"id": "a", "type": "unavailable", "params": {"key": "private"}},
+            {"id": "b", "type": "offline", "inputs": {"image": "a"},
+             "params": {"label": "example", "key": "private", "other": "private"}},
+        ]}
+        payload = {"name": "Original", "workflow": graph}
+        with TemporaryDirectory() as tmp, patch.object(server, "WORKFLOWS", Path(tmp)), \
+                patch.dict(server.CUSTOM_NODES.known_schemas, {"offline": {"label": False, "key": True}}):
+            original = Path(tmp) / "Original.json"
+            original.write_text(json.dumps(graph), encoding="utf-8")
+            self.workflow_request("", payload, 400)
+            self.workflow_request("", {**payload, "workflow": {"version": 1, "nodes": []}}, 400)
+            self.assertEqual(json.loads(original.read_bytes()), graph)
+            clean = json.loads(self.workflow_request("/export", payload))
+            self.assertEqual(clean["nodes"][0]["params"], {})
+            self.assertEqual(clean["nodes"][1]["params"], {"label": "example"})
+            self.assertEqual(clean["nodes"][1]["inputs"], {"image": "a"})
+            image = io.BytesIO()
+            Image.new("RGB", (16, 16)).save(image, "PNG")
+            png = self.workflow_request("/export-image", {**payload, "image": b64encode(image.getvalue()).decode()})
+            restored = json.loads(self.post("/api/workflows/image", png, 200)[1])
+            self.assertEqual(restored["workflow"], clean)
+
+    def test_nested_workflow_seeds_and_private_fields(self):
+        nested = {"version": 1, "nodes": [
+            {"type": "seed", "id": "s", "params": {"seed": 1, "seed_mode": "randomize"}},
+            {"type": "fixture", "id": "f", "params": {"token": "private", "label": "public"}},
+        ]}
+        graph = {"version": 1, "nodes": [{"type": "cluster", "id": "c", "graph": nested}]}
+        with patch.dict(server.NODE_DESCRIPTIONS, {"fixture": {"fields": {"token": {"password": True}}}}):
+            cleaned = server.public_workflow(graph, {"c/s": 42})
+        seed, fixture = cleaned["nodes"][0]["graph"]["nodes"]
+        self.assertEqual(seed["params"], {"seed": 42, "seed_mode": "fixed"})
+        self.assertEqual(fixture["params"], {"label": "public"})
+        self.assertEqual(nested["nodes"][0]["params"]["seed"], 1)
 
     def test_audio_range(self):
         headers, body = self.get("/test-audio", 200)

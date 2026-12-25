@@ -143,6 +143,32 @@ def graph_editing(page):
     print("Graph editing, save, reopen, CPU preview and zoom OK")
 
 
+def workflow_round_trip(page):
+    page.evaluate("""async () => {
+        await openSavedWorkflow("Regression", "");
+        await manageSavedWorkflow("rename", "Regression", {folder: "", newName: "Renamed"});
+        if (activeTab.saved?.name !== "Renamed") throw Error("Workflow rename");
+    }""")
+    with page.expect_download() as download:
+        page.evaluate("exportWorkflow(false)")
+    assert download.value.suggested_filename == "Renamed.json"
+    graph = json.loads(download.value.path().read_bytes())
+    page.evaluate("""async graph => {
+        await openWorkflowFile(new File([JSON.stringify(graph)], "Imported.json"));
+        if (activeTab.label !== "Imported" || connection(nodeById("preview").inputs.image)?.node !== "sample")
+            throw Error("Reload exported JSON");
+        const unknown = {nodes: [{type: "missing_fixture", params: {key: "private"}}]};
+        const clean = JSON.parse(cleanStoredSession(JSON.stringify({tabs: [{graph: unknown}]})));
+        if (!clean.tabs[0].protectedOriginal || Object.keys(clean.tabs[0].graph.nodes[0].params).length)
+            throw Error("Session privacy");
+        persistSession();
+    }""", graph)
+    page.reload()
+    page.wait_for_selector("#library-search:enabled", state="attached")
+    page.wait_for_function('activeTab?.label === "Imported" && connection(nodeById("preview")?.inputs.image)?.node === "sample"')
+    print("Workflow rename, JSON export/import, session privacy and restoration OK")
+
+
 def widgets(page):
     page.evaluate("""() => {
         const note = newNode("note", 480, 0);
@@ -255,6 +281,7 @@ def exercise(server, url):
             lora_stack(page)
             mcp(page, server)
             examples(page)
+            workflow_round_trip(page)
         finally:
             browser.close()
             if errors:
