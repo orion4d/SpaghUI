@@ -44,6 +44,7 @@ EDITOR_ROUTES = {
     "/workflow-io.js": ("workflow-io.js", JS_MIME),
     "/workflow-session.js": ("workflow-session.js", JS_MIME),
     "/run-queue.js": ("run-queue.js", JS_MIME),
+    "/run-results.js": ("run-results.js", JS_MIME),
     "/app.js": ("app.js", JS_MIME),
     "/model-manager.js": ("model-manager.js", JS_MIME),
     "/model-manager.css": ("model-manager.css", "text/css; charset=utf-8"),
