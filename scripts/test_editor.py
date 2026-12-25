@@ -143,6 +143,37 @@ def graph_editing(page):
     print("Graph editing, save, reopen, CPU preview and zoom OK")
 
 
+def job_queue(page):
+    page.wait_for_function("!activeRun && !queuedJobs.size && latestQueue?.history.length > 0")
+    page.click("#queue-toggle")
+    page.click("#queue-history-clear")
+    page.wait_for_function("latestQueue.history.length === 0")
+    page.fill("#queue-batch", "2")
+    page.click("#queue-add")
+    page.wait_for_function("""() => latestQueue.history.length === 2 && !queuedJobs.size &&
+        latestQueue.history.every(job => job.state === "completed" && job.hasResults)""")
+    page.click("#queue-completed")
+    assert page.locator("#queue-completed").get_attribute("aria-pressed") == "true"
+    assert page.locator("#queue-jobs .queue-row").count() == 2
+    page.locator("#queue-jobs button").first.click()
+    page.wait_for_function('!byId("job-queue").matches(":popover-open") && activeTab.viewer?.image')
+    assert page.locator("#queue-count").text_content() == "0"
+    page.evaluate("""() => {
+        drawStatusProgress({id: "test", state: "running", progress: 40,
+            progressNode: {name: "Preview", percent: 80}});
+        const panel = byId("run-progress");
+        if (panel.hidden || panel.querySelector("progress").value !== 40 ||
+            !panel.textContent.includes("Preview 80%")) throw Error("Run progress");
+        drawStatusProgress(null);
+        if (!panel.hidden) throw Error("Stale run progress");
+    }""")
+    page.click("#queue-toggle")
+    page.fill("#queue-batch", "1")
+    page.click("#queue-all")
+    page.keyboard.press("Escape")
+    print("Queue batch, history, completed jobs, result viewer and progress OK")
+
+
 def workflow_round_trip(page):
     page.evaluate("""async () => {
         await openSavedWorkflow("Regression", "");
@@ -275,6 +306,7 @@ def exercise(server, url):
             assert not missing, f"Web editors failed to load: {missing}"
             library_search(page)
             graph_editing(page)
+            job_queue(page)
             compare_images(page)
             widgets(page)
             image_import(page, server.ROOT)

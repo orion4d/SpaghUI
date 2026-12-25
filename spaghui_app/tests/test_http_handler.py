@@ -13,6 +13,9 @@ from PIL import Image
 
 import spaghui_app
 import server
+from execution import Run, Runs
+from graph_values import ImageComparison, Series
+from preview_cache import BatchPreview
 
 
 class HttpHandlerTests(unittest.TestCase):
@@ -185,6 +188,77 @@ class HttpHandlerTests(unittest.TestCase):
         self.assertEqual(seed["params"], {"seed": 42, "seed_mode": "fixed"})
         self.assertEqual(fixture["params"], {"label": "public"})
         self.assertEqual(nested["nodes"][0]["params"]["seed"], 1)
+
+    def test_submit_batch_and_reorder_queue(self):
+        runs = Runs()
+        # Hold the worker slot so the pending queue can be inspected deterministically.
+        runs.current = Run()
+        graph = {"version": 1, "nodes": [
+            {"type": "seed", "id": "seed1", "params": {"seed": 42, "seed_mode": "fixed"}}
+        ]}
+        payload = {"workflow": graph, "label": " Test ", "all": True}
+
+        def submit(count, status=201):
+            body = json.dumps({**payload, "count": count}).encode()
+            return json.loads(self.post("/api/runs", body, status, "application/json")[1])
+
+        with patch.object(server, "RUNS", runs):
+            for count in (0, 65, True):
+                submit(count, 400)
+            self.assertEqual(len(runs.pending), 0)
+            first = submit(1)
+            self.assertEqual(first["label"], "Test")
+            self.assertEqual(first["queuedSeeds"], {"seed1": 42})
+            jobs = submit(2)["jobs"]
+            self.assertEqual([job["label"] for job in jobs], ["Test (1/2)", "Test (2/2)"])
+            self.assertEqual([job["number"] for job in jobs], [2, 3])
+            self.assertTrue(all(job["queuedSeeds"] == {"seed1": 42} for job in jobs))
+            last = jobs[-1]["id"]
+            self.post(f"/api/queue/{last}/front", b"", 200)
+            queue = json.loads(self.get("/api/queue", 200)[1])
+            self.assertEqual(queue["pending"][0]["id"], last)
+            self.post(f"/api/queue/{last}/cancel", b"", 200)
+            self.assertEqual(json.loads(self.get(f"/api/runs/{last}", 200)[1])["state"], "cancelled")
+            self.post(f"/api/queue/{last}/cancel", b"", 400)
+            self.post("/api/queue/clear", b"", 200)
+            self.assertFalse(runs.pending)
+            self.post("/api/queue/clear-history", b"", 200)
+            self.assertFalse(json.loads(self.get("/api/queue", 200)[1])["history"])
+
+    def test_run_controls_and_scoped_results(self):
+        runs = Runs()
+        run = runs.current = Run()
+        url = f"/api/runs/{run.id}"
+        with patch.object(server, "RUNS", runs):
+            self.assertEqual(json.loads(self.get("/api/runs/current", 200)[1])["id"], run.id)
+            for action, state in (("pause", "pausing"), ("resume", "running")):
+                self.assertEqual(json.loads(self.post(f"{url}/{action}", b"", 200)[1])["state"], state)
+            with patch.object(server, "mcp_enabled", return_value=False):
+                self.get(f"/api/mcp/runs/{run.id}", 403)
+            with patch.object(server, "mcp_enabled", return_value=True):
+                self.post(f"/api/mcp/runs/{run.id}/pause", b"", 404)
+                self.assertEqual(run.state, "running")
+            run.finish("completed", results={"group/out": server.result_payload(42, True)})
+            self.assertEqual(json.loads(self.get(url, 200)[1])["targets"], ["group/out"])
+            self.assertEqual(json.loads(self.get(url + "/result/group%2Fout", 200)[1]), {"value": 42})
+            self.get(url + "/result/unknown", 404)
+            self.get("/api/runs/" + "0" * 32, 404)
+
+    def test_run_payload_previews_and_series(self):
+        image = Image.new("RGB", (1200, 600), "orange")
+        mime, data, headers = server.result_payload(BatchPreview(image, 3, "r1"), True)
+        self.assertEqual(mime, "image/png")
+        self.assertEqual(headers["X-Image-Size"], "1200 x 600")
+        self.assertEqual(headers["X-Series-Length"], "3")
+        self.assertEqual(headers["X-Preview-Revision"], "r1")
+        with Image.open(io.BytesIO(data)) as preview:
+            self.assertEqual(preview.size, (1000, 500))
+        _, data, headers = server.result_payload(Series(105, lambda i: i), False)
+        self.assertEqual(headers["X-Series-Length"], "105")
+        self.assertEqual(json.loads(data), {"value": list(range(100)), "total": 105})
+        mime, data, _ = server.result_payload(ImageComparison(image, image), True, comparison_files=True)
+        self.assertTrue(mime.startswith("multipart/form-data; boundary="))
+        self.assertEqual(data.count(b"Content-Type: image/png"), 2)
 
     def test_audio_range(self):
         headers, body = self.get("/test-audio", 200)
