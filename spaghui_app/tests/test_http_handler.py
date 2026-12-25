@@ -260,6 +260,78 @@ class HttpHandlerTests(unittest.TestCase):
         self.assertTrue(mime.startswith("multipart/form-data; boundary="))
         self.assertEqual(data.count(b"Content-Type: image/png"), 2)
 
+    def test_resolve_connected_editor_parameters(self):
+        graph = {"version": 1, "nodes": [
+            {"id": "p", "type": "primitive", "params": {"mode": "text", "text": "étoile"}},
+            {"id": "t", "type": "text", "params": {"value": "local"}, "inputs": {"value": "p"}},
+        ]}
+
+        def resolve(fields, status=200):
+            payload = {"workflow": graph, "target": "t", "fields": fields}
+            body = self.post("/api/node-parameters/resolve", json.dumps(payload).encode(),
+                             status, "application/json")[1]
+            return json.loads(body)
+
+        self.assertEqual(resolve(["value"]), {"value": "étoile"})
+        for fields in ([], ["value", "value"], ["unknown"]):
+            resolve(fields, 400)
+        graph["nodes"][1]["inputs"].clear()
+        self.assertEqual(resolve(["value"]), {"value": "local"})
+
+    def test_editor_input_snapshot(self):
+        key = "a" * 32
+        target = {"id": "preview", "type": "sam31_interactive", "inputs": {}}
+        graph = {"version": 1, "cacheId": key, "nodes": [
+            {"id": "src", "type": "source", "params": {"asset": "demo"}}, target,
+        ]}
+
+        def resolve():
+            payload = json.dumps({"workflow": graph, "target": "preview"}).encode()
+            return json.loads(self.post("/api/node-editor-inputs/resolve", payload, 200, "application/json")[1])
+
+        with TemporaryDirectory() as tmp, patch("node_extensions.PROJECT_ROOT", Path(tmp)):
+            self.assertEqual(resolve(), {"inputs": {}, "images": {}, "ui": {}})
+            target["inputs"]["image"] = "src"
+            snapshot = resolve()
+            self.assertTrue(snapshot["ui"]["editor_input_snapshot"])
+            state = json.loads(self.get(f"/api/node-editors/{key}/preview/state", 200)[1])
+            self.assertEqual(state["inputs"], snapshot["inputs"])
+            info = snapshot["inputs"]["image"]
+            with Image.open(io.BytesIO(self.get(info["url"], 200)[1])) as image:
+                self.assertEqual(image.size, (info["width"], info["height"]))
+
+    def test_preview_paste_thumbnail_mask_and_clear(self):
+        url = "/api/previews/" + "b" * 32 + "/cluster/picture"
+        data = io.BytesIO()
+        Image.new("RGBA", (1200, 600), (10, 20, 30, 78)).save(data, "PNG")
+        with TemporaryDirectory() as tmp, patch("preview_cache.ROOT", Path(tmp)):
+            self.get(url + "/image", 404)
+            self.post(url + "/paste", data.getvalue(), 200)
+            headers, raw = self.get(url + "/thumbnail", 200)
+            self.assertEqual(headers["X-Image-Size"], "1200 x 600")
+            with Image.open(io.BytesIO(raw)) as thumb:
+                self.assertEqual(thumb.size, (1000, 500))
+            with Image.open(io.BytesIO(self.get(url + "/mask", 200)[1])) as mask:
+                self.assertEqual(mask.getpixel((0, 0)), 78)
+            self.get(url + "/image?index=invalid", 400)
+            self.post(url + "/clear", b"", 200)
+            self.get(url + "/image", 404)
+
+    def test_preview_batch_frames_and_revisions(self):
+        key = "c" * 32
+        url = f"/api/previews/{key}/frames"
+        frames = [Image.new("RGB", (448, 224), color) for color in ("red", "blue")]
+        with TemporaryDirectory() as tmp, patch("preview_cache.ROOT", Path(tmp)):
+            batch = server.preview_cache.save_batch(key, "frames", frames, 2, None, lambda: None)
+            headers, raw = self.get(url + "/tile?index=-1&revision=" + batch.revision, 200)
+            self.assertEqual(headers["X-Series-Length"], "2")
+            self.assertEqual(headers["X-Preview-Index"], "1")
+            with Image.open(io.BytesIO(raw)) as tile:
+                self.assertEqual(tile.size, (224, 112))
+                self.assertEqual(tile.getpixel((0, 0)), (0, 0, 255))
+            self.get(url + "/image?index=2", 404)
+            self.get(url + "/image?revision=stale", 404)
+
     def test_audio_range(self):
         headers, body = self.get("/test-audio", 200)
         self.assertEqual(body, b"0123456789")

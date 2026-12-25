@@ -252,6 +252,62 @@ def workflow_round_trip(page):
     print("Workflow rename, JSON export/import, session privacy and restoration OK")
 
 
+def node_editors(page):
+    page.evaluate("""async () => {
+        const input = newNode("primitive", 0, 0, "input");
+        Object.assign(input.params, {mode: "text", text: "connected"});
+        const target = newNode("text", 440, 0, "target");
+        target.inputs.value = "input";
+        const original = nodeWeb.get("text");
+        let api, disposed = 0;
+        nodeWeb.set("text", {render(panel, context) {
+            api = context;
+            panel.textContent = "Fixture";
+            context.onDispose(() => disposed++);
+        }});
+        try {
+            showWorkflow({version: 1, nodes: [input, target]}, "Extension");
+            if (!api.isConnected("value") || api.getInputSource("value").id !== "input")
+                throw Error("Editor source");
+            if ((await api.resolveParams(["value"])).value !== "connected")
+                throw Error("Connected parameter");
+            const before = api.getParams().value;
+            api.setParam("value", "ignored");
+            if (api.getParams().value !== before) throw Error("Changed a connected field");
+            const snapshot = api.getGraphSnapshot();
+            snapshot.nodes[0].id = "modified";
+            if (!nodeById("input")) throw Error("Mutable graph snapshot");
+            const count = disposed;
+            renderGraph();
+            if (disposed !== count + 1) throw Error("Disposal on redraw");
+            if (!api.editGraph({action:"mode", target:"target", mode:"mute"})) throw Error("Mode");
+            await Promise.resolve();
+            if (nodeById("target").mode !== "mute") throw Error("Mute");
+            await applyHistory(true);
+            if (nodeById("target").mode) throw Error("Undo mode");
+        } finally {
+            if (original) nodeWeb.set("text", original);
+            else nodeWeb.delete("text");
+            closeTab(activeTab);
+        }
+    }""")
+    page.evaluate("""() => {
+        const seed = newNode("seed", 0, 0, "seed");
+        showWorkflow({version: 1, nodes: [seed]}, "Seed test");
+        activeTab.lastSeeds.set("seed", 12345);
+        redraw();
+    }""")
+    card = page.locator('.node[data-id="seed"]')
+    card.get_by_role("button", name="Use last queued seed").click()
+    assert page.evaluate('nodeById("seed").params.seed === 12345 && nodeById("seed").params.seed_mode === "fixed"')
+    card.locator(".node-fold").click()
+    assert card.locator(".node-local-actions").count() == 0
+    card.locator(".node-fold").click()
+    assert page.evaluate('nodeById("seed").params.seed === 12345')
+    page.evaluate("closeTab(activeTab)")
+    print("Editor inputs, extension lifecycle, graph edits, seed controls and folding OK")
+
+
 def widgets(page):
     page.evaluate("""() => {
         const note = newNode("note", 480, 0);
@@ -361,6 +417,7 @@ def exercise(server, url):
             graph_editing(page)
             job_queue(page)
             compare_images(page)
+            node_editors(page)
             widgets(page)
             image_import(page, server.ROOT)
             lora_stack(page)
