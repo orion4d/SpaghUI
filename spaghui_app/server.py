@@ -25,7 +25,7 @@ from PIL import Image
 import imaging
 import preview_cache
 from app_paths import PROJECT_ROOT
-from color_models import CMYK_ALPHA, alpha_channel, display_image
+from color_models import CMYK_ALPHA, display_image
 from diffusion.values import COMPONENT_FOLDERS, MODEL_ROOT
 import model_paths
 from execution import RunStopped, Runs
@@ -36,7 +36,7 @@ from media_files import save_upload_stream, temporary_exports
 from nodes import NODE_PACKAGES, Node, discover, english_label
 import node_extensions
 from spaghui_app import checkpoint_routes, mcp_editor, mcp_results, media_routes, run_routes, workflow_routes
-from spaghui_app import editor_inputs, workflow_index
+from spaghui_app import editor_inputs, preview_routes, workflow_index
 from spaghui_app.custom_nodes_manager import CustomNodesManager
 from spaghui_app.graph_traversal import connection, planned_nodes, validate_acyclic
 from spaghui_app.http_handler import HTTPHandler
@@ -986,32 +986,7 @@ class Handler(HTTPHandler):
             return
         if run_routes.handle_get(self, path, RUNS, mcp=address.path.startswith("/api/mcp/")):
             return
-        cached = preview_cache.ROUTE.fullmatch(path)
-        if cached and cached[3] in {"image", "thumbnail", "tile", "mask", "mask-thumbnail"}:
-            try:
-                variant = cached[3]
-                if variant.startswith("mask"):
-                    image, mask = preview_cache.load(cached[1], cached[2])
-                    if mask is None:
-                        mask = alpha_channel(image) or Image.new("L", image.size, 255)
-                    _, body, headers = result_payload(mask, variant.endswith("thumbnail"))
-                else:
-                    query = parse_qs(address.query, max_num_fields=2)
-                    index = int(query.get("index", ["0"])[0])
-                    revision = query.get("revision", [None])[0]
-                    body, headers = preview_cache.original(cached[1], cached[2], index, revision, tile=variant == "tile")
-                    if variant != "tile":
-                        with Image.open(io.BytesIO(body), formats=("PNG",)) as image:
-                            if variant == "thumbnail":
-                                _, body, dimensions = result_payload(image, True)
-                            else:
-                                dimensions = {"X-Image-Size": f"{image.width} x {image.height}"}
-                        headers.update(dimensions)
-                self.reply(200, "image/png", body, headers)
-            except ValueError:
-                self.json(400, {"error": "Invalid preview frame."})
-            except (OSError, Image.DecompressionBombError):
-                self.json(404, {"error": "This preview is unavailable. Run the workflow to refresh it."})
+        if preview_routes.handle_get(self, path, address.query):
             return
         if media_routes.handle_get(self, path, address.query):
             return
@@ -1134,16 +1109,7 @@ class Handler(HTTPHandler):
                 return
             if node_extensions.dispatch(self, NODE_ROUTES, "POST"):
                 return
-            cached = preview_cache.ROUTE.fullmatch(path)
-            if cached and cached[3] == "clear":
-                preview_cache.clear(cached[1], cached[2])
-                self.json(200, {"cleared": True})
-                return
-            if cached and cached[3] == "paste":
-                if self.headers.get_content_type() != "application/octet-stream" or not 0 < length <= MAX_IMAGE_UPLOAD:
-                    raise ValueError("Image uploads are limited to 160 MiB.")
-                preview_cache.save(cached[1], cached[2], imaging.decode(self.rfile.read(length)))
-                self.json(200, {"stored": True})
+            if preview_routes.handle_post(self, path, length):
                 return
             edit = re.fullmatch(r"/api/queue/(?:(clear|clear-history|stop-all)|([a-f0-9]{32})/(front|cancel))", path)
             if edit:
