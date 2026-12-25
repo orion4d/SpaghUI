@@ -45,6 +45,7 @@ from spaghui_app.media_picker import (
     MAX_AUDIO_UPLOAD, MAX_IMAGE_UPLOAD, depth_weights, media_directories, media_start,
     pick_directory, pick_media, remember_media_directory, run_picker,
 )
+from spaghui_app.model_directories import ModelDirectories, scan_models
 from spaghui_app.model_manager import ModelManager
 from spaghui_app.registry_browser import RegistryBrowser
 from spaghui_app.run_results import result_payload
@@ -115,36 +116,6 @@ UPDATES = UpdateManager(ROOT, is_busy=update_jobs_busy)
 AUDIO_PREVIEW_ROUTE = re.compile(rf"/api/audio/({UPLOAD_ID.pattern})/preview")
 
 
-def read_model_directories():
-    directories = dict.fromkeys(MODEL_FORMATS)
-    try:
-        saved = json.loads(SETTINGS.read_text(encoding="utf-8"))
-        if not isinstance(saved, dict):
-            raise ValueError("Invalid settings format.")
-    except FileNotFoundError:
-        return directories
-    except (OSError, ValueError) as exc:
-        log.warning("Could not read the model directory setting · %s", exc)
-        return directories
-    for kind, spec in MODEL_FORMATS.items():
-        key = spec.settings_key
-        if isinstance(saved.get(key), str) and Path(saved[key]).is_absolute():
-            directories[kind] = Path(saved[key])
-    return directories
-
-
-def scan_models(directory, extensions):
-    directory = directory.resolve()
-    if not directory.is_dir():
-        raise ValueError("The model directory could not be found. Choose an existing directory.")
-    return sorted(
-        (file.name for file in directory.iterdir()
-         if file.suffix.lower() in extensions and file.is_file()
-         and file.resolve().parent == directory),
-        key=str.casefold,
-    )
-
-
 def mcp_enabled():
     try:
         return json.loads(MCP_SETTINGS.read_text(encoding="utf-8")).get("enabled") is True
@@ -180,89 +151,33 @@ def set_mcp_enabled(payload):
         return mcp_settings()
 
 
+# Keep the server entry points used by node packages and the download manager.
+def _model_folders():
+    return ModelDirectories(MODEL_FORMATS, model_directories, MODELS, SETTINGS, RUN_LOCK)
+
+
+def read_model_directories():
+    return _model_folders().read()
+
+
 def default_model_directory(kind):
-    if kind == "load_upscale_model":
-        return model_paths.preferred_directory("upscale_models")
-    return MODELS
+    return _model_folders().default_directory(kind)
 
 
 def model_directory(kind):
-    return model_directories[kind] or default_model_directory(kind)
+    return _model_folders().directory(kind)
 
 
 def backend_status():
-    models = {}
-    library = None
-    for kind in model_directories:
-        directory = model_directory(kind)
-        extensions = MODEL_FORMATS[kind].extensions
-        entry = {"directory": str(directory), "files": [], "error": None}
-        try:
-            entry["files"] = scan_models(directory, extensions)
-        except (ValueError, OSError, RuntimeError) as exc:
-            entry["error"] = str(exc)
-        if kind in {"pytorch", "load_upscale_model"}:
-            # Keep custom directories first, with an explicit library path for collisions.
-            try:
-                if library is None:
-                    data = model_paths.read_settings()
-                    library = model_paths.list_models("upscale_models", extensions, data=data)
-                local = set(entry["files"])
-                for name in library:
-                    if name not in local:
-                        entry["files"].append(name if "/" not in name else "upscale_models/" + name)
-                    elif model_paths.resolve_model("upscale_models", name, data=data) != (directory / name).resolve():
-                        entry["files"].append("upscale_models/" + name)
-            except (ValueError, OSError, RuntimeError) as exc:
-                entry["error"] = str(exc)
-        models[kind] = entry
-    return {"rust": curve_native is not None, "models": models}
+    return {"rust": curve_native is not None, "models": _model_folders().inventory()}
 
 
 def save_models_directory(kind, value):
-    if value is None:
-        directory = None
-    else:
-        if not isinstance(value, str) or not value.strip().strip('"'):
-            raise ValueError("Enter the full path to the model directory.")
-        directory = Path(value.strip().strip('"')).expanduser()
-        if not directory.is_absolute():
-            raise ValueError("Enter an absolute directory path.")
-    scan_models(directory or default_model_directory(kind), MODEL_FORMATS[kind].extensions)
-    with RUN_LOCK:
-        directories = {**model_directories, kind: directory}
-        SETTINGS.parent.mkdir(parents=True, exist_ok=True)
-        with NamedTemporaryFile(dir=SETTINGS.parent, delete=False) as temporary:
-            temp_path = Path(temporary.name)
-        try:
-            saved = {spec.settings_key: str(directories[engine]) if directories[engine] else None
-                     for engine, spec in MODEL_FORMATS.items()}
-            temp_path.write_text(json.dumps(saved, indent=2), encoding="utf-8")
-            temp_path.replace(SETTINGS)
-        finally:
-            temp_path.unlink(missing_ok=True)
-        if model_directories[kind] != directory:
-            MODEL_FORMATS[kind].clear_cache()
-        model_directories[kind] = directory
-        return backend_status()
+    return {"rust": curve_native is not None, "models": _model_folders().save(kind, value)}
 
 
 def model_path(kind, name):
-    spec = MODEL_FORMATS[kind]
-    if kind in {"pytorch", "load_upscale_model"} and isinstance(name, str) and Path(name).suffix.lower() in spec.extensions:
-        relative = name.removeprefix("upscale_models/")
-        if relative != name or (Path(name).name == name and not (model_directory(kind) / name).is_file()):
-            if not Path(relative).expanduser().anchor and ".." not in Path(relative).parts:
-                candidate = model_paths.resolve_model("upscale_models", relative)
-                if candidate.is_file() and any(candidate.is_relative_to(root) for root in model_paths.roots("upscale_models")):
-                    return candidate
-    if not isinstance(name, str) or Path(name).name != name or Path(name).suffix.lower() not in spec.extensions:
-        raise ValueError(f"Select a compatible file in the {spec.name} node properties.")
-    directory = model_directory(kind).resolve()
-    path = (directory / name).resolve()
-    if path.parent != directory or not path.is_file():
-        raise ValueError(f"File {name} was not found in the selected {spec.name} directory.")
-    return path
+    return _model_folders().resolve(kind, name)
 
 
 MODEL_DOWNLOADS.engine_types = tuple(MODEL_FORMATS)
