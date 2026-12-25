@@ -308,6 +308,44 @@ def node_editors(page):
     print("Editor inputs, extension lifecycle, graph edits, seed controls and folding OK")
 
 
+def settings_and_console(page):
+    page.click("#panel-settings")
+    page.uncheck("#setting-grid")
+    page.check("#setting-snap-grid")
+    page.uncheck("#setting-resources")
+    page.click("#toggle-properties")
+    page.reload()
+    page.wait_for_selector("#library-search:enabled", state="attached")
+    assert page.is_visible("#settings-content")
+    assert page.is_checked("#setting-snap-grid")
+    assert page.locator("#board.grid-hidden").count() == 1
+    assert page.is_hidden(".resource-gauges")
+    assert page.is_hidden("#side-content")
+    page.click("#toggle-properties")
+    page.check("#setting-grid")
+    page.uncheck("#setting-snap-grid")
+    page.check("#setting-resources")
+    assert page.is_visible(".resource-gauges")
+    assert page.is_visible("#side-content")
+
+    page.route("**/api/resources", lambda route: route.fulfill(json={"cpu": 27.8, "gpu": None}))
+    page.evaluate("updateResources()")
+    assert page.inner_text("#usage-cpu b") == "28%"
+    assert page.get_attribute("#usage-gpu", "title") == "GPU · unavailable"
+    page.unroute("**/api/resources")
+
+    sample = {"reset": True, "cursor": 12, "entries": [{"level": "INFO", "text": "Test message"}]}
+    page.route("**/api/logs?*", lambda route: route.fulfill(json=sample))
+    page.click("#panel-console")
+    page.wait_for_selector("#console-output .console-line.info")
+    assert page.inner_text("#console-output") == "Test message"
+    page.click("#toggle-library")
+    assert page.get_attribute("#panel-console", "aria-expanded") == "false"
+    page.unroute("**/api/logs?*")
+    page.click("#panel-nodes")
+    print("Verified display settings, dock layout, resource gauges and console")
+
+
 def widgets(page):
     page.evaluate("""() => {
         const note = newNode("note", 480, 0);
@@ -409,6 +447,7 @@ def exercise(server, url):
         try:
             page.goto(url)
             page.wait_for_selector("#library-search:enabled", state="attached")
+            settings_and_console(page)
             page.evaluate('byId("setting-skip-model-check-on-drop").checked = true')
             missing = page.evaluate("catalog.filter(([id, def]) => def.web && !nodeWeb.has(id)).map(([id]) => id)")
             assert not missing, f"Web editors failed to load: {missing}"

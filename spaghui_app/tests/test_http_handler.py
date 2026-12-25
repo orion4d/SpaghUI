@@ -348,6 +348,83 @@ class HttpHandlerTests(unittest.TestCase):
             self.get(url + "/image?index=2", 404)
             self.get(url + "/image?revision=stale", 404)
 
+    def test_model_directory_round_trip(self):
+        from unittest.mock import Mock
+
+        spec = Mock(settings_key="fixture_dir", extensions={".pth"})
+        with (TemporaryDirectory() as tmp,
+              patch.object(server, "SETTINGS", Path(tmp) / "data" / "settings.json"),
+              patch.object(server, "MODELS", Path(tmp)),
+              patch.object(server, "MODEL_FORMATS", {"fixture": spec}),
+              patch.object(server, "model_directories", {"fixture": None})):
+            folder = Path(tmp) / "custom"
+            folder.mkdir()
+            for name in ("b.PTH", "A.pth", "ignored.txt"):
+                (folder / name).touch()
+
+            def save(path, status=200):
+                body = json.dumps({"kind": "fixture", "path": path}).encode()
+                return json.loads(self.post("/api/models/directory", body, status, "application/json")[1])
+
+            save("relative", 400)
+            self.assertFalse(server.SETTINGS.exists())
+            entry = save(str(folder))["models"]["fixture"]
+            self.assertEqual(entry, {"directory": str(folder), "files": ["A.pth", "b.PTH"], "error": None})
+            self.assertEqual(server.read_model_directories(), {"fixture": folder})
+            self.assertEqual(server.model_path("fixture", "b.PTH"), (folder / "b.PTH").resolve())
+            with self.assertRaises(ValueError):
+                server.model_path("fixture", "../outside.pth")
+            save(str(folder))
+            spec.clear_cache.assert_called_once_with()
+            with patch.object(server, "pick_directory", return_value=None) as picker:
+                _, body = self.post("/api/models/pick", b'{"kind":"fixture"}', 200, "application/json")
+                picker.assert_called_once_with(folder, "Choose Model Directory")
+                self.assertIsNone(json.loads(body)["path"])
+            self.assertEqual(save(None)["models"]["fixture"]["directory"], tmp)
+            self.assertEqual(server.read_model_directories(), {"fixture": None})
+            self.assertEqual(spec.clear_cache.call_count, 2)
+
+    def test_shared_model_paths_and_download_guard(self):
+        with (patch.object(server.model_paths, "status", return_value={"folders": []}),
+              patch.object(server.model_paths, "save_settings", return_value={"saved": True}) as save,
+              patch.object(server, "update_jobs_busy", return_value=False),
+              patch.object(server.MODEL_DOWNLOADS, "has_pending", return_value=True) as pending):
+            self.assertEqual(json.loads(self.get("/api/model-paths", 200)[1]), {"folders": []})
+            _, body = self.post("/api/model-paths", b'{}', 400, "application/json")
+            self.assertIn(b"pending model downloads", body)
+            save.assert_not_called()
+            pending.return_value = False
+            _, body = self.post("/api/model-paths", b'{}', 200, "application/json")
+            self.assertTrue(json.loads(body)["saved"])
+            save.assert_called_once()
+
+    def test_model_manager_http(self):
+        with (patch.object(server.MODEL_DOWNLOADS, "status", return_value={"cursor": 8}) as status,
+              patch.object(server.MODEL_DOWNLOADS, "workflow", return_value={"missing": []}) as check):
+            _, body = self.get("/api/model-manager/status?since=7", 200)
+            status.assert_called_once_with("7")
+            self.assertEqual(json.loads(body)["cursor"], 8)
+            self.get("/api/model-manager/unknown", 404)
+            self.post("/api/model-manager/workflow", b'{}', 400)
+            self.post("/api/model-manager/workflow", b'[]', 400, "application/json")
+            self.post("/api/model-manager/workflow", b'{}', 200, "application/json")
+            check.assert_called_once_with({})
+
+    def test_editor_status_logs_and_resources(self):
+        with (patch.object(server, "backend_status", return_value={"models": {}}),
+              patch.object(server.log_history, "since", return_value={"cursor": 9}) as history,
+              patch.object(server, "system_usage", return_value={"cpu": 25, "gpu": None})):
+            status = json.loads(self.get("/api/status", 200)[1])
+            self.assertEqual(status["editorProtocol"], 3)
+            self.assertEqual(status["projectRoot"], str(server.ROOT))
+            self.get("/api/logs?after=invalid", 400)
+            self.get("/api/logs?after=1&after=2", 400)
+            history.assert_not_called()
+            self.assertEqual(json.loads(self.get("/api/logs?after=-3", 200)[1])["cursor"], 9)
+            history.assert_called_once_with(0)
+            usage = json.loads(self.get("/api/resources", 200)[1])
+            self.assertEqual(usage, {"cpu": 25, "gpu": None})
+
     def test_audio_range(self):
         headers, body = self.get("/test-audio", 200)
         self.assertEqual(body, b"0123456789")
