@@ -51,6 +51,7 @@ EDITOR_ROUTES = {
     "/graph-wires.js": ("graph-wires.js", JS_MIME),
     "/node-fields.js": ("node-fields.js", JS_MIME),
     "/node-extensions.js": ("node-extensions.js", JS_MIME),
+    "/node-renderer.js": ("node-renderer.js", JS_MIME),
     "/app.js": ("app.js", JS_MIME),
     "/model-manager.js": ("model-manager.js", JS_MIME),
     "/model-manager.css": ("model-manager.css", "text/css; charset=utf-8"),
