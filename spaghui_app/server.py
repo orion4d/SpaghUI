@@ -12,7 +12,6 @@ import threading
 import time
 import webbrowser
 from collections import OrderedDict
-from copy import deepcopy
 from dataclasses import replace
 from functools import lru_cache
 from http.server import ThreadingHTTPServer
@@ -38,7 +37,7 @@ from media_files import MAX_UPLOAD, UPLOAD_ID, commit as commit_exports, exports
 from media_files import save_upload_stream, temporary_exports
 from nodes import NODE_PACKAGES, Node, discover, english_label
 import node_extensions
-from spaghui_app import checkpoint_routes, mcp_editor, mcp_results, media_routes, workflow_routes
+from spaghui_app import checkpoint_routes, mcp_editor, mcp_results, media_routes, run_routes, workflow_routes
 from spaghui_app.custom_nodes_manager import CustomNodesManager
 from spaghui_app.http_handler import HTTPHandler
 # Keep the server-level media and picker imports available to existing node packages.
@@ -49,6 +48,7 @@ from spaghui_app.media_picker import (
 from spaghui_app.model_manager import ModelManager
 from spaghui_app.registry_browser import RegistryBrowser
 from spaghui_app.run_results import result_payload
+from spaghui_app.run_routes import RUN_ROUTE
 from spaghui_app.pack_installer import PackInstaller, list_versions, repo_parts
 from spaghui_app.pack_versions import ReleaseCache
 from nodes.cluster import TYPES as CLUSTER_TYPES
@@ -110,7 +110,6 @@ def update_jobs_busy():
     state = RUNS.queue_status()
     return bool(state["active"] or state["pending"] or PACK_INSTALLER.status()["state"] == "running" or MODEL_DOWNLOADS.busy())
 UPDATES = UpdateManager(ROOT, is_busy=update_jobs_busy)
-RUN_ROUTE = re.compile(r"/api/runs/([a-f0-9]{32})(?:/(pause|resume|stop|result/((?:[a-zA-Z0-9_-]{1,48}/){0,8}[a-zA-Z0-9_-]{1,48})))?")
 AUDIO_PREVIEW_ROUTE = re.compile(rf"/api/audio/({UPLOAD_ID.pattern})/preview")
 CLUSTER_PORTS = {"cluster_input", "cluster_output"}
 CLUSTER_KINDS = dict(CLUSTER_TYPES)
@@ -1263,11 +1262,7 @@ class Handler(HTTPHandler):
 
             self.json(200, {"presets": list_presets()})
             return
-        if path == "/api/runs/current":
-            self.json(200, RUNS.current_status())
-            return
-        if path == "/api/queue":
-            self.json(200, RUNS.queue_status())
+        if run_routes.handle_get(self, path, RUNS, mcp=address.path.startswith("/api/mcp/")):
             return
         cached = preview_cache.ROUTE.fullmatch(path)
         if cached and cached[3] in {"image", "thumbnail", "tile", "mask", "mask-thumbnail"}:
@@ -1295,21 +1290,6 @@ class Handler(HTTPHandler):
                 self.json(400, {"error": "Invalid preview frame."})
             except (OSError, Image.DecompressionBombError):
                 self.json(404, {"error": "This preview is unavailable. Run the workflow to refresh it."})
-            return
-        route = RUN_ROUTE.fullmatch(unquote(path))
-        if route and (route[2] is None or route[3] is not None):
-            run = RUNS.find(route[1])
-            if run is not None and route[2] is None:
-                status = run.status()
-                report = getattr(run, "mcp_report", None)
-                if report and status["state"] == "completed":
-                    report.add_to(status, mcp=address.path.startswith("/api/mcp/"))
-                self.json(200, status)
-            elif run is not None and (result := run.result(route[3])) is not None:
-                content_type, body, headers = result
-                self.reply(200, content_type, body, headers)
-            else:
-                self.json(404, {"error": "Run or result not found."})
             return
         if media_routes.handle_get(self, path, address.query):
             return
@@ -1595,26 +1575,9 @@ class Handler(HTTPHandler):
                 self.json(200, {"count": count})
                 return
             if path == "/api/runs":
-                from nodes.seed import queued_seed
-
                 indexed = index_workflow(request.get("workflow"))
                 validate_acyclic(indexed)
-                count = request.get("count", 1)
-                if type(count) is not int or not 1 <= count <= 64:
-                    raise ValueError("Enter a batch size from 1 to 64.")
-                label = request.get("label")
-                label = label.strip()[:120] if isinstance(label, str) else ""
-                jobs = []
-                queued_graph = request["workflow"]
-                has_queue_controls = any(node["_definition"].prepare_queue for node in indexed.values())
-                for _ in range(count):
-                    graph = deepcopy(queued_graph) if has_queue_controls else queued_graph
-                    parameters = prepare_node_parameters(graph)
-                    queued_graph = graph
-                    seeds = {node_id: queued_seed(node.get("params", {}))
-                             for node_id, node in indexed.items() if node["type"] == "seed"}
-                    jobs.append({**request, "workflow": graph, "_queued_seeds": seeds,
-                                 "_queued_parameters": parameters})
+                jobs, label = run_routes.prepare_jobs(request, indexed, prepare_node_parameters)
                 with INSTALL_GATE, MCP_GATE:
                     if mcp_request and not mcp_enabled():
                         self.json(403, {"error": MCP_DISABLED})
@@ -1623,10 +1586,7 @@ class Handler(HTTPHandler):
                         raise ValueError("Wait for the custom node installation to finish before running a workflow.")
                     runs = RUNS.start_many([lambda task, job=job: execute_run(task, job) for job in jobs],
                                            count=request.get("all") is True, label=label or "Workflow")
-                submitted = [{**run.status(), "queuedSeeds": job["_queued_seeds"],
-                              "queuedParams": job["_queued_parameters"]}
-                             for run, job in zip(runs, jobs, strict=True)]
-                self.json(201, {"jobs": submitted} if count > 1 else submitted[0])
+                run_routes.reply_submitted(self, runs, jobs)
                 return
             with RUN_LOCK, temporary_exports():
                 image, timings = evaluate(request.get("workflow"), request.get("target"), request.get("output"))
