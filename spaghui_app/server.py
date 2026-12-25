@@ -38,7 +38,7 @@ import node_extensions
 from spaghui_app import checkpoint_routes, mcp_editor, mcp_results, media_routes, run_routes, workflow_routes
 from spaghui_app import editor_inputs, model_routes, preview_routes, status_routes, workflow_index
 from spaghui_app.custom_nodes_manager import CustomNodesManager
-from spaghui_app import graph_cache
+from spaghui_app import graph_cache, graph_inputs
 from spaghui_app.graph_traversal import connection, planned_nodes, validate_acyclic
 from spaghui_app.http_handler import HTTPHandler
 # Keep the server-level media and picker imports available to existing node packages.
@@ -229,7 +229,7 @@ def evaluate(workflow, target, output=None, *, checkpoint=None, execution_number
         indexed = index_workflow(workflow)
     validate_acyclic(indexed)
     completed, timings = {}, []
-    bypassed = {}
+    resolver = graph_inputs.GraphInputs(indexed)
     scope = uuid4().hex
 
     @lru_cache(maxsize=1)
@@ -244,91 +244,6 @@ def evaluate(workflow, target, output=None, *, checkpoint=None, execution_number
     def parameter_signature():
         return graph_cache.parameter_signature(indexed)
 
-    def read_parameter(prefix, alias, field):
-        node = indexed.get(prefix + alias)
-        if node is None:
-            matches = [node for node in indexed.values() if node["_scope"] == prefix and node["type"] == alias]
-            if len(matches) != 1:
-                raise ValueError(f"The node name “{alias}” must identify a single node in the workflow.")
-            node, = matches
-        spec = node["_definition"].describe()["fields"].get(field)
-        if not spec or spec["kind"] not in {"number", "boolean"}:
-            raise ValueError(f"Number or boolean setting not found · {alias}.{field}")
-        if node.get("inputs", {}).get(field) is not None:
-            raise ValueError(f"Connect the value to an expression variable · {alias}.{field} is already connected.")
-        value = node.get("params", {}).get(field, spec["default"])
-        return _argument({"optional": False, **spec}, value)
-
-    def resolve_input(node_id, definition, port, reference):
-        if reference is None and port in definition.optional_ports:
-            return None, None
-        source_id, source_port = connection(reference)
-        if not isinstance(source_id, str) or source_id not in indexed:
-            raise ValueError(f"{english_label(definition.name)} [{node_id}] · Connect the {english_label(dict(definition.ports)[port])} input.")
-        source_node = indexed[source_id]
-        source = source_node["_definition"]
-        if (source.terminal or source_node["type"] == "cluster_output" or
-                not isinstance(source_port, str) or source_port not in dict(source.outputs)):
-            raise ValueError(f"{english_label(definition.name)} [{node_id}] · Output port not found.")
-        accepted = definition.accepted_port_types.get(port, (definition.port_types.get(port, "image"),))
-        source_type = source.output_types.get(source_port, "image")
-        if source_type != "any" and "any" not in accepted and source_type not in accepted:
-            raise ValueError(f"{english_label(definition.name)} [{node_id}] · Incompatible port types.")
-        try:
-            key, value = fetch_output(source_id, source_port)
-        except InactiveOutput:
-            if port in definition.optional_ports:
-                return None, None
-            raise
-        if value is None and port not in definition.optional_ports:
-            raise ValueError(f"{english_label(definition.name)} [{node_id}] · The connected output contains no value.")
-        if source_type == "any" and "any" not in accepted:
-            value = check_type(value, accepted)
-        return (key, source_port), value
-
-    def fetch_output(node_id, port):
-        node = indexed[node_id]
-        definition = node["_definition"]
-        if node.get("mode") == "mute":
-            raise InactiveOutput(f"{english_label(definition.name)} is disabled.")
-        if node["type"] == "cluster_input" and not node["inputs"].get("value"):
-            if node.get("_fallback") is not None:
-                spec, value = node["_fallback"]
-                value = _argument({"optional": False, **spec}, value)
-                if spec["kind"] == "color":
-                    value = color_value(value)
-                return ("cluster-value", node_id, value), value
-            raise InactiveOutput(f"Cluster input “{node.get('params', {}).get('name', 'Input')}” is unconnected.")
-        if node.get("mode") != "bypass":
-            if node["type"] == "cluster":
-                return fetch_output(node["_outputs"][port], "out")
-            key, outputs = visit(node_id)
-            return key, resolve_output(outputs[port])
-        slot = (node_id, port)
-        if slot in bypassed:
-            return bypassed[slot]
-        expected = definition.output_types.get(port, "image")
-        candidates = sorted(definition.ports, key=lambda entry: entry[0] != port)
-        for input_port, _ in candidates:
-            source = node.get("inputs", {}).get(input_port)
-            source_id, source_port = connection(source)
-            if not isinstance(source_id, str) or source_id not in indexed or not isinstance(source_port, str):
-                continue
-            source_type = indexed[source_id]["_definition"].output_types.get(source_port, "image")
-            if expected != "any" and source_type not in (expected, "any"):
-                continue
-            try:
-                key, value = resolve_input(node_id, definition, input_port, source)
-            except InactiveOutput:
-                continue
-            if value is None or (expected != "any" and not isinstance(value, Series) and kind_of(value) != expected):
-                continue
-            if expected != "any" and isinstance(value, Series):
-                value = check_type(value, (expected,))
-            bypassed[slot] = (("bypass", key), value)
-            return bypassed[slot]
-        raise InactiveOutput(f"{english_label(definition.name)} is bypassed and has no compatible input for this output.")
-
     def visit(node_id):
         if node_id in completed:
             return completed[node_id]
@@ -336,7 +251,6 @@ def evaluate(workflow, target, output=None, *, checkpoint=None, execution_number
         node = indexed[node_id]
         kind = node["type"]
         definition = node["_definition"]
-        params = node.get("params", {})
         links = node.get("inputs", {})
         inputs = {}
         name = english_label(definition.name)
@@ -350,25 +264,11 @@ def evaluate(workflow, target, output=None, *, checkpoint=None, execution_number
                 checkpoint(node_id)
 
         check_node.report = progress
-        if kind == "random_number" and seed_updates is not None and not links.get("seed"):
-            from nodes.random_number import next_seed
-
-            fields = definition.fields
-            mode = _argument(fields["seed_mode"], params.get("seed_mode", fields["seed_mode"]["default"]))
-            if mode != "fixed":
-                seed = _argument(fields["seed"], params.get("seed", fields["seed"]["default"]))
-                seed = next_seed(seed, mode)
-                seed_updates[node_id] = seed
-                params = {**params, "seed": seed}
-        if kind == "seed" and node_id in (queued_seeds or {}):
-            seed = queued_seeds[node_id]
-            if seed_updates is not None:
-                seed_updates[node_id] = seed
-            params = {**params, "seed": seed}
+        params = graph_inputs.node_parameters(node_id, node, seed_updates, queued_seeds)
 
         def get_input(port):
             if port not in inputs:
-                inputs[port] = resolve_input(node_id, definition, port, links.get(port))
+                inputs[port] = resolver.resolve_input(node_id, definition, port, links.get(port), visit)
             return inputs[port]
 
         for port, _ in definition.ports:
@@ -473,7 +373,7 @@ def evaluate(workflow, target, output=None, *, checkpoint=None, execution_number
             if definition.uses_node_context:
                 model_args["node_context"] = node_extensions.EditorContext(cache_namespace(), node_id)
             if definition.reads_parameters:
-                model_args["read_parameter"] = lambda alias, field: read_parameter(node["_scope"], alias, field)
+                model_args["read_parameter"] = lambda alias, field: resolver.read_parameter(node["_scope"], alias, field)
             lengths = {value.length for _, value in inputs.values() if isinstance(value, Series)}
             if len(lengths) > 1 and not definition.collects:
                 raise ValueError("Connected sequences must have the same length.")
@@ -511,18 +411,6 @@ def evaluate(workflow, target, output=None, *, checkpoint=None, execution_number
             checkpoint()
         return completed[node_id]
 
-    def result(node_id, port):
-        if not isinstance(node_id, str) or node_id not in indexed:
-            raise ValueError("Target node not found.")
-        definition = indexed[node_id]["_definition"]
-        if not definition.outputs:
-            raise ValueError("This node has no runnable output.")
-        if port is None:
-            port = definition.outputs[0][0]
-        if not isinstance(port, str) or port not in dict(definition.outputs):
-            raise ValueError("Output port not found.")
-        return fetch_output(node_id, port)[1]
-
     if multiple:
         values = {}
         inactive = None
@@ -530,7 +418,7 @@ def evaluate(workflow, target, output=None, *, checkpoint=None, execution_number
         for node_id in sorted(target, key=lambda node_id: indexed.get(node_id, {}).get("_definition") is None
                               or indexed[node_id]["_definition"].editor != "display"):
             try:
-                values[node_id] = result(node_id, output)
+                values[node_id] = resolver.result(node_id, output, visit)
             except InactiveOutput as exc:
                 if not skip_inactive:
                     raise
@@ -571,7 +459,7 @@ def evaluate(workflow, target, output=None, *, checkpoint=None, execution_number
                 last.update(current)
             values = last
         return values, timings
-    return result(target, output), timings
+    return resolver.result(target, output, visit), timings
 
 
 def resolve_node_parameters(workflow, target, names):
