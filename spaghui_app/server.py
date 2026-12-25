@@ -1,5 +1,4 @@
 import argparse
-import hashlib
 import io
 import json
 import os
@@ -25,6 +24,7 @@ from PIL import Image
 import imaging
 import preview_cache
 from app_paths import PROJECT_ROOT
+# Retain graph value imports for node packages that access them through server.
 from color_models import CMYK_ALPHA, display_image
 from diffusion.values import MODEL_ROOT
 import model_paths
@@ -38,6 +38,7 @@ import node_extensions
 from spaghui_app import checkpoint_routes, mcp_editor, mcp_results, media_routes, run_routes, workflow_routes
 from spaghui_app import editor_inputs, model_routes, preview_routes, status_routes, workflow_index
 from spaghui_app.custom_nodes_manager import CustomNodesManager
+from spaghui_app import graph_cache
 from spaghui_app.graph_traversal import connection, planned_nodes, validate_acyclic
 from spaghui_app.http_handler import HTTPHandler
 # Keep the server-level media and picker imports available to existing node packages.
@@ -216,6 +217,11 @@ def prepare_node_parameters(graph):
     return updates
 
 
+def _store_outputs(key, outputs):
+    global CACHE_BYTES
+    CACHE_BYTES = graph_cache.store(CACHE, key, outputs, used=CACHE_BYTES, limit=CACHE_LIMIT)
+
+
 def evaluate(workflow, target, output=None, *, checkpoint=None, execution_number=1, multiple=False,
              skip_inactive=False, indexed=None, seed_updates=None, queued_seeds=None, on_step=None, on_progress=None,
              on_item=None, on_batch=None, on_value=None, on_editor_result=None, controls_only=False, preview_only=False):
@@ -236,10 +242,7 @@ def evaluate(workflow, target, output=None, *, checkpoint=None, execution_number
 
     @lru_cache(maxsize=1)
     def parameter_signature():
-        return hashlib.sha256(json.dumps([
-            (node_id, node["type"], node.get("params", {}), node.get("inputs", {}))
-            for node_id, node in indexed.items()
-        ], sort_keys=True).encode()).hexdigest()
+        return graph_cache.parameter_signature(indexed)
 
     def read_parameter(prefix, alias, field):
         node = indexed.get(prefix + alias)
@@ -327,7 +330,6 @@ def evaluate(workflow, target, output=None, *, checkpoint=None, execution_number
         raise InactiveOutput(f"{english_label(definition.name)} is bypassed and has no compatible input for this output.")
 
     def visit(node_id):
-        global CACHE_BYTES
         if node_id in completed:
             return completed[node_id]
 
@@ -477,23 +479,19 @@ def evaluate(workflow, target, output=None, *, checkpoint=None, execution_number
                 raise ValueError("Connected sequences must have the same length.")
             volatile = definition.volatile(params) if callable(definition.volatile) else definition.volatile
             dynamic = bool(lengths or definition.lazy_ports or volatile)
-            key_data = (kind, params, [(port, item[0]) for port, item in inputs.items()], identity,
-                        model_args.get("execution_number"),
-                        (cache_namespace(), node_id) if definition.uses_node_context else None,
-                        # Lazy inputs may still be unresolved. Downstream cache keys must
-                        # distinguish dynamic nodes even within a single run.
-                        (scope, node_id) if dynamic else None,
-                        parameter_signature() if definition.reads_parameters else None)
-            key = hashlib.sha256(json.dumps(key_data, sort_keys=True).encode()).hexdigest()
+            key = graph_cache.output_key(
+                kind, params, inputs, identity, model_args.get("execution_number"),
+                context=(cache_namespace(), node_id) if definition.uses_node_context else None,
+                dynamic_scope=(scope, node_id) if dynamic else None,
+                signature=parameter_signature() if definition.reads_parameters else None,
+            )
         except (ValueError, RuntimeError, OSError, OverflowError) as exc:
             raise ValueError(f"{kind} [{node_id}] · {exc}") from exc
 
         mapped = bool(lengths and not definition.collects)
-        cached = CACHE.get(key)
-        if cached is not None:
-            outputs, _ = cached
-            if not (controls_only or preview_only):
-                CACHE.move_to_end(key)
+        read_only = controls_only or preview_only
+        outputs = graph_cache.lookup(CACHE, key, read_only=read_only)
+        if outputs is not None:
             step["cached"] = True
         elif mapped:
             length = lengths.pop()
@@ -503,18 +501,8 @@ def evaluate(workflow, target, output=None, *, checkpoint=None, execution_number
                        for port, _ in definition.outputs}
         else:
             outputs = calculate(model_args)
-            if not (controls_only or preview_only) and not definition.terminal and not dynamic and not any(isinstance(value, Series) for value in outputs.values()):
-                size = sum(value.width * value.height * (len(value.getbands()) + (CMYK_ALPHA in value.info))
-                           if isinstance(value, Image.Image)
-                           else value.samples.nbytes if isinstance(value, Audio)
-                           else value.table.nbytes if isinstance(value, Lut3D)
-                           else len(value) * 4 if isinstance(value, str) else 512 for value in outputs.values())
-                if size <= CACHE_LIMIT:
-                    while CACHE_BYTES + size > CACHE_LIMIT:
-                        _, (_, evicted) = CACHE.popitem(last=False)
-                        CACHE_BYTES -= evicted
-                    CACHE[key] = outputs, size
-                    CACHE_BYTES += size
+            if not read_only and not definition.terminal and not dynamic:
+                _store_outputs(key, outputs)
         completed[node_id] = key, outputs
         timings.append(step)
         if on_step and not (on_item is not None and mapped):
