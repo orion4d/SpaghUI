@@ -26,7 +26,7 @@ import imaging
 import preview_cache
 from app_paths import PROJECT_ROOT
 from color_models import CMYK_ALPHA, display_image
-from diffusion.values import COMPONENT_FOLDERS, MODEL_ROOT
+from diffusion.values import MODEL_ROOT
 import model_paths
 from execution import RunStopped, Runs
 from graph_values import InactiveOutput, Lut3D, Series, check_type, kind_of, resolve_output
@@ -36,7 +36,7 @@ from media_files import save_upload_stream, temporary_exports
 from nodes import NODE_PACKAGES, Node, discover, english_label
 import node_extensions
 from spaghui_app import checkpoint_routes, mcp_editor, mcp_results, media_routes, run_routes, workflow_routes
-from spaghui_app import editor_inputs, preview_routes, workflow_index
+from spaghui_app import editor_inputs, model_routes, preview_routes, workflow_index
 from spaghui_app.custom_nodes_manager import CustomNodesManager
 from spaghui_app.graph_traversal import connection, planned_nodes, validate_acyclic
 from spaghui_app.http_handler import HTTPHandler
@@ -807,26 +807,7 @@ class Handler(HTTPHandler):
 
         address = urlsplit(self.path)
         path = address.path
-        if path.startswith("/api/model-manager/"):
-            try:
-                operation = path.rsplit("/", 1)[-1]
-                handlers = {"catalog": MODEL_DOWNLOADS.catalogue, "status": MODEL_DOWNLOADS.status,
-                            "installed": MODEL_DOWNLOADS.inventory}
-                if operation not in handlers:
-                    self.json(404, {"error": "Unknown model manager operation."})
-                elif operation == "status":
-                    since = address.query.removeprefix("since=") if address.query.startswith("since=") else None
-                    self.json(200, MODEL_DOWNLOADS.status(since))
-                else:
-                    self.json(200, handlers[operation]())
-            except (ValueError, OSError, RuntimeError) as exc:
-                self.json(400, {"error": str(exc)[:500]})
-            return
-        if path == "/api/model-paths":
-            try:
-                self.json(200, model_paths.status(COMPONENT_FOLDERS.values()))
-            except (OSError, ValueError, RuntimeError) as exc:
-                self.json(400, {"error": str(exc)})
+        if model_routes.handle_get(self, path, address.query, MODEL_DOWNLOADS):
             return
         if path == "/api/mcp":
             self.json(200, mcp_settings())
@@ -942,22 +923,7 @@ class Handler(HTTPHandler):
             path = urlsplit(self.path).path
             length = int(self.headers.get("Content-Length", 0))
             if path.startswith("/api/model-manager/"):
-                if self.headers.get_content_type() != "application/json" or not 0 < length <= 2 * 1024 * 1024:
-                    raise ValueError("Invalid model manager request.")
-                payload = json.loads(self.rfile.read(length))
-                if not isinstance(payload, dict):
-                    raise ValueError("Invalid model manager payload.")
-                handlers = {"enqueue": MODEL_DOWNLOADS.enqueue, "action": MODEL_DOWNLOADS.action,
-                            "token": MODEL_DOWNLOADS.configure_token, "workflow": MODEL_DOWNLOADS.workflow,
-                            "size": MODEL_DOWNLOADS.lookup, "remove": self.remove_model}
-                operation = path.rsplit("/", 1)[-1]
-                if operation not in handlers:
-                    self.json(404, {"error": "Unknown model manager operation."})
-                else:
-                    try:
-                        self.json(200, handlers[operation](payload))
-                    except (TypeError, KeyError) as exc:
-                        raise ValueError("Invalid model manager payload.") from exc
+                model_routes.manager_post(self, path, length, MODEL_DOWNLOADS)
                 return
             if path == "/api/mcp":
                 if self.headers.get_content_type() != "application/json" or not 0 < length <= 1024:
@@ -1041,50 +1007,12 @@ class Handler(HTTPHandler):
                 workflow_routes.read_image(self, length, validate_stored_workflow)
                 return
             if path in {"/api/models/directory", "/api/models/pick"}:
-                if self.headers.get_content_type() != "application/json" or not 0 < length <= 32 * 1024:
-                    raise ValueError("Invalid directory picker request.")
-                payload = json.load(io.BytesIO(self.rfile.read(length)))
-                if not isinstance(payload, dict):
-                    raise ValueError("Invalid directory picker request.")
-                kind = payload.get("kind", "tensorrt")
-                if not isinstance(kind, str) or kind not in MODEL_FORMATS:
-                    raise ValueError("Invalid model type.")
-                if path == "/api/models/pick":
-                    self.json(200, {"path": pick_directory(model_directory(kind), "Choose Model Directory")})
-                elif "path" in payload:
-                    self.json(200, save_models_directory(kind, payload["path"]))
-                else:
-                    raise ValueError("Directory path is missing.")
+                model_routes.engine_post(
+                    self, path, length, _model_folders(), pick_directory, save_models_directory)
                 return
             if path in {"/api/model-paths", "/api/model-paths/pick"}:
-                if self.headers.get_content_type() != "application/json" or not 0 < length <= 128 * 1024:
-                    raise ValueError("Invalid model paths request.")
-                payload = json.load(io.BytesIO(self.rfile.read(length)))
-                if path.endswith("/pick"):
-                    if not isinstance(payload, dict) or not isinstance(payload.get("key"), str):
-                        raise ValueError("Invalid model folder selection.")
-                    key = payload["key"]
-                    if key != "root" and key not in model_paths.categories(COMPONENT_FOLDERS.values()):
-                        raise ValueError("Unknown model folder.")
-                    current = payload.get("path", "")
-                    if not isinstance(current, str) or len(current) > 4096:
-                        raise ValueError("Invalid directory path.")
-                    initial = Path(current).expanduser() if current else None
-                    if initial is None or not initial.is_absolute() or not initial.is_dir():
-                        initial = MODELS if key == "root" else model_paths.preferred_directory(key)
-                    self.json(200, {"path": pick_directory(initial, "Choose Model Directory")})
-                else:
-                    if not RUN_LOCK.acquire(blocking=False):
-                        raise ValueError("Finish current workflows before changing model paths.")
-                    try:
-                        if update_jobs_busy():
-                            raise ValueError("Finish current workflows or installation before changing model paths.")
-                        with MODEL_DOWNLOADS.lock:
-                            if MODEL_DOWNLOADS.has_pending():
-                                raise ValueError("Finish or cancel pending model downloads before changing model paths.")
-                            self.json(200, model_paths.save_settings(payload, COMPONENT_FOLDERS.values()))
-                    finally:
-                        RUN_LOCK.release()
+                model_routes.paths_post(
+                    self, path, length, _model_folders(), pick_directory, MODEL_DOWNLOADS, update_jobs_busy)
                 return
             if checkpoint_routes.handle_post(self, path, length, CATALOG, pick_directory):
                 return
