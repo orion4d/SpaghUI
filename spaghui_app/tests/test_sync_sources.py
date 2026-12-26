@@ -1,6 +1,8 @@
 """Offline tests using two temporary installations and a local-only Git repository."""
 import json
 from pathlib import Path
+import subprocess
+import sys
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -176,3 +178,35 @@ class SyncTests(unittest.TestCase):
         write(folder / "base.json", json.dumps({"repo": "other", "files": {}}).encode())
         with self.assertRaises(ValueError):
             self.plan()
+
+    def test_command_line_preview_and_confirmation(self):
+        cmd = [sys.executable, "-B", sync.__file__, "from-git",
+               "--repo", str(self.repo), "--dev", str(self.dev)]
+        preview = subprocess.check_output(cmd)
+        self.assertIn(b"Preview only", preview)
+        self.assertFalse(sync.local_folder(self.dev).exists())
+        token = preview.split()[-1].decode()
+        subprocess.check_output(cmd + ["--apply", token])
+        self.assertTrue((sync.local_folder(self.dev) / "base.json").is_file())
+        write(self.repo / "app.py", b"new")
+        self.commit()
+        stale = subprocess.run(cmd + ["--apply", token], capture_output=True)
+        self.assertEqual(stale.returncode, 2)
+        self.assertEqual((self.dev / "app.py").read_bytes(), b"initial\n")
+
+    def test_never_overwrite_an_external_edit_during_rollback(self):
+        self.baseline()
+        write(self.repo / "app.py", b"new")
+        self.commit()
+        plan = self.plan()
+
+        def interrupted(*args):
+            write(self.dev / "app.py", b"concurrent")
+            raise OSError("interrupted")
+
+        with patch.object(sync, "save_baseline", side_effect=interrupted):
+            with self.assertRaisesRegex(ValueError, "Manual recovery"):
+                sync.apply(plan, plan.token())
+        self.assertEqual((self.dev / "app.py").read_bytes(), b"concurrent")
+        backup, = sync.local_folder(self.dev).glob("backup-*")
+        self.assertEqual((backup / "originals/app.py").read_bytes(), b"initial\n")

@@ -18,7 +18,7 @@ from spaghui_app.update_archive import destination, managed_name
 
 
 def git(repo, *args):
-    return subprocess.check_output(["git", "-C", str(repo), *args])
+    return subprocess.check_output(["git", "--no-optional-locks", "-C", str(repo), *args])
 
 
 def public_source(name):
@@ -110,6 +110,7 @@ def compare(repo, dev, direction):
 
     plan = Plan(repo, dev, direction, head, {}, {}, {}, [])
     tracked = set()
+    folded = set()
     for entry in git(repo, "ls-tree", "-r", "-z", head).split(b"\0"):
         if not entry:
             continue
@@ -119,6 +120,9 @@ def compare(repo, dev, direction):
             continue
         if not meta.startswith((b"100644 ", b"100755 ")):
             raise ValueError(f"Unsupported Git entry: {name}")
+        if name.casefold() in folded:
+            raise ValueError(f"Ambiguous filename on Windows: {name}")
+        folded.add(name.casefold())
         tracked.add(name)
         git_file, dev_file = destination(repo, name), destination(dev, name)
         published = fingerprint(git_file.read_bytes())
@@ -144,10 +148,11 @@ def compare(repo, dev, direction):
 
 def atomic_write(path, data, mode_from=None):
     path.parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as stream:
-        tmp = Path(stream.name)
+    stream = tempfile.NamedTemporaryFile(dir=path.parent, delete=False)
+    tmp = Path(stream.name)
     try:
-        tmp.write_bytes(data)
+        with stream:
+            stream.write(data)
         if mode_from:
             shutil.copymode(mode_from, tmp)
         os.replace(tmp, path)
