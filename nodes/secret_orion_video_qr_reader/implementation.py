@@ -25,6 +25,7 @@ class OrionVideoQRReader:
         fragments = {}
         total_frames_expected = 0
         frames_processed = 0
+        unreadable = 0
         
         # MODE DOSSIER (Séquence Images)
         if os.path.isdir(valid_path):
@@ -38,16 +39,12 @@ class OrionVideoQRReader:
             for img_path in image_files:
                 frames_processed += 1
                 try:
-                    # Lecture directe PIL
-                    pil_img = Image.open(img_path).convert("L")
-                    self._scan_image(pil_img, fragments)
-                except Exception as e:
-                    print(f"Erreur lecture image {img_path}: {e}")
-                    
-            if fragments:
-                 # On devine le total basé sur le max index trouvé si non défini
-                 # (Le protocole envoie le total à chaque frame, donc _scan_image le met à jour)
-                 pass
+                    with Image.open(img_path) as image:
+                        pil_img = image.convert("L")
+                except (OSError, Image.DecompressionBombError):
+                    unreadable += 1
+                    continue
+                self._scan_image(pil_img, fragments)
 
         # MODE FICHIER (Vidéo)
         else:
@@ -62,8 +59,9 @@ class OrionVideoQRReader:
                 self._scan_image(pil_img, fragments)
 
         # RECONSTRUCTION
+        warning = f"Unreadable images: {unreadable}\n" if unreadable else ""
         if not fragments:
-            return ("", f"No fragments found in {frames_processed} sources.")
+            return ("", warning + f"No fragments found in {frames_processed} sources.")
 
         # On récupère le Total attendu depuis n'importe quel fragment valide
         # (format: O4D|idx|TOTAL|data)
@@ -85,6 +83,7 @@ class OrionVideoQRReader:
         status = f"Source: {'Directory' if os.path.isdir(valid_path) else 'Video'}\n"
         status += f"Frames scanned: {frames_processed}\n"
         status += f"Fragments uniques: {len(fragments)} / {total_frames_expected}\n"
+        status += warning
         if missing: status += f"⚠️ MANQUANTS: {', '.join(missing)}"
         else: status += "✅ SUCCESS."
 
@@ -93,15 +92,14 @@ class OrionVideoQRReader:
     def _scan_image(self, pil_img, fragments_dict):
         """Helper pour scanner une image et mettre à jour le dico"""
         results = zxingcpp.read_barcodes(pil_img)
-        if results:
-            text = results[0].text
-            if text.startswith("O4D|"):
-                try:
-                    parts = text.split("|", 3)
-                    idx = int(parts[1])
-                    tot = int(parts[2])
-                    data = parts[3]
-                    
-                    if 0 <= idx < tot <= 10_000 and idx not in fragments_dict:
-                        fragments_dict[idx] = {'total': tot, 'data': data}
-                except: pass
+        if not results:
+            return
+        parts = results[0].text.split("|", 3)
+        if len(parts) != 4 or parts[0] != "O4D":
+            return
+        try:
+            idx, total = int(parts[1]), int(parts[2])
+        except ValueError:
+            return  # Ignore malformed fragments and keep scanning subsequent frames.
+        if 0 <= idx < total <= 10_000 and idx not in fragments_dict:
+            fragments_dict[idx] = {"total": total, "data": parts[3]}

@@ -226,8 +226,14 @@ def unpack_pixels_to_bits(image_tensor):
 
     try:
         lengths = struct.unpack('<qqqq', header_raw[4:36])
-    except:
-        return [[],[],[],[]], "❌ Header corrupted"
+    except struct.error:
+        return [[], [], [], []], "❌ Header corrupted"
+
+    # R and G each have one channel. The last two streams share B, byte-aligned.
+    capacity = len(flat_view) - 12
+    sizes = [(length + 7) // 8 for length in lengths]
+    if min(lengths) < 0 or max(sizes[0], sizes[1], sizes[2] + sizes[3]) > capacity:
+        return [[], [], [], []], "❌ Invalid stream lengths or truncated image"
 
     # 2. Payload
     data_area = flat_view[12:]

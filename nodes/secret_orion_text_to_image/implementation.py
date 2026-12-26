@@ -25,19 +25,18 @@ class OrionTextToImage:
         img = Image.new('RGB', (width, height), color='white')
         draw = ImageDraw.Draw(img)
         
-        # Sélection Police
-        font = None
         if "Monospace" in font_type:
-            monos = ["consola.ttf", "cour.ttf", "Courier New.ttf", "DejaVuSansMono.ttf", "lucon.ttf"]
-            for f_name in monos:
-                try: font = ImageFont.truetype(f_name, font_size); break
-                except: continue
+            candidates = ["consola.ttf", "cour.ttf", "Courier New.ttf", "DejaVuSansMono.ttf", "lucon.ttf"]
         else:
-            sans = ["arial.ttf", "DejaVuSans.ttf", "seguiemj.ttf"]
-            for f_name in sans:
-                try: font = ImageFont.truetype(f_name, font_size); break
-                except: continue
-        if font is None: font = ImageFont.load_default()
+            candidates = ["arial.ttf", "DejaVuSans.ttf", "seguiemj.ttf"]
+        for filename in candidates:
+            try:
+                font = ImageFont.truetype(filename, font_size)
+                break
+            except OSError:
+                continue  # Font missing or unreadable on this platform.
+        else:
+            font = ImageFont.load_default()
 
         # Wrapping Logic
         max_line_width = width - (2 * margin)

@@ -22,10 +22,13 @@ class OrionCreativeQR:
         # 1. Génération Matrice (High Error Correction)
         try:
             qr = segno.make(text, error='H')
-        except:
-            # Fallback si trop de données pour H, on tente standard
-            qr = segno.make(text)
-            
+        except segno.DataOverflowError:
+            # Let Segno choose a lower correction level only for a capacity error.
+            try:
+                qr = segno.make(text)
+            except segno.DataOverflowError as exc:
+                raise ValueError("Text is too long for a single QR code. Shorten it or split it.") from exc
+
         matrix = qr.matrix
         qr_width = len(matrix)
         qr_height = len(matrix[0])
