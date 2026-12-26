@@ -38,6 +38,12 @@ def build(root, output=None):
         raise ValueError("VERSION must contain a numeric release version, for example 0.1.2.")
     if os.environ.get("GITHUB_REF_TYPE") == "tag" and os.environ.get("GITHUB_REF_NAME") != version:
         raise ValueError(f"The release tag must be {version} (without a v prefix).")
+    # Ignore rules normally stop Git from adding personal files. A forced add
+    # or a later change to .gitignore can still leave them in the index.
+    ignored = git(root, "ls-files", "--cached", "--ignored", "--exclude-per-directory=.gitignore", "-z")
+    if ignored:
+        first = ignored.split(b"\0", 1)[0].decode("utf-8")
+        raise ValueError(f"Tracked file excluded by project ignore rules: {first}")
     names = [name.decode("utf-8") for name in git(root, "ls-files", "-z").split(b"\0") if name]
     dependency_files = [name for name in names if Path(name).name.startswith("requirements") and name.endswith(".txt")]
     if dependency_files != ["requirements.txt"]:
@@ -46,7 +52,7 @@ def build(root, output=None):
     sensitive = re.compile(r"(?:[A-Za-z]:[\\/](?:Users[\\/]|SpaghUI[\\/]|ComfyUI))|-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----|\bgh[pousr]_[A-Za-z0-9]{30,}|\bhf_[A-Za-z0-9]{30,}", re.I)
     for name in names:
         if name == "MANIFEST.sha256":
-            continue
+            raise ValueError("The release manifest must be generated, never tracked.")
         managed_name(name)
         file = root / name
         if not file.resolve().is_relative_to(root) or file.is_symlink() or file.is_junction():
@@ -55,7 +61,7 @@ def build(root, output=None):
         if name in BINARY_ASSETS:
             if hashlib.sha256(raw).hexdigest() != BINARY_ASSETS[name]:
                 raise ValueError(f"Bundled asset checksum mismatch: {name}")
-        elif file.name != "tokenizer.json":
+        else:
             try:
                 text = raw.decode("utf-8-sig")
             except UnicodeDecodeError:
