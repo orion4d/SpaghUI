@@ -181,3 +181,75 @@ class PacketErrorTests(unittest.TestCase):
         with patch.object(modem.rs, "encode", side_effect=ValueError) as fail, self.assertRaises(ValueError):
             modem.encode("test")
         fail.assert_called_once()
+
+
+class PayloadErrorTests(unittest.TestCase):
+    def test_smart_conversion_is_all_or_nothing(self):
+        from nodes.secret_decimal_cipher_v9.implementation import DecimalCipherV9
+
+        node = DecimalCipherV9()
+        args = ("invalid", "test", "Decrypt", "Enabled", False, "Base64", 0)
+        self.assertIn("ERREUR", node.process(*args)[0])
+        for raw, expected in [("65 66", "AB"), ("65 hello", "65 hello"), ("55296", "55296"),
+                              ("9999999999999999999999", "9999999999999999999999")]:
+            with patch.object(node, "_decrypt", return_value=raw.encode()):
+                self.assertEqual(node.process(*args), (expected,))
+        with patch.object(node, "_decrypt", side_effect=ValueError("private")):
+            self.assertNotIn("private", node.process(*args)[0])
+        with patch.object(node, "_decrypt", side_effect=RuntimeError), self.assertRaises(RuntimeError):
+            node.process(*args)
+
+    def test_embedded_image_errors_and_unexpected_failures(self):
+        from nodes.secret_orion_stego_extract import implementation as stego
+
+        extract = stego.OrionStegoExtract().extract
+        image = torch.zeros((1, 32, 32, 3))
+        header = (1, 1, 1, 0, b"", b"", b"", 1)
+        with patch.object(stego, "_parse_header", return_value=header), patch.object(stego, "decrypt_data") as read:
+            read.return_value = b"bad image"
+            result, status = extract(image, "test")
+            self.assertEqual(result.shape, (1, 64, 64, 3))
+            self.assertIn("corrompue", status)
+            read.side_effect = ValueError("private")
+            self.assertNotIn("private", extract(image, "test")[1])
+            for failure in (RuntimeError, KeyboardInterrupt):
+                read.side_effect = failure
+                with self.assertRaises(failure):
+                    extract(image, "test")
+
+    def test_super_stego_missing_and_corrupt_images(self):
+        from nodes.secret_orion_super_stego_embed import implementation as pack
+        from nodes.secret_orion_super_stego_extract import implementation as vault
+
+        extract = vault.OrionSuperStegoExtract().execute
+        data = pack.pack_payload(["test"], [None, torch.ones((1, 3, 5, 3))], "PNG", 90)
+        with patch.object(vault, "extract_bits", return_value=data) as read:
+            result = extract(None, "test")
+            self.assertEqual(len(result), 15)
+            self.assertEqual(result[0], "test")
+            self.assertEqual(result[11].shape, (1, 3, 5, 3))
+            read.return_value = data[:-1]
+            self.assertIn("incomplete", extract(None, "test")[-1])
+            read.return_value = data
+            with patch.object(vault, "unpack_payload", return_value=([], [None, b"bad image"])):
+                self.assertIn("image 2", extract(None, "test")[-1])
+            read.side_effect = ValueError("private")
+            self.assertNotIn("private", extract(None, "test")[-1])
+            read.reset_mock()
+            read.side_effect = RuntimeError
+            with self.assertRaises(RuntimeError):
+                extract(None, "test")
+            read.assert_called_once()
+
+    def test_secret_agent_never_catches_every_exception(self):
+        import ast
+        from pathlib import Path
+
+        nodes = Path(__file__).resolve().parents[2] / "nodes"
+        sources = list(nodes.glob("secret_*/implementation.py"))
+        self.assertTrue(sources)
+        for path in sources:
+            tree = ast.parse(path.read_text(encoding="utf-8-sig"))
+            for handler in ast.walk(tree):
+                if isinstance(handler, ast.ExceptHandler):
+                    self.assertIsNotNone(handler.type, f"{path.parent.name}:{handler.lineno}")

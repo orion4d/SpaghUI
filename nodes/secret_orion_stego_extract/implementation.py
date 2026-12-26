@@ -27,9 +27,12 @@ class OrionStegoExtract:
         
         try:
             plaintext = decrypt_data(salt, nonce, tag, ciphertext, passphrase)
-        except: return (torch.zeros((1, 64, 64, 3)), "❌ Incorrect password or corrupt data.")
-            
+        except ValueError:
+            return (torch.zeros((1, 64, 64, 3)), "❌ Incorrect password or corrupt data.")
+
         try:
-            pil_img = Image.open(io.BytesIO(plaintext)).convert("RGB")
-            return rgb_u8_to_tensor(np.array(pil_img)) + (f"✅ Restored image at {w}x{h}.",)
-        except: return (torch.zeros((1, 64, 64, 3)), "❌ Image interne corrompue.")
+            with Image.open(io.BytesIO(plaintext)) as image:
+                pil_img = image.convert("RGB")
+        except (OSError, Image.DecompressionBombError):
+            return (torch.zeros((1, 64, 64, 3)), "❌ Image interne corrompue ou trop grande.")
+        return rgb_u8_to_tensor(np.array(pil_img)) + (f"✅ Restored image at {w}x{h}.",)

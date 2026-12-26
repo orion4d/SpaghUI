@@ -31,13 +31,16 @@ def tensor2rgb_u8(img_tensor):
     return arr
 
 def bytes_to_tensor(img_bytes):
-    if not img_bytes: return torch.zeros((1, 64, 64, 3))
-    try:
-        pil_img = Image.open(io.BytesIO(img_bytes)).convert("RGB")
-        arr = np.array(pil_img).astype(np.float32) / 255.0
-        return torch.from_numpy(arr).unsqueeze(0)
-    except:
+    if img_bytes is None:
         return torch.zeros((1, 64, 64, 3))
+    try:
+        with Image.open(io.BytesIO(img_bytes)) as image:
+            pil_img = image.convert("RGB")
+    except (OSError, Image.DecompressionBombError):
+        raise ValueError("Unreadable or oversized embedded image.") from None
+    arr = np.array(pil_img).astype(np.float32) / 255.0
+    return torch.from_numpy(arr).unsqueeze(0)
+
 
 def tensor_to_bytes(image_tensor, fmt="JPEG", quality=85):
     if image_tensor is None: return None
@@ -116,6 +119,15 @@ def unpack_payload(decrypted_data):
     ptr += header_len
     metadata = json.loads(json_bytes.decode('utf-8'))
     
+    if not isinstance(metadata, dict):
+        raise ValueError("Invalid metadata")
+    for field in ("txt_sizes", "img_sizes"):
+        sizes = metadata.get(field)
+        if not isinstance(sizes, list) or any(type(n) is not int or n < 0 for n in sizes):
+            raise ValueError("Invalid payload sizes")
+    if ptr + sum(metadata["txt_sizes"]) + sum(metadata["img_sizes"]) > len(decrypted_data):
+        raise ValueError("Truncated payload")
+
     out_texts = []
     out_images = []
     
@@ -212,8 +224,8 @@ class OrionSuperStegoEmbed:
         img_fmt = "PNG" if "PNG" in hidden_img_format else "JPEG"
         try:
             payload = pack_payload(texts, images, img_fmt, jpeg_quality)
-        except Exception as e:
-            return (cover_image, f"❌ Packing Error: {e}")
+        except (OSError, ValueError, struct.error):
+            return (cover_image, "❌ Packing failed. Check text, images and format.")
 
         encrypted_blob = encrypt_blob(payload, passphrase)
         bpc = 1 if "1 bit" in mode else 2

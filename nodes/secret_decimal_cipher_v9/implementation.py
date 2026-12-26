@@ -6,6 +6,7 @@ import secrets
 import struct
 import zlib
 from media_files import decompress
+from cryptography.exceptions import InvalidTag
 from cryptography.hazmat.primitives.ciphers.aead import ChaCha20Poly1305
 from argon2.low_level import hash_secret_raw, Type
 
@@ -96,8 +97,11 @@ class DecimalCipherV9:
                     raw = from_decimal(payload)
                 else:
                     raise ValueError("Format inconnu")
-        except Exception:
-            raise ValueError("Invalid input format")
+        except ValueError:
+            raise ValueError("Invalid input format") from None
+
+        if len(raw) < 16 + 12 + 16:
+            raise ValueError("Incomplete input")
 
         try:
             salt = raw[:16]
@@ -108,16 +112,20 @@ class DecimalCipherV9:
 
             decrypted_block = cipher.decrypt(nonce, ciphertext, None)
 
+            if len(decrypted_block) < 5:
+                raise ValueError("Incomplete header")
             flag_byte = decrypted_block[0]
             real_len = struct.unpack('>I', decrypted_block[1:5])[0]
+            if real_len > len(decrypted_block) - 5:
+                raise ValueError("Incomplete payload")
             payload_data = decrypted_block[5 : 5 + real_len]
 
             if flag_byte == 1:
                 return decompress(payload_data, "zlib")
             else:
                 return payload_data
-        except Exception as e:
-            raise ValueError(f"Decryption failed: {e}")
+        except (InvalidTag, zlib.error, ValueError):
+            raise ValueError("Decryption failed") from None
 
     # =========================
     # NODE LOGIC (Mise à jour pour UI Simplifiée)
@@ -146,20 +154,23 @@ class DecimalCipherV9:
             # --- DECRYPT ---
             else:
                 decrypted_bytes = self._decrypt(text_or_decimal.strip(), passphrase)
-                decrypted_text = decrypted_bytes.decode("utf-8", errors="ignore")
+                decrypted_text = decrypted_bytes.decode("utf-8")
 
-                if use_smart_convert:
-                    # Logique: Decrypted Numbers -> Text
-                    try:
-                        tokens = decrypted_text.split(" ")
-                        chars = [chr(int(t)) for t in tokens if t.strip().isdigit()]
-                        return ("".join(chars),)
-                    except:
-                        # Si la conversion échoue (ex: on a déchiffré du Raw alors que l'option Smart était active)
-                        # on retourne le texte brut par sécurité.
-                        return (decrypted_text,)
+        except (ValueError, zlib.error, struct.error):
+            if action == "Encrypt":
+                return ("ERREUR: Invalid or oversized input. Try Base64 for large data.",)
+            return ("ERREUR: Invalid input, incorrect password or corrupt data.",)
 
-                return (decrypted_text,)
+        if not use_smart_convert:
+            return (decrypted_text,)
 
-        except Exception as e:
-            return (f"ERREUR: {str(e)}",)
+        # Only convert a complete sequence. Never discard non-numeric words.
+        tokens = decrypted_text.split()
+        if not tokens or not all(token.isdecimal() for token in tokens):
+            return (decrypted_text,)
+        try:
+            converted = "".join(chr(int(token)) for token in tokens)
+            converted.encode("utf-8")  # Surrogates cannot be sent as UTF-8.
+        except (ValueError, OverflowError):
+            return (decrypted_text,)
+        return (converted,)

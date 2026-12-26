@@ -1,4 +1,6 @@
 # Adapted from Orion4D Secret Agent (MIT). See nodes/SECRET_AGENT_LICENSE.txt.
+import struct
+
 from nodes.secret_orion_super_stego_embed.implementation import bytes_to_tensor, extract_bits, torch, unpack_payload
 
 
@@ -9,24 +11,30 @@ class OrionSuperStegoExtract:
         empty_img = torch.zeros((1, 64, 64, 3))
         outs = [""] * 10 + [empty_img] * 4
         
-        try:
-            decrypted_data = extract_bits(stego_image, passphrase, bpc=2)
-        except Exception:
+        for bpc in (2, 1):
             try:
-                decrypted_data = extract_bits(stego_image, passphrase, bpc=1)
-            except Exception as e:
-                return tuple(outs + [f"❌ Echec: {e}"])
+                decrypted_data = extract_bits(stego_image, passphrase, bpc=bpc)
+                break
+            except (ValueError, struct.error):
+                continue
+        else:
+            return tuple(outs + ["❌ Incorrect password or corrupt data."])
 
         try:
             texts, imgs_bytes = unpack_payload(decrypted_data)
-        except Exception as e:
-            return tuple(outs + [f"❌ Data Corrupt: {e}"])
+        except (ValueError, struct.error):
+            return tuple(outs + ["❌ Invalid or incomplete vault contents."])
 
-        final_texts = []
-        for i in range(10): final_texts.append(texts[i] if i < len(texts) else "")
-        final_imgs = []
-        for i in range(4):
-            if i < len(imgs_bytes) and imgs_bytes[i] is not None: final_imgs.append(bytes_to_tensor(imgs_bytes[i]))
-            else: final_imgs.append(empty_img)
-                
-        return tuple(final_texts + final_imgs + ["✅ Vault ouvert."])
+        decoded_images = []
+        for i, data in enumerate(imgs_bytes[:4]):
+            if data is not None:
+                try:
+                    image = bytes_to_tensor(data)
+                except ValueError:
+                    return tuple(outs + [f"❌ Unreadable or oversized image {i + 1}."])
+                decoded_images.append((i, image))
+        for i, image in decoded_images:
+            outs[10 + i] = image
+        for i, text in enumerate(texts[:10]):
+            outs[i] = text
+        return tuple(outs + ["✅ Vault ouvert."])
