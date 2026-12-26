@@ -65,12 +65,11 @@ class OrionHighDensityModemV27:
         for block in blocks:
             try:
                 enc = self.rs.encode(block)
-                encoded_stream.extend(enc)
-            except:
-                pad_len = self.data_per_block - len(block)
-                pad = b'\0' * pad_len
-                enc = self.rs.encode(block + pad)
-                encoded_stream.extend(enc)
+            except ValueError:
+                if len(block) >= self.data_per_block:
+                    raise
+                enc = self.rs.encode(block.ljust(self.data_per_block, b"\0"))
+            encoded_stream.extend(enc)
 
         # 4. QPSK
         byte_arr = np.frombuffer(encoded_stream, dtype=np.uint8)
@@ -173,45 +172,38 @@ class OrionHighDensityModemV27:
         block_size = self.max_block_size
         chunks = [raw_bytes[i:i+block_size] for i in range(0, len(raw_bytes), block_size)]
         
+        return self._decode_blocks(chunks)
+
+    def _decode_blocks(self, chunks):
         final_data = bytearray()
-        expected_len = -1
-        real_blocks_ok = 0
-        
-        for i, chk in enumerate(chunks):
-            if expected_len != -1 and len(final_data) >= 4 + expected_len:
-                break 
-
-            if len(chk) < self.fec_n: continue
-            
+        expected_len = None
+        for i, chunk in enumerate(chunks):
+            # Blocks have no index. Skipping one would shift the rest, including
+            # random padding, into the message.
+            if len(chunk) < self.fec_n:
+                return "", f"❌ Incomplete block {i + 1}"
             try:
-                dec, _, _ = self.rs.decode(chk)
-                if i == 0:
-                    if len(dec) >= 4:
-                        expected_len = struct.unpack('>I', dec[:4])[0]
-                final_data.extend(dec)
-                real_blocks_ok += 1
-            except:
-                if expected_len != -1:
-                    bytes_have = len(final_data) - 4
-                    if bytes_have < expected_len:
-                        print(f"❌ Error: Data Block {i} Lost.")
+                data, _, _ = self.rs.decode(chunk)
+            except reedsolo.ReedSolomonError:
+                return "", f"❌ Unrecoverable data block {i + 1}"
 
-        if len(final_data) >= 4:
-            try:
-                content_len = struct.unpack('>I', final_data[:4])[0]
-                payload = final_data[4:]
-                
-                if len(payload) > content_len: payload = payload[:content_len]
-                if len(payload) < content_len: return "", f"❌ Incomplete ({len(payload)}/{content_len})"
+            if i == 0:
+                if len(data) < 4:
+                    return "", "❌ Incomplete header"
+                expected_len = struct.unpack(">I", data[:4])[0]
+                data = data[4:]
+            final_data.extend(data)
+            if len(final_data) >= expected_len:
+                payload = final_data[:expected_len]
+                try:
+                    text = payload.decode("utf-8")
+                except UnicodeDecodeError:
+                    return payload.decode("latin-1"), "⚠️ Invalid UTF-8 (Latin-1 fallback)"
+                return text, f"✅ OK ({i + 1} Blocks)"
 
-                try: txt = payload.decode('utf-8')
-                except: txt = payload.decode('latin-1')
-                    
-                return txt, f"✅ OK ({real_blocks_ok} Blocks)"
-            except Exception as e:
-                return "", f"Header Error: {e}"
-        else:
+        if expected_len is None:
             return "", "❌ No Data Decoded"
+        return "", f"❌ Incomplete ({len(final_data)}/{expected_len})"
 
 # --- NODES ---
 

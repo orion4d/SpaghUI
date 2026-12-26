@@ -168,18 +168,15 @@ class OrionOFDMModemFinal:
             candidate = byte_data[:self.raw_chunk_size + self.fec_n]
 
             try:
-                # RS Decode
                 dec, _, _ = self.rs.decode(candidate)
-                
-                # Extraction Index V2
-                # [Index (2)][Data (62)]
-                if len(dec) >= 2:
-                    pkt_idx = int.from_bytes(dec[:2], 'big')
-                    pkt_data = dec[2:]
-                    decoded_chunks[pkt_idx] = pkt_data
-                
-            except:
+            except reedsolo.ReedSolomonError:
                 total_errors += 1
+                continue
+            if len(dec) < 2:
+                total_errors += 1
+                continue
+            pkt_idx = int.from_bytes(dec[:2], "big")
+            decoded_chunks[pkt_idx] = dec[2:]
 
         # Reconstitution Ordonnée
         if not decoded_chunks:
@@ -199,24 +196,20 @@ class OrionOFDMModemFinal:
 
         status = f"Received: {len(decoded_chunks)} packets | FEC errors: {total_errors}"
         if missing_packets:
-            status += f" | ⚠️ MANQUE: {','.join(missing_packets)}"
-        else:
-            status += " | ✅ Sequence complete"
+            return "<Partial Data>", status + f" | ⚠️ Missing packets: {','.join(missing_packets)}"
+        if len(recovered_bytes) < 4:
+            return "<Header Missing>", status + " | ❌ Header missing"
+
+        real_len = int.from_bytes(recovered_bytes[:4], "big")
+        available = len(recovered_bytes) - 4
+        if real_len > available:
+            return f"<Partial Data: {available}/{real_len} bytes>", status + " | ⚠️ Incomplete"
 
         try:
-            if len(recovered_bytes) >= 4:
-                real_len = int.from_bytes(recovered_bytes[:4], 'big')
-                # Sécurité bounds
-                if real_len > len(recovered_bytes) - 4:
-                    return f"<Partial Data: {len(recovered_bytes)-4}/{real_len} bytes>", status
-                    
-                clean_data = recovered_bytes[4:4+real_len]
-                final_str = clean_data.decode('utf-8', errors='ignore')
-                return final_str, status
-            else:
-                return "<Header Missing>", status
-        except Exception as e:
-            return f"<Decode Error: {e}>", status
+            text = recovered_bytes[4:4+real_len].decode("utf-8")
+        except UnicodeDecodeError:
+            return "<Decode Error: invalid UTF-8>", status + " | ❌ Invalid UTF-8"
+        return text, status + " | ✅ Sequence complete"
 
 
 class TextToOFDM:

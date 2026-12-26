@@ -106,3 +106,78 @@ class AudioErrorTests(unittest.TestCase):
         self.assertEqual(decode(b"\x00\x02ok"), ("ok", "FSK Success"))
         self.assertIsNone(decode(b"\x00\x02a")[0])
         self.assertEqual(decode(b"\x00\x02a\xff"), (None, "UTF-8 Error"))
+
+
+class PacketErrorTests(unittest.TestCase):
+    def test_ofdm_valid_corrupt_and_missing_packets(self):
+        from nodes.secret_text_to_ofdm import implementation as ofdm
+
+        modem = ofdm.OrionOFDMModemFinal()
+        signal = np.pad(modem.encode("café"), (200, 0))
+        self.assertEqual(modem.decode(signal)[0], "café")
+        with patch.object(modem.rs, "decode", side_effect=ofdm.reedsolo.ReedSolomonError()):
+            self.assertIn("Decoded: 0", modem.decode(signal)[1])
+        with patch.object(modem.rs, "decode", side_effect=RuntimeError), self.assertRaises(RuntimeError):
+            modem.decode(signal)
+        for index, content, error in [(1, b"", "Missing packets"), (0, b"", "Header missing"),
+                                      (0, b"\x00\x00\x00\x02a", "Incomplete"),
+                                      (0, b"\x00\x00\x00\x02a\xff", "Invalid UTF-8")]:
+            packet = index.to_bytes(2, "big") + content
+            with patch.object(modem.rs, "decode", return_value=(packet, None, None)):
+                status = modem.decode(signal)[1]
+                self.assertIn(error, status)
+                self.assertNotIn("Sequence complete", status)
+
+    def test_spectral_length_and_encoding(self):
+        from nodes.secret_text_to_spectral import implementation as spectral
+
+        modem = spectral.OrionHighDensityModemV27()
+
+        def decode(data):
+            return modem._decode_blocks([modem.rs.encode(data)])
+
+        self.assertEqual(decode(struct.pack(">I", 2) + b"okpadding")[0], "ok")
+        self.assertIn("Incomplete", decode(struct.pack(">I", 5) + b"abc")[1])
+        self.assertIn("header", decode(b"ab")[1])
+        text, status = decode(struct.pack(">I", 1) + b"\xff")
+        self.assertEqual(text, "ÿ")
+        self.assertIn("Latin-1", status)
+
+    def test_spectral_lost_block_cannot_be_replaced_by_padding(self):
+        from nodes.secret_text_to_spectral import implementation as spectral
+
+        modem = spectral.OrionHighDensityModemV27()
+        chunk = bytes(modem.max_block_size)
+        results = [(struct.pack(">I", 3) + b"a", None, None),
+                   spectral.reedsolo.ReedSolomonError(), (b"xx", None, None)]
+        with patch.object(modem.rs, "decode", side_effect=results) as decode:
+            text, status = modem._decode_blocks([chunk] * 3)
+            self.assertEqual(text, "")
+            self.assertIn("block 2", status)
+            self.assertEqual(decode.call_count, 2)
+        with patch.object(modem.rs, "decode", side_effect=RuntimeError), self.assertRaises(RuntimeError):
+            modem._decode_blocks([chunk])
+        with patch.object(modem.rs, "encode", side_effect=RuntimeError) as encode, self.assertRaises(RuntimeError):
+            modem.encode("test")
+        encode.assert_called_once()
+
+    def test_spectral_padding_retry_only_for_short_blocks(self):
+        from nodes.secret_text_to_spectral import implementation as spectral
+
+        modem = spectral.OrionHighDensityModemV27()
+        encode = modem.rs.encode
+        blocks = []
+
+        def require_full_block(block):
+            blocks.append(bytes(block))
+            if len(block) < modem.data_per_block:
+                raise ValueError("short block")
+            return encode(block)
+
+        with patch.object(modem.rs, "encode", side_effect=require_full_block):
+            modem.encode("test")
+        self.assertLess(len(blocks[-2]), modem.data_per_block)
+        self.assertEqual(blocks[-1], blocks[-2].ljust(modem.data_per_block, b"\x00"))
+        with patch.object(modem.rs, "encode", side_effect=ValueError) as fail, self.assertRaises(ValueError):
+            modem.encode("test")
+        fail.assert_called_once()
