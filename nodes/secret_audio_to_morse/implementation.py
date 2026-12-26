@@ -64,10 +64,5 @@ class AudioToMorse:
                 elif dur > letter_gap_threshold: morse_str += " "
         
         # Décodage Texte pour preview
-        try:
-            decoder = MorseToText()
-            decoded_text = decoder.decode(morse_str, False)[0]
-        except:
-            decoded_text = "???"
-
+        decoded_text = MorseToText().decode(morse_str, False)[0]
         return (decoded_text, morse_str)

@@ -131,6 +131,10 @@ class OrionModemEngine:
                 data.append(curr)
                 curr = 0
                 
+        return self._decode_message(data)
+
+    @staticmethod
+    def _decode_message(data):
         # Lecture Longueur (2 bytes)
         if len(data) < 2: return None, "Header truncated"
         msg_len = (data[0] << 8) | data[1]
@@ -143,8 +147,8 @@ class OrionModemEngine:
             
         payload = data[2 : 2+msg_len]
         try:
-            return payload.decode('utf-8', errors='ignore'), "FSK Success"
-        except:
+            return payload.decode('utf-8'), "FSK Success"
+        except UnicodeDecodeError:
             return None, "UTF-8 Error"
 
 # ==============================================================================

@@ -58,3 +58,51 @@ class ImageErrorTests(unittest.TestCase):
         for count, sizes in [(2, [0]*4), (13, [-1, 0, 0, 0]), (13, [0, 0, 1, 1]), (13, [9, 0, 0, 0])]:
             self.assertIsInstance(unpack(count, sizes), str)
         self.assertEqual(unpack(14, [16, 0, 1, 8]), [16, 0, 1, 8])
+
+
+class AudioErrorTests(unittest.TestCase):
+    def test_audio_crypt_data_and_errors(self):
+        import gzip
+        from nodes.secret_audio_crypt_decoder import implementation as audio
+
+        def decode(raw):
+            samples = torch.tensor(list(raw), dtype=torch.float32) / 127.5 - 1
+            return audio.AudioCryptDecoder().decode({"waveform": samples[None, None, :]})
+
+        self.assertEqual(decode(gzip.compress(b"test"))[0], "test")
+        self.assertEqual(decode(gzip.compress(b"\xff")), ("ÿ", "⚠️ Binary Data (Latin-1)"))
+        self.assertIn("Incomplete", decode(gzip.compress(b"test")[:-1])[1])
+        self.assertIn("Corrupted", decode(b"bad format")[1])
+        with patch.object(audio, "decompress", side_effect=RuntimeError), self.assertRaises(RuntimeError):
+            decode(b"bad format")
+
+    def test_morse_silence_and_decoder_failure(self):
+        from nodes.secret_audio_to_morse import implementation as morse
+
+        analyze = morse.AudioToMorse().analyze_audio
+        audio = {"waveform": torch.zeros(1, 1, 40), "sample_rate": 1000}
+        self.assertEqual(analyze(audio, 0.5, 1), ("", ""))
+        audio["waveform"][0, 0, 10:30] = 1
+        self.assertEqual(analyze(audio, 0.5, 1), ("E", "."))
+        with patch.object(morse.MorseToText, "decode", side_effect=RuntimeError), self.assertRaises(RuntimeError):
+            analyze(audio, 0.5, 1)
+
+    def test_wav_invalid_header_and_text(self):
+        from nodes.secret_orion_audio_stegano_decrypt import implementation as wav
+
+        extract = wav.OrionAudioSteganoDecrypt().extract_text
+        audio = {"waveform": torch.zeros(72)}
+        self.assertIn("Invalid audio header", extract(audio)[0])
+        with patch.object(wav.struct, "unpack", side_effect=struct.error):
+            self.assertIn("Header", extract(audio)[0])
+        with patch.object(wav.struct, "unpack", return_value=(b"O4DA", 1)):
+            audio["waveform"][64:] = 1 / 32767
+            self.assertIn("Error decoding UTF-8", extract(audio)[0])
+
+    def test_fsk_never_reports_partial_text_as_success(self):
+        from nodes.secret_orion_robust_audio_encoder.implementation import OrionModemEngine
+
+        decode = OrionModemEngine._decode_message
+        self.assertEqual(decode(b"\x00\x02ok"), ("ok", "FSK Success"))
+        self.assertIsNone(decode(b"\x00\x02a")[0])
+        self.assertEqual(decode(b"\x00\x02a\xff"), (None, "UTF-8 Error"))

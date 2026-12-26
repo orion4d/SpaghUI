@@ -1,4 +1,6 @@
 # Adapted from Orion4D Secret Agent (MIT). See nodes/SECRET_AGENT_LICENSE.txt.
+import zlib
+
 from nodes.secret_audio_crypt_encoder.implementation import decompress, np
 
 
@@ -35,16 +37,12 @@ class AudioCryptDecoder:
         # 2. Décompression Gzip
         try:
             decompressed_data = decompress(payload_bytes, "gzip")
-            try:
-                text_out = decompressed_data.decode('utf-8')
-                status = "✅ Success (Gzip Decoded)"
-            except:
-                # Si c'est du binaire pur
-                text_out = decompressed_data.decode('latin-1')
-                status = "⚠️ Binary Data (Latin-1)"
-                
-            return (text_out, status)
-            
-        except Exception as e:
-            # Si Gzip échoue, c'est que l'audio a été altéré (volume, compression MP3, etc.)
-            return ("", f"❌ Failed: Audio corrupted or not AudioCrypt format. ({str(e)})")
+        except zlib.error:
+            return ("", "❌ Failed: Corrupted audio or invalid AudioCrypt format.")
+        except ValueError:
+            return ("", "❌ Failed: Incomplete data or decompressed size exceeds the limit.")
+
+        try:
+            return (decompressed_data.decode("utf-8"), "✅ Success (Gzip Decoded)")
+        except UnicodeDecodeError:
+            return (decompressed_data.decode("latin-1"), "⚠️ Binary Data (Latin-1)")

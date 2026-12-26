@@ -34,11 +34,11 @@ class OrionAudioSteganoDecrypt:
             
         try:
             magic, data_len = struct.unpack('<4sI', header_bytes)
-        except:
+        except struct.error:
             return ("Error: No Header found (Is this a WAV file?)",)
             
         if magic != b'O4DA':
-            return (f"Error: Invalid Magic {magic}. Expected 'O4DA'.",)
+            return ("Error: Invalid audio header. Expected an O4DA WAV file.",)
             
         # 3. Extraction Payload
         total_bits_needed = data_len * 8
@@ -51,13 +51,6 @@ class OrionAudioSteganoDecrypt:
         payload_bits = payload_samples & 1
         
         data_out = bytearray()
-        # Pack bits to bytes (optimisé)
-        # On peut le faire par blocs
-        bits_str = "".join(map(str, payload_bits)) # Un peu lent mais sûr
-        
-        # Méthode plus rapide via numpy packing ? 
-        # np.packbits fonctionne sur uint8 (8 bits), ici on a 1 bit par int16.
-        # Boucle simple :
         for i in range(0, len(payload_bits), 8):
             chunk = payload_bits[i:i+8]
             val = 0
@@ -67,5 +60,5 @@ class OrionAudioSteganoDecrypt:
         try:
             text = data_out.decode('utf-8')
             return (text,)
-        except:
+        except UnicodeDecodeError:
             return (f"Error decoding UTF-8. Raw len: {len(data_out)}",)
