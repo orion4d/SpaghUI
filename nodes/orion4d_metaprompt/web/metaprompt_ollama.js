@@ -1755,10 +1755,10 @@ function initNode() {
     // If we sync defaults first, the Ollama settings appear to "jump" back to
     // disabled / no model loaded. This restore pass prevents that.
     try {
+        // Restoring blocks syncs both widgets. Read both snapshots first.
         const savedState = readSerializedObject(node, null, "metaprompt_state", "metaprompt_state_json", "metaprompt_state_json");
-        if (savedState?.groups?.length) node._metapromptRestore(savedState);
-
         const savedOllama = readSerializedObject(node, null, "metaprompt_ollama_settings", "metaprompt_ollama_settings_json", "metaprompt_ollama_settings_json");
+        if (savedState?.groups?.length) node._metapromptRestore(savedState);
         if (savedOllama) node._metapromptRestoreOllama(savedOllama);
     } catch (e) {
         console.warn("[MetaPrompt Ollama APP] initial restore failed:", e);

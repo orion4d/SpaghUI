@@ -512,6 +512,78 @@ def lora_stack(page):
     print("LoRA selection, companion files and stack controls OK")
 
 
+def metaprompt(page, root):
+    """Round-trip both editors without contacting an Ollama server."""
+    package = root / "nodes" / "orion4d_metaprompt"
+    (package / "lists").mkdir(exist_ok=True)
+    (package / "lists" / "test.csv").write_text("snow,white\nrain,blue\n", encoding="utf-8")
+    state = {"groups": [{"kind": "text", "enabled": True, "text": "Sea & sky", "separator": " / "}]}
+    key = "metaprompt_state_json"
+    settings = "metaprompt_ollama_settings_json"
+    graph = {"version": 1, "nodes": [
+        {"id": "plain", "type": "PyCodeMax_MetaPrompt", "x": 0, "y": 0,
+         "params": {key: json.dumps(state)}, "inputs": {}},
+        {"id": "enrich", "type": "PyCodeMax_MetaPromptOllama", "x": 450, "y": 0, "inputs": {},
+         "params": {key: json.dumps({**state, "previewOverride": "Only here"}),
+                    settings: json.dumps({"enabled": True, "model": "fixture:1b", "seed": "42",
+                                          "apiMode": "chat", "retryIdentical": False})}},
+    ]}
+    show = 'graph => { showWorkflow(graph, "MetaPrompt test", null, "", true); }'
+    page.evaluate(show, graph)
+    cards = page.locator(".lsm-node-root")
+    panel = page.locator(".lsm-app-backdrop:visible")
+    cards.nth(0).locator(".lsm-node-open").click()
+    assert panel.locator(".lsm-tabs").count() == 0
+    assert panel.locator(".lsm-app-preview").input_value() == "Sea & sky"
+    panel.locator(".lsm-add-btn").click()
+    path = panel.locator(".lsm-path-input")
+    path.fill("{PACKAGE}/lists/test.csv")
+    path.press("Enter")
+    panel.locator(".lsm-line-text").filter(has_text="rain, blue").wait_for()
+    panel.locator(".lsm-seed-val").fill("1")
+    panel.locator(".lsm-seed-mode").select_option("increment")
+    assert panel.locator(".lsm-app-preview").input_value() == "Sea & sky / rain, blue"
+    panel.locator(".lsm-close-btn").click()
+    saved = page.evaluate("workflow()")
+    plain = saved["nodes"][0]["params"]
+    assert settings not in plain
+    block = json.loads(plain[key])["groups"][1]
+    assert block["seed"] == 1 and block["seed_mode"] == "increment"
+    assert block["cached_line"] == "rain, blue" and "lines" not in block
+    assert cards.nth(1).locator(".lsm-node-preview").inner_text() == "Only here"
+    cards.nth(1).locator(".lsm-node-open").click()
+    panel.locator(".lsm-preview-reset").click()
+    panel.locator(".lsm-text-block-text").fill("A new subject")
+    panel.locator('[data-tab="ollama"]').click()
+    assert panel.locator(".lsm-ollama-final-source").inner_text() == "A new subject"
+    assert panel.locator(".lsm-ollama-enable-check").is_checked(), "Saved Ollama settings lost on open"
+    assert panel.locator(".lsm-ollama-model").input_value() == "fixture:1b"
+    panel.locator(".lsm-preset-name").fill("Test preset")
+    panel.locator(".lsm-ollama-instruction").fill("Add light")
+    panel.locator(".lsm-preset-save").click()
+    panel.get_by_text("Preset saved", exact=True).wait_for()
+    preset, = (package / "ollama_presets").glob("*.json")
+    assert "A new subject" not in preset.read_text("utf-8")
+    panel.locator(".lsm-ollama-instruction").fill("Changed")
+    panel.locator(".lsm-preset-load").click()
+    panel.get_by_text("Preset loaded", exact=True).wait_for()
+    assert panel.locator(".lsm-ollama-instruction").input_value() == "Add light"
+    panel.locator(".lsm-close-btn").click()
+    saved = page.evaluate("workflow()")
+    assert saved["nodes"][0]["params"] == plain
+    enriched = saved["nodes"][1]["params"]
+    assert json.loads(enriched[key])["groups"][0]["text"] == "A new subject"
+    options = json.loads(enriched[settings])
+    assert options["enabled"] and options["model"] == "fixture:1b"
+    assert options["apiMode"] == "chat" and not options["retryIdentical"]
+    page.evaluate("closeTab(activeTab)")
+    page.evaluate(show, saved)
+    assert cards.nth(0).locator(".lsm-node-preview").inner_text() == "Sea & sky / rain, blue"
+    assert "Ollama ON" in cards.nth(1).locator(".lsm-node-status").inner_text()
+    page.evaluate("closeTab(activeTab)")
+    print("MetaPrompt blocks, CSV, seed, override, Ollama settings and preset round-trip OK")
+
+
 def mcp(page, server):
     page.click("#mcp-toggle")
     page.check("#mcp-enabled")
@@ -559,6 +631,7 @@ def exercise(server, url):
             widgets(page)
             image_import(page, server.ROOT)
             lora_stack(page)
+            metaprompt(page, server.ROOT)
             mcp(page, server)
             examples(page)
             workflow_round_trip(page)
