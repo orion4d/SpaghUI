@@ -69,3 +69,19 @@ class ErnieTests(unittest.TestCase):
             self.sample(1., [2.], Mock(side_effect=InterruptedError), None)
         with self.assertRaisesRegex(ValueError, "non-finite"):
             self.sample(1., [float("nan")], Mock(), None)
+
+    def test_small_flow_runs_joint_attention_without_checkpoints(self):
+        from diffusion.ernie_image.network import Dimensions, Flow
+
+        spec = Dimensions(width=64, heads=2, inner=96, layers=1, text=16, channels=4, axes=(8, 12, 12))
+        with torch.random.fork_rng(devices=[]), torch.inference_mode():
+            torch.random.default_generator.manual_seed(23)
+            model = Flow(spec).eval()
+            latent = torch.randn(1, 4, 4, 6)
+            step = model.time(torch.tensor([500.]), torch.float32)
+            text = torch.randn(1, 5, 16)
+            predicted = model(latent, step, model.prepare(text, 4, 6))
+            blank = model(latent, step, model.prepare(torch.zeros_like(text), 4, 6))
+            self.assertEqual(predicted.shape, latent.shape)
+            self.assertTrue(torch.isfinite(predicted).all())
+            self.assertFalse(torch.equal(predicted, blank))
