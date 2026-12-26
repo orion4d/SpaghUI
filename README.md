@@ -1,4 +1,4 @@
-# SpaghUI · 0.1.8-dev
+# SpaghUI · 0.1.8
 
 <img width="2536" height="1300" alt="image" src="https://github.com/user-attachments/assets/e92cda1c-8145-4840-b02e-17090445ad7e" />
 
@@ -8,11 +8,17 @@ workflows locally. TensorRT is optional.
 
 [Install on Windows](#install-on-windows) · [Install on Linux](#install-on-linux) · [Try an upscale workflow](#using-pytorch-upscale-models) · [Set up MCP Live](docs/MCP.md) · [Releases](https://github.com/orion4d/SpaghUI/releases)
 
-## New in 0.1.8-dev
+## New in 0.1.8
 
-**Development build.** Follow `main` to try the changes below. The
-[0.1.7 release](https://github.com/orion4d/SpaghUI/releases/tag/0.1.7)
-remains the stable Windows download.
+[Release notes](docs/RELEASE_NOTES_0.1.8.md) · [Windows x64 ZIP and SHA-256 checksum](https://github.com/orion4d/SpaghUI/releases/tag/0.1.8)
+
+Start with an example workflow and open **Get models…** on a loader to find
+missing weights. This release adds ERNIE-Image generation and Kandinsky
+ImageSR restoration, expands depth model selection and improves updates.
+
+Already using SpaghUI? Open **Settings → Updates** to choose a release,
+follow `main` or install a downloaded release ZIP. See the
+[update and rollback guide](docs/UPDATES.md).
 
 ### Image generation, restoration and depth
 
@@ -412,7 +418,7 @@ improvements.
 
 ## Install on Windows
 
-Use **Git** to install the development version and update it later with
+Use **Git** to follow the main branch and update your installation with
 `git pull --ff-only`. Install **[Python 3.13 x64](https://www.python.org/downloads/windows/)**
 and **[Git for Windows](https://git-scm.com/install/windows)** first.
 
@@ -437,10 +443,12 @@ from **requirements.txt**, and checks the installation. After it succeeds, run:
 The browser opens at the address printed in the console, normally
 http://127.0.0.1:8189. Keep the cloned folder for future updates.
 
-**Windows ZIP.** Download **SpaghUI-0.1.7-Windows-x64.zip** from
-[Releases](https://github.com/orion4d/SpaghUI/releases), extract it completely into
-a writable folder, then run **installer_windows.bat** and **lancer_windows.bat**.
-The ZIP contains version 0.1.7. A Git clone follows the repository.
+**Windows ZIP.** For a fixed version, download **SpaghUI-0.1.8-Windows-x64.zip**
+and **SpaghUI-0.1.8-SHA256SUMS.txt** from the
+[0.1.8 release](https://github.com/orion4d/SpaghUI/releases/tag/0.1.8).
+Verify the checksum, extract the ZIP into a new writable folder and run
+**installer_windows.bat**. When installation finishes, run **lancer_windows.bat**.
+Choose the Windows x64 archive for in-app updates. It includes a release manifest.
 
 See [INSTALLATION.md](INSTALLATION.md) for manual commands, CPU/CUDA choices,
 optional TensorRT, and external applications. Model weights are separate;
