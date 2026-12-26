@@ -514,9 +514,14 @@ def lora_stack(page):
 
 def metaprompt(page, root):
     """Round-trip both editors without contacting an Ollama server."""
+    from unittest.mock import patch
+    from nodes.orion4d_metaprompt import metaprompt as blocks, metaprompt_ollama as ollama
+
     package = root / "nodes" / "orion4d_metaprompt"
+    assert package == Path(blocks.__file__).parent
     (package / "lists").mkdir(exist_ok=True)
     (package / "lists" / "test.csv").write_text("snow,white\nrain,blue\n", encoding="utf-8")
+    (package / "lists" / "test.txt").write_text("rose\nété\n", encoding="utf-8")
     state = {"groups": [{"kind": "text", "enabled": True, "text": "Sea & sky", "separator": " / "}]}
     key = "metaprompt_state_json"
     settings = "metaprompt_ollama_settings_json"
@@ -549,6 +554,10 @@ def metaprompt(page, root):
     saved = page.evaluate("workflow()")
     plain = saved["nodes"][0]["params"]
     assert settings not in plain
+    builder = blocks.PyCodeMax_MetaPrompt()
+    assert builder.process(**plain)[0] == "Sea & sky / rain, blue"
+    queued = blocks.prepare_prompt_queue(plain)
+    assert builder.process(**queued)[0] == "Sea & sky / snow, white"
     block = json.loads(plain[key])["groups"][1]
     assert block["seed"] == 1 and block["seed_mode"] == "increment"
     assert block["cached_line"] == "rain, blue" and "lines" not in block
@@ -570,6 +579,14 @@ def metaprompt(page, root):
     panel.locator(".lsm-preset-load").click()
     panel.get_by_text("Preset loaded", exact=True).wait_for()
     assert panel.locator(".lsm-ollama-instruction").input_value() == "Add light"
+    panel.locator('[data-tab="blocks"]').click()
+    panel.locator(".lsm-add-btn").click()
+    path.fill("{PACKAGE}/lists/test.txt")
+    path.press("Enter")
+    panel.locator(".lsm-line-text").filter(has_text="été").click()
+    panel.locator('[data-tab="ollama"]').click()
+    source = "A new subject / été"
+    assert panel.locator(".lsm-ollama-final-source").inner_text() == source
     panel.locator(".lsm-close-btn").click()
     saved = page.evaluate("workflow()")
     assert saved["nodes"][0]["params"] == plain
@@ -578,12 +595,20 @@ def metaprompt(page, root):
     options = json.loads(enriched[settings])
     assert options["enabled"] and options["model"] == "fixture:1b"
     assert options["apiMode"] == "chat" and not options["retryIdentical"]
+    assert str(options["seed"]) == "42"
+    engine = ollama.PyCodeMax_MetaPromptOllama()
+    with patch.object(ollama, "_ollama_generate_sync", return_value=("enriched", {})) as generate:
+        assert engine.process(**enriched)[0] == "enriched"
+        assert generate.call_args.args[1] == source
+        assert engine.process(**{**enriched, settings: "{}"})[0] == source
+        generate.assert_called_once()
     page.evaluate("closeTab(activeTab)")
     page.evaluate(show, saved)
     assert cards.nth(0).locator(".lsm-node-preview").inner_text() == "Sea & sky / rain, blue"
+    assert cards.nth(1).locator(".lsm-node-preview").inner_text() == source
     assert "Ollama ON" in cards.nth(1).locator(".lsm-node-status").inner_text()
     page.evaluate("closeTab(activeTab)")
-    print("MetaPrompt blocks, CSV, seed, override, Ollama settings and preset round-trip OK")
+    print("MetaPrompt TXT/CSV, seed queue, override, Ollama presets and execution OK")
 
 
 def mcp(page, server):

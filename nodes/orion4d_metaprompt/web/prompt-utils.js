@@ -175,3 +175,48 @@ export function copyText(text) {
     ta.remove();
     return Promise.resolve();
 }
+
+function parseSerializedObject(raw) {
+    if (raw === null || raw === undefined) return null;
+    if (typeof raw === "object" && !Array.isArray(raw)) {
+        return Object.keys(raw).length ? raw : null;
+    }
+    if (typeof raw !== "string") return null;
+    const txt = raw.trim();
+    if (!txt || txt === "{}") return null;
+    try {
+        const parsed = JSON.parse(txt);
+        if (parsed && typeof parsed === "object" && !Array.isArray(parsed) && Object.keys(parsed).length) return parsed;
+    } catch (_) { /* ignore invalid workflow metadata */ }
+    return null;
+}
+
+// Capture the original value before the first sync writes to the proxy.
+export function bindState(node, name) {
+    const key = name + "_json";
+    const widget = node.widgets.find(w => w.name === key)
+        ?? node.addWidget("text", key, "{}", () => {}, { hidden: true });
+    const index = node.widgets.indexOf(widget);
+    const initial = [
+        node.properties[name], node.properties[key], node.widgets_values[index], widget.value,
+    ].map(parseSerializedObject).find(Boolean);
+
+    // Keep hidden fields enabled so they remain part of the queued prompt.
+    widget.hidden = true;
+    widget.disabled = false;
+    widget.type = "hidden";
+    widget.options.hidden = true;
+    widget.computeSize = () => [0, -4];
+    widget.draw = () => {};
+
+    return {
+        initial,
+        write(value) {
+            const json = JSON.stringify(value);
+            node.properties[name] = value;
+            node.properties[key] = json;
+            widget.value = json;
+            node.widgets_values[index] = json;
+        },
+    };
+}
