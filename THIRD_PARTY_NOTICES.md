@@ -34,16 +34,32 @@ licences in bundled third-party files continue to apply to those files.
   controls of https://github.com/ssitu/ComfyUI_UltimateSDUpscale.
   No upstream implementation is bundled.
 
+## Component notices
+
+- [Wan 2.2](https://github.com/Wan-Video/Wan2.2), copyright 2024–2025
+  The Alibaba Wan Team Authors. The [SpaghUI adaptation](spaghui_app/diffusion/wan22)
+  changes memory management, frame processing and local weight loading.
+  The UMT5 encoder also draws on [Transformers T5](https://github.com/huggingface/transformers/tree/main/src/transformers/models/t5).
+  See the [Apache-2.0 licence](licenses/Apache-2.0.txt).
+- [Ideogram 4.6 technical references](spaghui_app/diffusion/ideogram46/THIRD_PARTY_NOTICES.md)
+- [LTX-2.5 source and checkpoint notices](spaghui_app/diffusion/ltx25/THIRD_PARTY_NOTICES.md)
+- [MiniMax H3 architecture references](spaghui_app/diffusion/minimax_h3/THIRD_PARTY_NOTICES.md)
+
 ## Model and asset references
 
-- SAM 3.1 uses OpenAI CLIP tokenizer data in `nodes/sam31/clip.bpe.gz`.
-  See the [bundled OpenAI notice](nodes/sam31/tokenizer.py) and the
-  [SAM checkpoint reference](spaghui_app/model_catalog/sam31.json).
+- The CLIP vocabularies bundled with SAM 3.1 and SDXL are © 2021 OpenAI.
+  See the MIT notices for [SAM](nodes/sam31/tokenizer.py) and [SDXL](nodes/sdxl/text.py).
+  The [SAM checkpoints](spaghui_app/model_catalog/sam31.json) have
+  [separate terms from Meta](https://github.com/facebookresearch/sam3).
 - RIFE frame interpolation follows the [Practical-RIFE](https://github.com/hzwer/Practical-RIFE)
   model family. See the [RIFE catalogue](spaghui_app/model_catalog/rife.json).
-- Depth estimation uses the [Depth Anything V2 and DA3 models](spaghui_app/model_catalog/depth_anything.json)
-  and [Video Depth Anything](https://github.com/DepthAnything/Video-Depth-Anything)
-  by Chen et al. See the [video checkpoints](spaghui_app/model_catalog/video_depth_anything.json).
+- For [Depth Anything V2](https://github.com/DepthAnything/Depth-Anything-V2)
+  and [Video Depth Anything](https://github.com/DepthAnything/Video-Depth-Anything),
+  the authors list Small under Apache-2.0 and Base and Large under CC BY-NC 4.0.
+  Check the specific weights before commercial use. For
+  [Depth Anything 3](https://github.com/ByteDance-Seed/Depth-Anything-3),
+  terms also depend on the variant. See the [image](spaghui_app/model_catalog/depth_anything.json)
+  and [video](spaghui_app/model_catalog/video_depth_anything.json) catalogues.
 - The LTX-2.5 and Wan 2.2 integrations use separate model files. See the
   [LTX-2.5](spaghui_app/model_catalog/ltx25.json) and
   [Wan 2.2](spaghui_app/model_catalog/wan.json) catalogues for sources
