@@ -48,6 +48,13 @@ remains the stable Windows download.
 
 ### Editor, updates and reliability
 
+- **MetaPrompt** and **MetaPrompt Ollama** share the same list editor.
+  The Ollama version keeps its model controls and presets.
+- **Secret Agent** reports processing errors with more context so you can
+  identify which operation failed.
+- Contributors can [preview and sync source changes](docs/PUBLISHING.md#sync-a-separate-development-installation)
+  between a Git checkout and a separate installation. The tool skips local
+  workflows, prompt lists, models and the website.
 - **Preview Image** keeps the last rendered image when an editor requests
   its inputs. The toolbar now uses the compact SpaghUI logo.
 - **[Settings → Updates](#updates-and-version-history)** lets you follow the
@@ -1164,11 +1171,12 @@ and on pull requests. It installs SpaghUI on Ubuntu with Python 3.13, runs
 the [unit tests](spaghui_app/tests), checks JavaScript syntax and exercises
 the [editor in Chromium](scripts/test_editor.py).
 
-The [0.1.8-dev validation run](https://github.com/orion4d/SpaghUI/actions/runs/51868366858)
-passed 112 Python tests. The browser opened and serialized 69 example
-workflows and tested editing, undo, previews, queue controls, MaskPro access,
-MCP Live and session recovery. The CPU suite uses no model weights. GPU
-inference needs separate testing.
+The browser opens and serializes the example workflows and tests editing,
+undo, previews, queue controls, MaskPro access, MetaPrompt, MCP Live and
+session recovery. The CPU suite uses no model weights. See the
+[latest test results](https://github.com/orion4d/SpaghUI/actions/workflows/tests.yml)
+for each commit and the [local checks](docs/PUBLISHING.md#checks) for optional
+CUDA tests with your own weights.
 
 The [release workflow](.github/workflows/release.yml) runs manually. After
 the checks pass, it builds the Windows ZIP and SHA-256 checksum for review.

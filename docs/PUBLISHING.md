@@ -49,14 +49,43 @@ Keep this directory private.
 
 ## Checks
 
-Pull requests and pushes to `main` run the CPU installer, the installation check,
-the unit tests and JavaScript syntax checks on Linux with Python 3.13.
-To run tests locally in an installed environment, use
+Pull requests and pushes to `main` run the [CPU workflow](../.github/workflows/tests.yml)
+on Ubuntu 24.04 with Python 3.13. It installs and checks SpaghUI, runs the
+unit tests, checks editor JavaScript syntax with Node.js and exercises the
+editor in headless Chromium.
+
+From the project root, activate the installed virtual environment. Check
+the installation with `python -B scripts/check_install.py --mode cpu` or
+`python -B scripts/check_install.py --mode cuda --require-cuda` as appropriate.
+Then run the offline unit tests.
 
 ~~~sh
-python -B scripts/check_install.py --mode cpu
+python -m pip check
 python -B -m unittest discover -s spaghui_app/tests -v
 ~~~
+
+For browser testing, use a disposable checkout and test environment. Install
+the extra browser tools once, then run the editor test.
+
+~~~sh
+python -m pip install playwright==1.56.0
+python -m playwright install chromium
+python -B scripts/test_editor.py
+~~~
+
+On a CUDA machine, run one [vision check](../scripts/test_vision_gpu.py)
+at a time. `ernie-mini` exercises sampling with synthetic weights. It does
+not validate a full ERNIE checkpoint.
+
+~~~sh
+python -B scripts/test_vision_gpu.py ernie-mini
+python -B scripts/test_vision_gpu.py depth-video --models models
+~~~
+
+The other render cases are `depth-v2`, `depth-v3`, `birefnet` and `kandinsky`.
+These and `depth-video` require local weights. Set `--models` to the models
+root, including `vae/` for Kandinsky. Use `--weights` to override the main
+checkpoint and `--output` to save samples in a new directory.
 
 Keep the ongoing version such as `0.1.8-dev` on `main` for as many changes as
 needed. Users of Git clones can update between releases. No ZIP is needed for
@@ -84,5 +113,10 @@ python scripts/build_release.py
 
 The builder writes the files to `dist/` and verifies the ZIP. Each release archive
 contains its own generated `MANIFEST.sha256`. Keep that file out of Git.
+The builder rejects tracked files matching the project's ignore rules.
+Review the tracked workflows and lists manually for private content as well.
+Before publishing, check a clean install, an upgrade from the previous release
+and a downgrade in disposable directories. Confirm that existing workflows,
+user files and model paths survive both changes.
 The automatic GitHub source ZIP has no release manifest. Recommend a Git clone
 or the packaged Windows ZIP for installations that need in-app updates.
