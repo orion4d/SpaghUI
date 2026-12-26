@@ -530,6 +530,8 @@ def metaprompt(page, root):
     ]}
     show = 'graph => { showWorkflow(graph, "MetaPrompt test", null, "", true); }'
     page.evaluate(show, graph)
+    page.wait_for_function('document.querySelector("#metaprompt-style-app")?.sheet != null')
+    assert page.locator('link[href$="/prompt-editor.css"]').count() == 1
     cards = page.locator(".lsm-node-root")
     panel = page.locator(".lsm-app-backdrop:visible")
     cards.nth(0).locator(".lsm-node-open").click()

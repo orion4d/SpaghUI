@@ -1,6 +1,15 @@
 // Shared block state, seed selection and list browser for both MetaPrompt editors.
 import { api } from "./bridge.js";
 
+export function ensureCSS() {
+    if (document.getElementById("metaprompt-style-app")) return;
+    const link = document.createElement("link");
+    link.id = "metaprompt-style-app";
+    link.rel = "stylesheet";
+    link.href = new URL("./prompt-editor.css", import.meta.url).href;
+    document.head.appendChild(link);
+}
+
 export const MAX_SEED = 2147483647;
 export const DEFAULT_NAV_LOCK = "{PACKAGE}/lists";
 
