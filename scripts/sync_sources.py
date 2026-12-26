@@ -3,6 +3,9 @@ import argparse
 from dataclasses import dataclass
 import hashlib
 import json
+import os
+import shutil
+import tempfile
 from pathlib import Path
 import subprocess
 import sys
@@ -30,9 +33,12 @@ def public_source(name):
         return False
     if len(path.parts) == 1:
         return name != "MANIFEST.sha256"
-    return path.name in {"license", ".gitignore", ".gitkeep"} or path.suffix in {
+    if path.suffix in {".ttf", ".gz"}:
+        return name in {"nodes/sam31/clip.bpe.gz", "nodes/sdxl/assets/bpe_simple_vocab_16e6.txt.gz",
+                        "spaghui_app/diffusion/fibo2/fonts/DejaVuSans-subset.ttf"}
+    return path.name in {"license", "license-moss", ".gitignore", ".gitkeep"} or path.suffix in {
         ".py", ".js", ".css", ".html", ".json", ".md", ".txt", ".jinja", ".rs",
-        ".sh", ".bat", ".ps1", ".yml", ".yaml", ".ttf", ".gz",
+        ".sh", ".bat", ".ps1", ".yml", ".yaml", ".svg",
     }
 
 
@@ -61,6 +67,10 @@ class Plan:
     changes: dict
     conflicts: dict
     retired: list
+
+    def token(self):
+        details = json.dumps(vars(self), default=str, sort_keys=True).encode()
+        return hashlib.sha256(details).hexdigest()[:16]
 
     def report(self):
         print(f"{self.direction} at {self.head[:10]} | {self.repo} | {self.dev}")
@@ -132,16 +142,109 @@ def compare(repo, dev, direction):
     return plan
 
 
+def atomic_write(path, data, mode_from=None):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as stream:
+        tmp = Path(stream.name)
+    try:
+        tmp.write_bytes(data)
+        if mode_from:
+            shutil.copymode(mode_from, tmp)
+        os.replace(tmp, path)
+    finally:
+        tmp.unlink(missing_ok=True)
+
+
+def apply(plan, token):
+    if plan.conflicts or token != plan.token():
+        raise ValueError("Conflict or expired preview. Review both copies again.")
+    repo, dev = plan.repo, plan.dev
+    source, target = (repo, dev) if plan.direction == "from-git" else (dev, repo)
+    folder = local_folder(dev)
+    folder.mkdir(parents=True, exist_ok=True)
+    lock = folder / "sync.lock"
+    with lock.open("x"):
+        pass
+    try:
+        if git(repo, "rev-parse", "HEAD").decode().strip() != plan.head:
+            raise ValueError("Git revision changed. Review again.")
+        if plan.changes:
+            copy_changes(plan, source, target, folder)
+        else:
+            save_baseline(plan, folder)
+    finally:
+        lock.unlink()
+
+
+def save_baseline(plan, folder):
+    files = {**plan.common, **{name: new for name, (new, _) in plan.changes.items()}}
+    state = {"repo": str(plan.repo), "files": files}
+    atomic_write(folder / "base.json", json.dumps(state, sort_keys=True, indent=2).encode())
+
+
+def copy_changes(plan, source, target, folder):
+    backup = Path(tempfile.mkdtemp(prefix="backup-", dir=folder))
+    print(f"Backup: {backup}")
+    record = {"target": str(target), "head": plan.head, "files": plan.changes}
+    (backup / "changes.json").write_text(json.dumps(record, indent=2), encoding="utf-8")
+    originals = backup / "originals"
+    written = []
+    try:
+        for name, (new, old) in plan.changes.items():
+            src, dst = destination(source, name), destination(target, name)
+            raw = src.read_bytes()
+            current = fingerprint(dst.read_bytes()) if dst.exists() else None
+            if current != old or fingerprint(raw) != new:
+                raise ValueError(f"File changed during sync: {name}")
+            if old is not None:
+                saved = originals / name
+                saved.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(dst, saved)
+                if saved.read_bytes() != dst.read_bytes() or fingerprint(saved.read_bytes()) != old:
+                    raise ValueError(f"Backup verification failed: {name}")
+            atomic_write(dst, raw, dst if old is not None else src)
+            written.append(name)
+            if dst.read_bytes() != raw:
+                raise ValueError(f"Copy verification failed: {name}")
+        save_baseline(plan, folder)
+    except (Exception, KeyboardInterrupt) as exc:
+        failed = []
+        for name in reversed(written):
+            try:
+                dst = destination(target, name)
+                new, old = plan.changes[name]
+                if fingerprint(dst.read_bytes()) != new:
+                    failed.append(name)
+                elif old is None:
+                    dst.unlink()  # Only undo a file created by this invocation.
+                else:
+                    saved = originals / name
+                    atomic_write(dst, saved.read_bytes(), saved)
+            except (OSError, ValueError):
+                failed.append(name)
+        if failed:
+            raise ValueError(f"Manual recovery needed for {failed}. Backup: {backup}") from exc
+        raise
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("direction", choices=("from-git", "to-git"))
+    parser.add_argument("--apply", metavar="TOKEN", help="Apply a previously reviewed preview")
     parser.add_argument("--dev", type=Path, required=True, help="Local development installation")
     parser.add_argument("--repo", type=Path, default=ROOT, help="Git checkout (default: script root)")
     args = parser.parse_args()
     try:
         plan = compare(args.repo, args.dev, args.direction)
         plan.report()
-        return 1 if plan.conflicts else 0
+        if plan.conflicts:
+            return 1
+        if args.apply:
+            apply(plan, args.apply)
+            print("Baseline saved. No Git commit or push performed.")
+        else:
+            print(f"Preview only. To confirm, repeat with --apply {plan.token()}")
+        return 0
     except (OSError, ValueError, subprocess.CalledProcessError) as exc:
         print(f"Sync stopped: {exc}", file=sys.stderr)
         return 2

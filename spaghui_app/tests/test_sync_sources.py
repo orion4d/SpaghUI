@@ -3,6 +3,7 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
 
 from scripts import sync_sources as sync
 
@@ -22,6 +23,7 @@ class SyncTests(unittest.TestCase):
             for name in ("app.py", "VERSION", "spaghui_app/server.py"):
                 write(root / name, b"initial\n")
         sync.git(self.repo, "init", "-q")
+        sync.git(self.repo, "config", "core.autocrlf", "false")
         self.commit()
 
     def commit(self):
@@ -33,8 +35,8 @@ class SyncTests(unittest.TestCase):
         return sync.compare(self.repo, self.dev, direction)
 
     def baseline(self):
-        state = {"repo": str(self.repo.resolve()), "files": self.plan().common}
-        write(sync.local_folder(self.dev) / "base.json", json.dumps(state).encode())
+        plan = self.plan()
+        sync.apply(plan, plan.token())
 
     def test_preview_is_read_only_and_ignores_checkout_line_endings(self):
         write(self.dev / "app.py", b"initial\r\n")
@@ -76,7 +78,6 @@ class SyncTests(unittest.TestCase):
 
     def test_removed_files_are_never_deleted_or_recreated(self):
         for root in self.repo, self.dev:
-            write(root / "old.txt", b"ignored")
             write(root / "docs/old.md", b"old")
             write(root / "docs/missing.md", b"old")
         self.commit()
@@ -108,5 +109,70 @@ class SyncTests(unittest.TestCase):
         write(self.repo / "docs/new.md", b"new")
         self.commit()
         (self.dev / "docs").symlink_to(self.repo, target_is_directory=True)
+        with self.assertRaises(ValueError):
+            self.plan()
+
+    def test_round_trip_with_backup_and_untracked_files(self):
+        write(self.dev / "app.py", b"initial\r\n")
+        self.baseline()
+        write(self.repo / "app.py", b"from upstream")
+        write(self.repo / "nodes/added/script.py", b"added")
+        write(self.repo / "workflow/example.json", b"public")
+        self.commit()
+        write(self.dev / "workflow/example.json", b"private")
+        write(self.dev / "site/index.html", b"private")
+        plan = self.plan()
+        sync.apply(plan, plan.token())
+        backup, = sync.local_folder(self.dev).glob("backup-*")
+        self.assertEqual((backup / "originals/app.py").read_bytes(), b"initial\r\n")
+        self.assertEqual((self.dev / "app.py").read_bytes(), b"from upstream")
+        self.assertEqual((self.dev / "nodes/added/script.py").read_bytes(), b"added")
+        self.assertEqual((self.dev / "workflow/example.json").read_bytes(), b"private")
+        write(self.dev / "app.py", b"from development")
+        reverse = self.plan("to-git")
+        sync.apply(reverse, reverse.token())
+        self.assertEqual((self.repo / "app.py").read_bytes(), b"from development")
+        self.assertEqual((self.repo / "workflow/example.json").read_bytes(), b"public")
+        self.assertFalse((self.repo / "site").exists())
+        self.assertEqual(sync.git(self.repo, "status", "--porcelain").strip(), b"M app.py")
+        self.assertEqual(sync.git(self.repo, "rev-parse", "HEAD").decode().strip(), plan.head)
+
+    def test_stale_preview_and_modified_target(self):
+        self.baseline()
+        write(self.dev / "app.py", b"first edit")
+        plan = self.plan("to-git")
+        write(self.dev / "app.py", b"second edit")
+        with self.assertRaisesRegex(ValueError, "expired"):
+            sync.apply(self.plan("to-git"), plan.token())
+        plan = self.plan("to-git")
+        write(self.repo / "app.py", b"concurrent")
+        with self.assertRaisesRegex(ValueError, "changed"):
+            sync.apply(plan, plan.token())
+        self.assertEqual((self.repo / "app.py").read_bytes(), b"concurrent")
+
+    def test_failure_after_writes_restores_original_and_removes_only_new_files(self):
+        self.baseline()
+        folder = sync.local_folder(self.dev)
+        state = (folder / "base.json").read_bytes()
+        write(self.repo / "app.py", b"update")
+        write(self.repo / "docs/new.md", b"new")
+        self.commit()
+        plan = self.plan()
+        with patch.object(sync, "save_baseline", side_effect=OSError("disk full")), self.assertRaises(OSError):
+            sync.apply(plan, plan.token())
+        self.assertFalse((self.dev / "docs/new.md").exists())
+        self.assertEqual((self.dev / "app.py").read_bytes(), b"initial\n")
+        self.assertEqual((folder / "base.json").read_bytes(), state)
+        self.assertFalse((folder / "sync.lock").exists())
+
+    def test_busy_or_invalid_state_blocks_copy(self):
+        self.baseline()
+        folder = sync.local_folder(self.dev)
+        plan = self.plan()
+        write(folder / "sync.lock", b"busy")
+        with self.assertRaises(FileExistsError):
+            sync.apply(plan, plan.token())
+        self.assertTrue((folder / "sync.lock").exists())
+        write(folder / "base.json", json.dumps({"repo": "other", "files": {}}).encode())
         with self.assertRaises(ValueError):
             self.plan()
