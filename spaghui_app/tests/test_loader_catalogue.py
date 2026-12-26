@@ -48,3 +48,54 @@ class LoaderCatalogueTests(unittest.TestCase):
         self.assertEqual([b["node"] for b in item["bindings"]], ["b"])
         nodes[1]["connected"] = ["path"]
         self.assertEqual(self.manager.workflow({"nodes": nodes, "inspect": "b"})["missing"], [])
+
+    def test_depth_catalogue_families_and_cross_family_selection(self):
+        for kind, asset in (("depth_anything_v2", "depth_anything_v2_vitb_fp16"),
+                            ("depth_anything_3", "depth_anything_3_small"),
+                            ("video_depth_anything", "video_depth_anything_small")):
+            with self.subTest(kind=kind):
+                path = self.manager.assets[asset]["file"]
+                node = {"id": "depth", "type": kind, "params": {"path": path}}
+                item, = self.manager.workflow({"nodes": [node]})["missing"]
+                self.assertEqual(item["asset"], asset)
+                choices = self.manager.loader_choices(kind, "diffusion_models")
+                self.assertTrue(item["alternatives"])
+                self.assertTrue(set(item["alternatives"]).issubset(choices))
+                other = "depth_anything_3_small" if kind == "depth_anything_v2" else "controlnet_depth_v2"
+                node["params"]["path"] = self.manager.assets[other]["file"]
+                mismatch, = self.manager.workflow({"nodes": [node]})["missing"]
+                self.assertIsNone(mismatch["asset"])
+                self.assertNotIn(other, mismatch["alternatives"])
+
+    def test_ernie_and_kandinsky_loaders_share_no_implicit_defaults(self):
+        for assets in (("ernie_base_int8", "ernie_ministral", "fluxvae"),
+                       ("ernie_turbo_bf16", "ernie_ministral", "fluxvae"),
+                       ("imagesr_20_transformer", "imagesr_20_vae")):
+            nodes = []
+            for key in assets:
+                asset = self.manager.assets[key]
+                kind = {"vae": "load_vae", "text_encoders": "load_text_encoder",
+                        "diffusion_models": "load_diffusion_model"}[asset["folder"]]
+                nodes.append({"id": key, "type": kind, "params": {"path": asset["file"]}})
+            with self.subTest(assets=assets):
+                items = self.manager.workflow({"nodes": nodes})["missing"]
+                self.assertCountEqual([item["asset"] for item in items], assets)
+                self.assertTrue(all(item["bindings"][0]["node"] == item["asset"] for item in items))
+
+    def test_duplicate_missing_file_keeps_only_active_bindings(self):
+        nodes = [{"id": name, "type": "load_vae", "params": {"path": "flux2-vae.safetensors"}}
+                 for name in ("first", "second", "muted", "skipped")]
+        nodes[2]["mode"] = "mute"
+        nodes[3]["mode"] = "bypass"
+        item, = self.manager.workflow({"nodes": nodes})["missing"]
+        self.assertCountEqual([entry["node"] for entry in item["bindings"]], ["first", "second"])
+
+    def test_truncated_weights_are_not_installed_models(self):
+        asset = self.manager.assets["imagesr_20_vae"]
+        path = model_paths.MODEL_ROOT / asset["folder"] / asset["file"]
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(b"partial")
+        node = {"id": "vae", "type": "load_vae", "params": {"path": asset["file"]}}
+        item, = self.manager.workflow({"nodes": [node]})["missing"]
+        self.assertEqual(item["asset"], "imagesr_20_vae")
+        self.assertTrue(item["reason"])
