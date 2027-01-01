@@ -52,7 +52,7 @@ def preview(width, height, resolution):
 
 
 NODE = utility("Resolution Calc", "Latents", calculate, (
-    choice("megapixels", "Megapixels", "1.0", tuple((f"{n / 10:.1f}", f"{n / 10:.1f}") for n in range(1, 26))),
+    choice("megapixels", "Megapixels", "1.0", tuple((f"{n / 10:.1f}", f"{n / 10:.1f}") for n in range(1, 169))),
     choice("aspect_ratio", "Aspect ratio", "1:1", tuple((ratio, ASPECT_LABELS.get(ratio, ratio)) for ratio in ASPECTS)),
     choice("divisible_by", "Divisible by", 64, tuple((n, str(n)) for n in (8, 16, 32, 64))),
     flag("custom_ratio", "Custom ratio", socket=False),

@@ -492,15 +492,20 @@ class QwenRuntime:
                              look.raw_skips, look.budget_skips, look.other_skips)
             return output
 
-    def prepare_vae(self, model, width, height, check, *, encode=False):
+    @staticmethod
+    def _vae_workspace(model, width, height):
+        activation_bytes = 6 * 1024 if model.family == "qwen21" else 3 * 1024
+        return max(768 * MIB, width * height * activation_bytes)
+
+    def prepare_vae(self, model, width, height, check, *, encode=False, workspace=None):
         if model.family == "seedvr2":
             raise ValueError("Use the tiled SeedVR2 VAE nodes with this checkpoint.")
         name = "vae_encoder" if encode else "vae"
         direction = "encoding" if encode else "decoding"
         backend = get_backend(model.family)
         label = backend.label if backend else "Krea 2" if model.family == "krea2" else "Qwen"
-        activation_bytes = 6 * 1024 if model.family == "qwen21" else 3 * 1024
-        workspace = max(768 * MIB, width * height * activation_bytes)
+        if workspace is None:
+            workspace = self._vae_workspace(model, width, height)
         if getattr(self, name) is None:
             log.info("%s · Loading VAE for %s · %s", label, direction, model.path.name)
         loader = backend.load_vae if backend else krea2.load_vae if model.family == "krea2" else weights.load_vae
@@ -555,10 +560,25 @@ class QwenRuntime:
             raise ValueError("The VAE and latent belong to different model families.")
         with self.operation(model, checkpoint) as check:
             started = perf_counter()
-            vae = self.prepare_vae(model, latent.width, latent.height, check)
+            is_krea = model.family == "krea2"
+            side = None
+            workspace = self._vae_workspace(model, latent.width, latent.height)
+            if tiled is None and model.family in ("krea2", "qwen21"):
+                weights_size = model.signature[1] if self.vae is None else 0
+                if "vae" in self.memory.models:
+                    base, groups = self.memory.models["vae"]
+                    weights_size = sum(u.size for u in (base, *groups) if not u.loaded)
+                if workspace + weights_size > self.available_vram():
+                    self.park_inactive("vae")
+                    available = self.available_vram() - weights_size
+                    if workspace > available:
+                        from . import qwen_vae_tiles
+                        limit, bounded = qwen_vae_tiles.plan(latent.width, latent.height, is_krea, available)
+                        if bounded < workspace:
+                            side, workspace = limit, bounded
+            vae = self.prepare_vae(model, latent.width, latent.height, check, workspace=workspace)
             prepared_at = perf_counter()
             values = latent.samples
-            is_krea = model.family == "krea2"
             channels, stride = (16, 8) if is_krea else (64, 16)
             if values is None:
                 shape = (1, channels, 1, latent.height // stride, latent.width // stride)
@@ -568,8 +588,14 @@ class QwenRuntime:
             std = values.new_tensor(vae.config.latents_std).view(1, channels, 1, 1, 1)
             # Single-image decoding skips the copies for the VAE's video feature cache.
             values = values * std + mean
-            if is_krea:
+            if side is not None:
+                mode = "tiled"
+                free, _ = torch.cuda.mem_get_info(DEVICE)
+                with guard(vae.decoder, torch):
+                    pixels = qwen_vae_tiles.decode(vae, values, is_krea, side, check)
+            elif is_krea:
                 direct = krea2_runtime.single_frame(vae, values, tiled)
+                mode = "single-frame" if direct else "native"
                 free, _ = torch.cuda.mem_get_info(DEVICE)
                 if direct:
                     pixels = krea2_runtime.decode_image(vae, values)
@@ -586,7 +612,7 @@ class QwenRuntime:
             if is_krea:
                 log.info("Krea 2 · VAE decode · %.2f s · prepare=%.2fs · mode=%s · free_before=%.0f MiB",
                          perf_counter() - prepared_at, prepared_at - started,
-                         "single-frame" if direct else "native", free / MIB)
+                         mode, free / MIB)
             return image
 
 
