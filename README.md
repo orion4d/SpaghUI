@@ -13,6 +13,8 @@ workflows locally. TensorRT is optional.
 Follow `main` to try the development version. The latest stable release is
 [SpaghUI 0.1.9](https://github.com/orion4d/SpaghUI/releases/tag/0.1.9).
 
+- **[Community chat](#community-chat)** connects to #spaghui on Libera.Chat
+  from the toolbar, with an online member list and an unread message count.
 - **Load Audio** now accepts up to 64 million decoded samples across all
   channels, twice the previous limit. That covers about 11 min 06 s of
   stereo audio at 48 kHz.
@@ -639,6 +641,28 @@ the installed build. Git installations also show their current commit.
   directory, and renames the tab. The file contains the graph, settings, and
   image references. To move a project, copy `data/assets/` as well and check
   the model folders on the destination machine.
+
+## Community chat
+
+Click **Chat** next to **MCP**, choose a nickname and click **Join #spaghui**.
+For a registered Libera.Chat account, expand **Registered nickname** and
+enter the matching password for SASL authentication. If the nickname is in
+use in another IRC client, disconnect there first or choose a different nickname.
+
+- **Public room.** Others may see your IP address and log messages. Never
+  post passwords, tokens or private data. Only plain text goes to the room.
+  Workflows and media are never attached. Private messages and IRC commands
+  are disabled. Each message can contain up to 400 UTF-8 bytes.
+- **Opt in.** Only joining opens an outbound TLS connection from the local
+  Python server to irc.libera.chat on port 6697. No extra service is required.
+  One browser tab can use chat at a time per SpaghUI server.
+- **While connected**, click the online count for the member list. Hiding
+  chat keeps it connected and counts unread messages. Use **Disconnect** to
+  leave. Closing the tab requests disconnection. If the tab stops responding,
+  the server expires the connection after about three minutes.
+- **Storage.** The browser remembers the last nickname. SpaghUI keeps up to
+  200 messages and the optional password in memory for the session, including
+  up to three reconnection attempts after a network interruption.
 
 ## Local generative models and Ollama
 

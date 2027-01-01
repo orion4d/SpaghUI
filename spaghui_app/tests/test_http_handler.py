@@ -74,6 +74,16 @@ class HttpHandlerTests(unittest.TestCase):
         self.assertEqual(headers.get_content_type(), "application/json")
         self.assertIn(b"Resource not found.", body)
 
+    def test_chat_requires_local_origin_and_json(self):
+        body = json.dumps({"action": "poll", "session": "a" * 32}).encode()
+        origin = f"http://127.0.0.1:{self.http.server_port}"
+        self.post("/api/chat", body, 403, "application/json")
+        self.post("/api/chat", body, 400, "application/json", Origin="https://example.org")
+        self.post("/api/chat", body, 400, "text/plain", Origin=origin)
+        self.post("/api/chat", b"x" * 4100, 400, "application/json", Origin=origin)
+        _, response = self.post("/api/chat", body, 200, "application/json", Origin=origin)
+        self.assertEqual(json.loads(response), {"state": "offline"})
+
     def test_node_assets(self):
         headers, body = self.get("/nodes/fixture/web/style.css", 200)
         self.assertEqual(headers.get_content_type(), "text/css")

@@ -10,6 +10,7 @@ import os
 import re
 from pathlib import Path
 import shutil
+import socket
 import sys
 import tempfile
 import threading
@@ -826,7 +827,52 @@ def mcp(page, server):
     print("MCP Live OK")
 
 
-def exercise(server, url):
+def community_chat(page, chat):
+    # Exercise the real HTTP bridge over a local pair, never the public channel.
+    client, peer = socket.socketpair()
+    with client, peer, peer.makefile("rb") as lines:
+        chat.dial = lambda: client
+        peer.settimeout(5)
+        page.click("#mcp-toggle + #irc-toggle")
+        assert chat.current is None
+        page.fill("#irc-nick", "Pixel")
+        page.click("#irc-login button")
+        assert lines.readline() == b"NICK Pixel\r\n"
+        assert lines.readline().startswith(b"USER spaghui ")
+        peer.sendall(b":irc 001 Pixel :welcome\r\n")
+        assert lines.readline() == b"JOIN #spaghui\r\n"
+        peer.sendall(b":Pixel!abc@host JOIN :#spaghui\r\n"
+                     b":irc 353 Pixel = #spaghui :@Pixel Alice\r\n"
+                     b":irc 332 Pixel #spaghui :SpaghUI community\r\n"
+                     b":Alice!abc@host PRIVMSG #spaghui :Welcome <img src=x>\r\n")
+        page.wait_for_selector("#irc-log p")
+        assert "Welcome <img src=x>" in page.inner_text("#irc-log")
+        assert not page.locator("#irc-log img").count()
+        page.click("#irc-count")
+        assert page.inner_text("#irc-members") == "Alice · Pixel"
+        page.fill("#irc-message", "é" * 201)
+        assert page.is_disabled("#irc-compose button")
+        page.fill("#irc-message", "Salut")
+        page.press("#irc-message", "Enter")
+        assert lines.readline() == b"PRIVMSG #spaghui :Salut\r\n"
+        page.wait_for_selector("#irc-log .irc-own")
+        page.press("#irc-message", "Escape")
+        assert page.is_hidden("#irc-chat")
+        peer.sendall(b":Alice!abc@host PRIVMSG #spaghui :Hi Pixel\r\n")
+        page.wait_for_selector("#irc-unread")
+        assert page.inner_text("#irc-unread") == "1"
+        page.click("#irc-toggle")
+        assert page.is_hidden("#irc-unread")
+        assert "Hi Pixel" in page.inner_text("#irc-log")
+        page.click("#irc-leave")
+        page.wait_for_selector("#irc-login")
+        assert lines.readline() == b"QUIT :Leaving SpaghUI\r\n"
+        assert chat.current is None
+        page.click("#irc-hide")
+    print("Community chat OK")
+
+
+def exercise(server, url, chat):
     errors = []
     with sync_playwright() as pw:
         browser = pw.chromium.launch(channel=os.getenv("SPAGHUI_TEST_BROWSER") or None)
@@ -839,6 +885,7 @@ def exercise(server, url):
             page.goto(url)
             page.wait_for_selector("#library-search:enabled", state="attached")
             settings_and_console(page)
+            community_chat(page, chat)
             page.evaluate('byId("setting-skip-model-check-on-drop").checked = true')
             missing = page.evaluate("catalog.filter(([id, def]) => def.web && !nodeWeb.has(id)).map(([id]) => id)")
             assert not missing, f"Web editors failed to load: {missing}"
@@ -895,7 +942,7 @@ def main():
             thread = threading.Thread(target=http.serve_forever, daemon=True)
             thread.start()
             try:
-                exercise(server, f"http://127.0.0.1:{http.server_port}")
+                exercise(server, f"http://127.0.0.1:{http.server_port}", http.chat)
             finally:
                 http.shutdown()
                 thread.join()

@@ -18,6 +18,8 @@
   <script src="/color-picker.js" defer></script>
   <script src="/node-notes.js" defer></script>
   <script src="/mcp-menu.js" defer></script>
+  <link rel="stylesheet" href="/irc-chat.css">
+  <script src="/irc-chat.js" defer></script>
   <script src="/node-library.js" defer></script>
   <script src="/media-preview.js" defer></script>
   <script src="/model-controls.js" defer></script>
@@ -59,6 +61,13 @@
       <button id="mcp-toggle" type="button" popovertarget="mcp-settings" aria-haspopup="dialog">
         MCP <span id="mcp-toolbar-state">–</span>
       </button>
+      <button id="irc-toggle" type="button" aria-controls="irc-chat" aria-expanded="false" title="Community chat · #spaghui on Libera.Chat">
+        <svg width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true">
+          <path d="M5 3h10a3 3 0 0 1 3 3v6a3 3 0 0 1-3 3H9l-5 3v-3a3 3 0 0 1-2-3V6a3 3 0 0 1 3-3Z"/>
+          <path d="M6 8h8M6 11h5"/>
+        </svg>
+        Chat <span id="irc-unread" hidden></span>
+      </button>
     </div>
     <div class="run-actions">
       <div class="transport" aria-label="Run controls">
@@ -76,6 +85,43 @@
     </div>
     <input id="open-file" type="file" accept=".json,.png,.jpg,.jpeg,.webp,.tif,.tiff,application/json" hidden>
   </header>
+  <section id="irc-chat" aria-label="Community chat" hidden>
+    <div class="irc-heading">
+      <strong>#spaghui</strong>
+      <span id="irc-state" role="status">Offline</span>
+      <button id="irc-hide" type="button" aria-label="Hide chat" title="Hide chat (Esc)">×</button>
+    </div>
+    <form id="irc-login" autocomplete="off">
+      <p>Join the SpaghUI community on <b>Libera.Chat</b>. Messages are public and other users may see your IP address.</p>
+      <label>Nickname
+        <input id="irc-nick" type="text" required maxlength="16" spellcheck="false" placeholder="Choose a nickname">
+      </label>
+      <details>
+        <summary>Registered nickname</summary>
+        <label>Libera.Chat password
+          <input id="irc-password" type="password" autocomplete="off" placeholder="Optional for guests">
+        </label>
+        <small>Used for SASL login and reconnection. Kept in memory only for this session.</small>
+      </details>
+      <button class="irc-primary" type="submit">Join #spaghui</button>
+    </form>
+    <div id="irc-room" hidden>
+      <div class="irc-members-bar">
+        <span id="irc-identity"></span>
+        <button id="irc-count" type="button" aria-controls="irc-members" aria-expanded="false">0 online</button>
+        <button id="irc-leave" type="button">Disconnect</button>
+      </div>
+      <div id="irc-members" hidden></div>
+      <div id="irc-topic" hidden></div>
+      <div id="irc-log" role="log" aria-label="Public messages" tabindex="0"></div>
+      <form id="irc-compose" autocomplete="off">
+        <input id="irc-message" type="text" maxlength="400" placeholder="Message #spaghui" aria-label="Public message" required>
+        <button class="irc-primary" type="submit">Send</button>
+        <small>Public · Libera.Chat</small><small id="irc-length">0 / 400 B</small>
+      </form>
+    </div>
+    <div id="irc-error" role="alert" hidden></div>
+  </section>
   <div id="workflow-export" popover aria-label="Export workflow">
     <button id="export-workflow-json" type="button">Workflow JSON</button>
     <button id="export-workflow-png" type="button">Canvas PNG</button>

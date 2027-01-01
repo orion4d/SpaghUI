@@ -38,6 +38,7 @@ from spaghui_app.custom_nodes_manager import CustomNodesManager
 from spaghui_app import graph_cache, graph_evaluation, workflow_runner
 from spaghui_app.graph_traversal import connection, planned_nodes, validate_acyclic
 from spaghui_app.http_handler import HTTPHandler
+from spaghui_app.irc_chat import Chat
 # Keep the server-level media and picker imports available to existing node packages.
 from spaghui_app.media_picker import (
     MAX_AUDIO_UPLOAD, MAX_IMAGE_UPLOAD, depth_weights, media_directories, media_start,
@@ -412,6 +413,14 @@ class Handler(HTTPHandler):
             self.check_host()
             path = urlsplit(self.path).path
             length = int(self.headers.get("Content-Length", 0))
+            if path == "/api/chat":
+                if self.headers.get("Origin") != "http://" + self.headers["Host"]:
+                    self.json(403, {"error": "Open chat in the SpaghUI editor."})
+                    return
+                if self.headers.get_content_type() != "application/json" or not 0 < length <= 4096:
+                    raise ValueError("Invalid chat request.")
+                self.json(200, self.server.chat.request(json.loads(self.rfile.read(length))))
+                return
             if path.startswith("/api/model-manager/"):
                 model_routes.manager_post(self, path, length, MODEL_DOWNLOADS)
                 return
@@ -625,6 +634,14 @@ class SpaghUIServer(ThreadingHTTPServer):
     # SO_REUSEADDR permits duplicate listeners on Windows, which can serve old
     # and new catalogs on the same URL. Keep a single owner for this endpoint.
     allow_reuse_address = os.name != "nt"
+
+    def __init__(self, *args, **kwargs):
+        self.chat = Chat()
+        super().__init__(*args, **kwargs)
+
+    def server_close(self):
+        self.chat.close()
+        super().server_close()
 
     def server_bind(self):
         if os.name == "nt":

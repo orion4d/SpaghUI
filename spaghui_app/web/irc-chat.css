@@ -1,0 +1,75 @@
+#irc-toggle {
+  display: inline-flex; align-items: center; gap: 6px;
+}
+#irc-toggle[aria-expanded="true"], #irc-toggle[data-state="joined"] {
+  border-color: var(--accent); color: var(--accent);
+}
+#irc-unread {
+  padding: 1px 5px; background: var(--accent); color: #14242c;
+  border-radius: 12px; font-size: 11px; font-weight: 700;
+}
+#irc-chat[hidden], #irc-chat [hidden] { display: none; }
+#irc-chat {
+  position: fixed; z-index: 90; top: var(--irc-top, 72px); right: 12px;
+  width: min(384px, calc(100vw - 24px));
+  max-height: calc(100dvh - var(--irc-top, 72px) - 12px);
+  display: flex; flex-direction: column; overflow: auto;
+  background: var(--panel); border: 1px solid #46566a; border-radius: 10px;
+  box-shadow: 0 12px 36px #060c1766; font-size: 13px;
+}
+#irc-chat .irc-heading, #irc-chat .irc-members-bar {
+  display: flex; align-items: center; gap: 8px; padding: 10px 14px;
+  border-bottom: 1px solid var(--line);
+}
+#irc-chat .irc-heading { background: var(--toolbar); }
+#irc-chat .irc-heading strong { font-size: 16px; }
+#irc-state { color: var(--muted); font-size: 12px; }
+#irc-state::before {
+  content: ""; display: inline-block; width: 7px; height: 7px;
+  border-radius: 50%; background: currentColor; margin: 0 6px 1px;
+}
+#irc-chat[data-state="joined"] #irc-state { color: #86dcc0; }
+#irc-hide { margin-left: auto; font-size: 18px; min-width: 32px; }
+#irc-login { display: grid; padding: 16px; gap: 14px; }
+#irc-login p { margin: 0; color: #c9d4e4; line-height: 1.55; }
+#irc-login label { display: grid; gap: 6px; }
+#irc-login details label { margin: 10px 0 6px; }
+#irc-login summary { color: var(--accent); cursor: pointer; }
+#irc-chat input {
+  width: 100%; min-width: 0; background: #141d2a; color: inherit;
+  font: inherit; border: 1px solid #42526a; border-radius: 5px; padding: 9px;
+}
+#irc-chat input:focus { outline: 1px solid var(--accent); }
+#irc-chat .irc-primary {
+  background: var(--accent); color: #122831; font-weight: 650;
+  border: none; min-height: 36px; padding: 0 14px;
+}
+#irc-chat .irc-primary:hover:enabled { background: #a9e3dc; }
+#irc-room {
+  display: flex; flex-direction: column;
+  height: min(560px, calc(100dvh - var(--irc-top, 72px) - 72px)); min-height: 260px;
+}
+#irc-chat small, #irc-members, #irc-topic, #irc-log time { color: var(--muted); font-size: 12px; }
+#irc-identity { flex: 1; min-width: 0; text-overflow: ellipsis; overflow: hidden; }
+#irc-chat .irc-members-bar button { min-height: 28px; font-size: 12px; }
+#irc-count { color: var(--accent); }
+#irc-members, #irc-topic {
+  overflow: auto; max-height: 22%; padding: 8px 14px;
+  border-bottom: 1px solid var(--line); overflow-wrap: anywhere;
+}
+#irc-log {
+  background: #19212e; overflow: auto; flex: 1; padding: 14px; user-select: text;
+  overscroll-behavior: contain; overflow-wrap: anywhere;
+}
+#irc-log:empty::before { content: "New messages will appear here."; color: var(--muted); }
+#irc-log p { margin: 0 0 12px; line-height: 1.5; white-space: pre-wrap; }
+#irc-log b { color: #a3caff; }
+#irc-log b.irc-own { color: var(--accent); }
+#irc-log time { margin-left: 8px; font-variant-numeric: tabular-nums; }
+#irc-compose {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 8px;
+  border-top: 1px solid var(--line); padding: 12px 14px 9px;
+}
+#irc-length { text-align: right; }
+#irc-length.irc-long, #irc-error { color: #ffaba9; }
+#irc-error { padding: 0 14px 12px; overflow-wrap: anywhere; }

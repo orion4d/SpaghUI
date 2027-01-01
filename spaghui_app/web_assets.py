@@ -35,6 +35,8 @@ EDITOR_ROUTES = {
     "/color-picker.js": ("color-picker.js", JS_MIME),
     "/node-notes.js": ("node-notes.js", JS_MIME),
     "/mcp-menu.js": ("mcp-menu.js", JS_MIME),
+    "/irc-chat.js": ("irc-chat.js", JS_MIME),
+    "/irc-chat.css": ("irc-chat.css", NODE_WEB_TYPES[".css"]),
     "/node-library.js": ("node-library.js", JS_MIME),
     "/media-preview.js": ("media-preview.js", JS_MIME),
     "/model-controls.js": ("model-controls.js", JS_MIME),
