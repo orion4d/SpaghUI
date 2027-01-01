@@ -55,6 +55,72 @@ async function controlRun(action) {
 
 let pollingQueue = false;
 
+// A single tab icon follows the whole queue, including jobs started in other tabs.
+const updateQueueIcon = (() => {
+  const icon = document.createElement("link");
+  icon.rel = "icon";
+  icon.type = "image/svg+xml";
+  icon.sizes = "any";
+  const svg = body => "data:image/svg+xml," + encodeURIComponent(
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" stroke-linecap="round" fill="none">${body}</svg>`);
+  const cable = color => `
+    <path d="M21.5 8.5H14C6 8.5 6 16 14 16H18C26 16 26 23.5 18 23.5H10.5" stroke="#f7fbff" stroke-width="3.6"/>
+    <circle cx="21.5" cy="8.5" r="2.55" fill="${color}"/><circle cx="10.5" cy="23.5" r="2.55" fill="${color}"/>`;
+  const badge = (color, path) => svg(`<circle cx="16" cy="16" r="15.5" fill="${color}"/>
+    <path d="${path}" stroke="#0d2033" stroke-width="4.3" stroke-linejoin="round"/>`);
+  const icons = {
+    idle: svg(`<circle cx="16" cy="16" r="14.8" fill="#0d2033" stroke="#28d6ee" stroke-width="2.2"/>${cable("#28d6ee")}`),
+    paused: badge("#ffcb61", "M12 10V22M20 10V22"),
+    completed: badge("#52e6a3", "M8 16L13.5 21.5L24 10.5"),
+    failed: badge("#ff7078", "M10 10L22 22M22 10L10 22")
+  };
+  const frames = Array.from({ length: 12 }, (_, i) => svg(`
+    <circle cx="16" cy="16" r="14.25" fill="#0d2033" stroke="#80512c" stroke-width="3.4"/>
+    <g transform="rotate(${i * 30} 16 16)" stroke-width="3.4">
+      <path d="M3.66 8.875A14.25 14.25 0 0 1 16 1.75" stroke="#ff902e"/>
+      <path d="M16 1.75A14.25 14.25 0 0 1 30.25 16" stroke="#ffd35c"/>
+      <circle cx="30.25" cy="16" r="1.7" fill="#fff3c2"/>
+    </g>${cable("#ffbd4b")}`));
+  const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+  let state = "idle", timer, lastId;
+  function paint() {
+    clearInterval(timer);
+    if (state !== "running") {
+      icon.href = icons[state];
+      return;
+    }
+    let frame = 0, previous = performance.now();
+    icon.href = frames[frame];
+    if (!reducedMotion.matches) timer = setInterval(() => {
+      // Background tabs can throttle timers. Advance at most a quarter turn.
+      const now = performance.now();
+      const step = Math.min(3, Math.max(1, Math.round((now - previous) / 160)));
+      previous = now;
+      frame = (frame + step) % frames.length;
+      icon.href = frames[frame];
+    }, 160);
+  }
+  function show(next) {
+    if (state === next) return;
+    state = next;
+    paint();
+  }
+  paint();
+  reducedMotion.addEventListener("change", paint);
+  document.head.append(icon);
+  return queue => {
+    if (!queue) return show("idle");
+    const last = queue.history[0];
+    const fresh = lastId !== undefined && last && last.id !== lastId;
+    lastId = last?.id ?? null;
+    if (queue.active?.state === "paused") return show("paused");
+    if (queue.active || queue.pending.length) return show("running");
+    // Ignore pre-existing history on load, but catch jobs shorter than one poll.
+    if (fresh && (last.state === "completed" || last.state === "failed")) show(last.state);
+    else if (!last || fresh || state === "running" || state === "paused") show("idle");
+  };
+})();
+
 // Progress of the running job at the right of the status bar: current node, its own percent, then the job total.
 function drawStatusProgress(active) {
   const panel = byId("run-progress");
@@ -78,6 +144,7 @@ function drawStatusProgress(active) {
 
 function drawQueue(queue) {
   latestQueue = queue;
+  updateQueueIcon(queue);
   const active = queue.active;
   drawStatusProgress(active);
   byId("queue-count").textContent = queue.pending.length + Number(Boolean(active));
@@ -142,8 +209,9 @@ async function editQueue(action) {
 async function pollQueue() {
   if (pollingQueue) return;
   pollingQueue = true;
+  let queue;
   try {
-    const queue = await (await request("/api/queue")).json();
+    queue = await (await request("/api/queue")).json();
     drawQueue(queue);
     const status = queue.active;
     if (status) {
@@ -165,6 +233,7 @@ async function pollQueue() {
       }
     }
   } finally {
+    if (!queue) updateQueueIcon(null);
     pollingQueue = false;
   }
 }
