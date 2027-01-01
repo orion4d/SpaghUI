@@ -1,4 +1,4 @@
-# SpaghUI · 0.1.9
+# SpaghUI · 0.2.0-dev
 
 <img width="2536" height="1300" alt="image" src="https://github.com/user-attachments/assets/e92cda1c-8145-4840-b02e-17090445ad7e" />
 
@@ -7,6 +7,18 @@ JavaScript interface runs in your browser, and the Python server executes
 workflows locally. TensorRT is optional.
 
 [Install on Windows](#install-on-windows) · [Install on Linux](#install-on-linux) · [Try an upscale workflow](#using-pytorch-upscale-models) · [Set up MCP Live](docs/MCP.md) · [Releases](https://github.com/orion4d/SpaghUI/releases)
+
+## New in 0.2.0
+
+Follow `main` to try the development version. The latest stable release is
+[SpaghUI 0.1.9](https://github.com/orion4d/SpaghUI/releases/tag/0.1.9).
+
+- **Load Audio** now accepts up to 64 million decoded samples across all
+  channels, twice the previous limit. That covers about 11 min 06 s of
+  stereo audio at 48 kHz.
+- **Audio to Base64**, **Save Text File** and **Base64 to Audio** now handle
+  longer recordings with less memory. The PCM16 WAV preserves the original
+  sample rate and channel count.
 
 ## New in 0.1.9
 
@@ -701,6 +713,11 @@ under its [MIT license](nodes/SECRET_AGENT_LICENSE.txt).
   Audio** plays the audio produced by a workflow. AAC and ALAC decoding use
   FFmpeg on PATH. **Save Audio** writes WAV, FLAC, or MP3. Imported files are
   stored in `data/files/`, and playback WAV files are cached in `cache/audio/`.
+  The graph accepts up to 64 million decoded samples across all channels
+  (about 11 min 06 s for 48 kHz stereo).
+- Connect **Load Audio → Audio to Base64 → Save Text File** to export a
+  Base64-encoded PCM16 WAV. The sample rate and channels are preserved.
+  A compressed source such as MP3 produces a much larger text file.
 - Running a workflow publishes its exports to `data/outputs/`. For example, link
   the path from **Export QR Sequence** to **Read QR Sequence**. To read a video
   exported by a previous run, import the file.

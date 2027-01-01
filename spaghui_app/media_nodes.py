@@ -20,7 +20,7 @@ TYPES = {"IMAGE": "image", "AUDIO": "audio", "STRING": "text", "INT": "number",
 READ_PATHS = {"input_path", "video_path", "folder_path", "diceware_wordlist_path", "file"}
 
 
-def input_control(key, entry, optional):
+def input_control(key, entry, optional, text_limit=None):
     kind = entry[0]
     options = entry[1] if len(entry) == 2 else {}
     label = key.replace("_", " ").capitalize()
@@ -45,7 +45,7 @@ def input_control(key, entry, optional):
                                accept=accept), kind="text")
     return control(key, label, "text", options.get("default", "" if not optional else None),
                    multiline=options.get("multiline", False), password=options.get("password", False),
-                   maximumLength=44 * 1024 * 1024)
+                   maximumLength=text_limit or 44 * 1024 * 1024)
 
 
 def incoming(key, value, kind, writing):
@@ -92,11 +92,13 @@ def outgoing(value, kind):
     return value
 
 
-def define(filename):
+def define(filename, *, native_audio=False, text_limits=None):
+    """Native audio codecs can use Audio directly without copying it into a tensor."""
+    text_limits = text_limits or {}
     spec = json.loads(Path(filename).with_name("definition.json").read_text(encoding="utf-8"))
     entries = [(key, entry, optional) for group in ("required", "optional") for key, entry in spec["inputs"].get(group, {}).items()
                for optional in [group == "optional"]]
-    fields = tuple(input_control(key, entry, optional) for key, entry, optional in entries)
+    fields = tuple(input_control(key, entry, optional, text_limits.get(key)) for key, entry, optional in entries)
     result_types = spec["returns"] or ["STRING"]
     labels = spec.get("labels") or ["Résultat"] * len(result_types)
     outputs = tuple(("out" if len(result_types) == 1 else f"out_{idx}", label.replace("_", " ").capitalize(), TYPES[kind])
@@ -104,7 +106,8 @@ def define(filename):
     writing = spec.get("writes", False)
 
     def process(*values):
-        args = {key: incoming(key, value, entry[0], writing) for (key, entry, _), value in zip(entries, values, strict=True)}
+        args = {key: value if native_audio and entry[0] == "AUDIO" else incoming(key, value, entry[0], writing)
+                for (key, entry, _), value in zip(entries, values, strict=True)}
         if "save_stego_image" in args and ACTIVE.get() is None:
             args["save_stego_image"] = False
         with temporary_exports():
@@ -122,7 +125,8 @@ def define(filename):
                 result = result.get("result", ())
             if len(result) != len(result_types):
                 raise ValueError("Incomplete result.")
-            values = tuple(outgoing(value, kind) for value, kind in zip(result, result_types, strict=True))
+            values = tuple(value if native_audio and kind == "AUDIO" else outgoing(value, kind)
+                           for value, kind in zip(result, result_types, strict=True))
         return values[0] if len(values) == 1 else values
 
     return utility(spec["name"], spec["group"], process, fields, outputs, category="Secret Agent",

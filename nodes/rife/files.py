@@ -168,7 +168,7 @@ def _audio(command, stream, start, duration, check):
     check_format(rate, channels)
     samples = round(duration * rate)
     if samples * channels > MAX_SAMPLES:
-        raise ValueError("Clip audio exceeds the 32 million sample limit. Disable audio or shorten the video.")
+        raise ValueError(f"Clip audio exceeds the {MAX_SAMPLES:,} sample limit. Disable audio or shorten the video.")
     # Preserve short timestamp gaps without triggering on millisecond clock rounding.
     filters = (f"asetpts=PTS-({start:.9f})/TB,aresample={rate}:async=1:first_pts=0:min_hard_comp=0.005,"
                f"apad,atrim=end_sample={samples}")

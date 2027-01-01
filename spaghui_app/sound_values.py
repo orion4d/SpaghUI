@@ -15,7 +15,12 @@ from app_paths import PROJECT_ROOT
 
 AUDIO_EXTENSIONS = (".wav", ".wave", ".flac", ".mp3", ".ogg", ".oga", ".opus", ".aac", ".adts",
                     ".aif", ".aiff", ".aifc", ".alac", ".m4a", ".caf", ".mp4")
-MAX_SAMPLES = 32_000_000
+# Count all channels. At most 256 MB of decoded float32 audio per value.
+MAX_SAMPLES = 64_000_000
+# PCM16 WAV plus header, with room for a data URI and wrapped Base64 lines.
+MAX_AUDIO_WAV_BYTES = MAX_SAMPLES * 2 + 4096
+_BASE64_CHARS = 4 * ((MAX_AUDIO_WAV_BYTES + 2) // 3)
+MAX_AUDIO_TEXT = _BASE64_CHARS + 2 * ((_BASE64_CHARS + 63) // 64) + 128
 MAX_PLAYBACK_BYTES = 512 * 1024 * 1024
 TMP = PROJECT_ROOT / "tmp"
 
@@ -23,6 +28,16 @@ TMP = PROJECT_ROOT / "tmp"
 def check_format(rate, channels):
     if not 1000 <= rate <= 192000 or not 1 <= channels <= 8:
         raise ValueError("Audio needs 1 to 8 channels and a sample rate from 1 to 192 kHz.")
+
+
+def check_sample_budget(frames, rate, channels):
+    if frames * channels > MAX_SAMPLES:
+        seconds = MAX_SAMPLES // (rate * channels)
+        raise ValueError(
+            f"Audio exceeds {MAX_SAMPLES:,} samples across all channels. "
+            f"At {rate} Hz with {channels} channel(s), use at most "
+            f"{seconds // 60} min {seconds % 60:02d} s or lower the sample rate."
+        )
 
 
 @dataclass(frozen=True)
@@ -34,9 +49,9 @@ class Audio:
         if self.samples.ndim != 2 or not self.samples.shape[1]:
             raise ValueError("The audio stream is empty or invalid.")
         check_format(self.rate, self.samples.shape[0])
-        if self.samples.size > MAX_SAMPLES:
-            raise ValueError("The audio exceeds the graph's decoded sample budget (32 million samples).")
-        if not np.isfinite(self.samples).all():
+        check_sample_budget(self.samples.shape[1], self.rate, self.samples.shape[0])
+        if not all(np.isfinite(self.samples[:, i:i + 65536]).all()
+                   for i in range(0, self.samples.shape[1], 65536)):
             raise ValueError("The audio stream contains invalid samples.")
 
     def wav(self):
@@ -99,8 +114,7 @@ def load_audio(path):
     with decoded_audio(path) as source:
         check_format(source.samplerate, source.channels)
         limit = MAX_SAMPLES // source.channels
-        if source.frames > limit:
-            raise ValueError("The audio exceeds the graph's decoded sample budget (32 million samples).")
+        check_sample_budget(source.frames, source.samplerate, source.channels)
         return Audio(source.read(limit + 1, dtype="float32", always_2d=True).T, source.samplerate)
 
 

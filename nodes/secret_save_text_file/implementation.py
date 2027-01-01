@@ -16,7 +16,10 @@ class SaveTextFile:
             sub_folder, filename, "." + extension, 4,
             overwrite=write_mode == "Overwrite (Replace)",
         )
-        path.write_text(text, encoding="utf-8", newline="")
+        # Avoid allocating another full-size UTF-8 buffer for long Base64 exports.
+        with path.open("w", encoding="utf-8", newline="") as stream:
+            for start in range(0, len(text), 1024 * 1024):
+                stream.write(text[start:start + 1024 * 1024])
 
         # The server reports the final published path. Console encoding must
         # never determine whether a successfully written file is accepted.
