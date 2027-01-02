@@ -10,6 +10,28 @@ async function render(target = null, save = false, output = undefined, batch = {
   }
 }
 
+// Overlapping submissions can return out of order. Remember automatic writes
+// separately so a delayed reply cannot replace a newer seed or a manual edit.
+let seedSubmission = 0;
+const seedReceipts = new WeakMap();
+
+function applyQueuedSeeds(tab, manifest, jobs, order) {
+  const seeds = new Map(jobs.flatMap(job => Object.entries(job.queuedSeeds ?? {})));
+  for (const [id, seed] of seeds) {
+    const item = manifest.get(id);
+    const node = item?.node;
+    if (node?.type !== "seed" || !Number.isSafeInteger(seed) || seed < 0 || !tabHasNode(tab, node)) continue;
+    const previous = seedReceipts.get(node);
+    if (previous?.order > order) continue;
+    tab.lastSeeds.set(id, seed);
+    const params = node.params;
+    const unchanged = params.seed === item.randomSeed || params.seed === previous?.applied;
+    const apply = item.randomSeed != null && (params.seed_mode ?? "random") === "random" && unchanged;
+    if (apply) params.seed = seed;
+    seedReceipts.set(node, { order, applied: apply ? seed : undefined });
+  }
+}
+
 // Compare against the exact JSON sent to the server. Only parse it for jobs
 // that advance queue controls, and apply the last update per field in a batch.
 function applyQueuedParams(tab, manifest, body, jobs) {
@@ -45,6 +67,8 @@ async function submitWorkflowRun({ target = null, save = false, output, batch = 
   }
   const manifest = new Map([...graphNodes(workflow())].map(item => [item.id, {
     ...item, definition: nodeDefinition(item.node), mode: nodeMode(item.node, item.frames),
+    randomSeed: item.node.type === "seed" && (item.node.params.seed_mode ?? "random") === "random"
+      ? item.node.params.seed ?? 0 : null,
   }]));
   if (live && target !== null) {
     const item = manifest.get(target);
@@ -80,6 +104,7 @@ async function submitWorkflowRun({ target = null, save = false, output, batch = 
       .map(([id, item]) => [id, item.node.type])) };
   const body = JSON.stringify({ workflow: workflow(), label: activeTab.label + (live ? " · MCP" : ""), scope,
     target: id, output, preview: !save, all: target === null && !save, ...batch });
+  const order = ++seedSubmission;
   const response = await request(live ? "/api/mcp/runs" : "/api/runs", {
     method: "POST", headers: { "Content-Type": "application/json" }, body,
   });
@@ -88,9 +113,7 @@ async function submitWorkflowRun({ target = null, save = false, output, batch = 
   if (!Array.isArray(jobs) || !jobs.length || jobs.some(job => !job?.id)) {
     throw new Error("The queue did not return a job ID.");
   }
-  for (const job of jobs) {
-    for (const [nodeId, seed] of Object.entries(job.queuedSeeds ?? {})) template.tab.lastSeeds.set(nodeId, seed);
-  }
+  applyQueuedSeeds(template.tab, manifest, jobs, order);
   applyQueuedParams(template.tab, manifest, body, jobs);
   const watching = jobs.map(job => {
     const run = { ...template, id: job.id, submitted: performance.now(), batch: jobs.length > 1 };
